@@ -414,11 +414,16 @@ func city_checks():
  fan.remove_meta("saw_hero")
  c.react()
  check(fan.state=="react" and fan.bubble.text!="","NPC recognises the suited hero")
- var before=int(c.data.met.get(fan.id,0))
+ var before=int(c.data.hero_met.get(fan.id,0))
  c.talk_line(fan)
- check(int(c.data.met.get(fan.id,0))==before+1,"NPC remembers encounters")
+ check(int(c.data.hero_met.get(fan.id,0))==before+1,"NPC remembers suited encounters")
  c.events.next_kind=0
  c.events.spawn()
+ var robber_start:Vector3=c.events.robber.position
+ c.events.tick(.2,true)
+ check(c.events.robber.position.distance_to(robber_start)>.1,"event actor advances along its route")
+ var old_model=c.events.robber.visual.model
+ check(not c.events.robber.visual.equip_npc("res://assets/nonexistent-test.glb") and c.events.robber.visual.model==old_model,"missing NPC asset leaves current rig intact")
  var runner=c.crowd[2]
  runner.position=c.events.robber.position+Vector3(0,0,1.5)
  runner.state="walk"
@@ -531,12 +536,12 @@ func city_checks():
  check(c.news().any(func(line):return line.contains("Missing university bag")),"news reflects neighborhood assistance")
  c.events.next_kind=2
  c.events.spawn()
- var before=int(c.data.hero_network.get("Overkill",0))
+ var assistance_before=int(c.data.hero_network.get("Overkill",0))
  c.hero_network.request()
  check(c.hero_network.assigned=="Overkill","HeroLink assigns matching responder")
  c.hero_network.tick(19.0,true)
  check(c.events.aided and c.events.reported and c.events.active=="accident","partner assists without completing player objectives")
- check(int(c.data.hero_network.get("Overkill",0))==before+1,"partner assistance persists")
+ check(int(c.data.hero_network.get("Overkill",0))==assistance_before+1,"partner assistance persists")
  c.events.clear()
  c.hero_network.tick(.1,true)
  c.hero_network.reset_dispatch()
