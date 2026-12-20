@@ -85,3 +85,11 @@ godot --headless --path game --fixed-fps 60 -- --verify --touch
 export PATROL_CAPTURE="$(mktemp -d)"
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script "$PWD/tests/motion_capture.gd" -- --touch
 ```
+
+## Westbrook street pass · 0.5
+
+First Patrol still uses one block. Block owns building collisions, cars and pedestrians. Westbrook batches facade details, foliage and the moving train in three MultiMeshes. Keep street-facing doors at x = ±12.5 m when replacing shops. Storefronts, fire escapes, trees and station details are visual placeholders without separate collision or interiors. The train is scenery. Pedestrians, vehicles and drones still need final art.
+
+Both lanes now queue at the crossing at z = −3 m and move again on green. Traffic slows near the incident and the west lane curves outward for the medics. This is a fixed route with spacing checks. Vehicles do not yet detect players, parked cars or pedestrians. Signal phase resets on scene creation.
+
+[Native evidence](../tests/westbrook) includes 64 touch-overlay checks and 62 standard checks in Godot 4.7.2, plus staged Linux software OpenGL screenshots. Run the 0.4 verification commands and substitute `tests/street_capture.gd` for the motion capture script. No device performance claims.

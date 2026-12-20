@@ -189,6 +189,7 @@ func run(game):
  f.store_string('{"version":999}')
  f.close()
  check(saved.read() and saved.error!="" and not saved.write(),"unknown version retained and backup recovered")
+ street_checks()
  print("FAILURES ",failures)
  g.get_tree().quit(int(failures>0))
 
@@ -329,3 +330,27 @@ func motion_checks():
  Input.action_release("forward")
  Input.action_release("boost")
  h.reset()
+
+func street_checks():
+ var block=g.block
+ var street=block.district
+ street.clock=11.1
+ street.advance(0)
+ for i in 6:
+  var s=sign(block.cars[i].position.x)
+  block.cars[i].position.z=-3-s*(5+6*(i%3))
+ var start_x=street.train.position.x
+ for i in 150:block.tick(1.0/60,true)
+ var stopped=true
+ var spaced=true
+ for i in 6:
+  var car=block.cars[i]
+  if i%3==0:
+   stopped=stopped and absf(absf(car.position.z+3)-4.35)<.01
+  else:
+   spaced=spaced and absf(car.position.z-block.cars[i-1].position.z)>=5.19
+ check(stopped,"both lanes stop before the crossing on red")
+ check(spaced,"queued cars preserve bumper clearance")
+ check(absf(street.train.position.x-start_x-20)<.01,"elevated train moves during an incident")
+ for i in 300:block.tick(1.0/60,true)
+ check(block.cars[0].position.z < -5 and block.cars[3].position.z > -1,"traffic resumes on green during rescue")

@@ -1,0 +1,66 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS synthetic pad selects Armored
+PASS disconnect pause
+PASS jump
+PASS flight toggle
+PASS boost in flight
+PASS armored rig deploys wings
+PASS helmet animation independent of wings
+PASS fall reset
+PASS automatic hurdle
+PASS controller opens CityWatch
+PASS controller dispatch
+PASS courier rescue before combat
+PASS save checkpoint
+PASS resume rescue
+PASS two melee takedowns
+PASS medics close incident once
+PASS Powered ranged combat first
+PASS reverse order completed
+PASS cross both obstacles from spawn with movement input
+PASS guard and parry window
+PASS unguarded hit
+PASS individual assist persists
+PASS swing lifts and travels
+PASS release carries momentum
+PASS lift parked car
+PASS lower parked car
+PASS hold rise gains altitude
+PASS blast extends rigged right hand
+PASS powered rig
+PASS booth switches to civilian rig
+PASS streetwear saved and flight disabled
+PASS civilian checkpoint
+PASS restore hero form
+PASS streetwear preview
+PASS civilian start keeps selected hero and restores follow camera
+PASS booth restores armor
+PASS pre-integration saves default to suited
+PASS touch dead zone rejects tremor
+PASS button drag cannot hijack camera
+PASS simultaneous walk and filtered camera
+PASS drag distance conserved
+PASS touch release stops without ghost attack
+PASS full input breaks into run
+PASS super speed with electric trails
+PASS boost clears both barrier heights without losing speed
+PASS hard stop produces superhero landing
+PASS jump cancels landing
+PASS jab connects exactly once
+PASS buffered cross connects with other hand
+PASS third strike finishes drone
+PASS combo window expires
+PASS dodge cancels attack before contact
+PASS hover with wing and jet effects
+PASS disable power effects independently
+PASS re-enable effects during flight
+PASS glide keeps wings extended
+PASS armor clears both obstacles under boost
+300 headless physics ticks wall ms 359.302
+PASS unknown version retained and backup recovered
+PASS both lanes stop before the crossing on red
+PASS queued cars preserve bumper clearance
+PASS elevated train moves during an incident
+PASS traffic resumes on green during rescue
+FAILURES 0

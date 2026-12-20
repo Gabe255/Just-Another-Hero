@@ -1,5 +1,6 @@
 extends Node3D
-# Disposable collision and readability placeholders only.
+# Prototype collision and street simulation.
+var district=preload("res://westbrook.gd").new()
 const NAVY="172343"
 const ICE="78ebff"
 var people=[]
@@ -57,21 +58,45 @@ func avatar(h):
 func at_booth(hero):
  return hero.position.distance_to(Vector3(-3,0,15))<2.35 and hero.is_on_floor() and not hero.flying and not carried
 
+func vehicle(x,z,paint):
+ var car=box(self,Vector3(x,.53,z),Vector3(1.9,.65,3.9),paint)
+ box(car,Vector3(0,.62,0),Vector3(1.71,.63,2.15),NAVY)
+ box(car,Vector3(0,.95,0),Vector3(1.73,.09,2.17),paint)
+ for side in [-1,1]:
+  box(car,Vector3(side*.86,.61,0),Vector3(.055,.65,.1),paint)
+  box(car,Vector3(0,-.21,side*1.96),Vector3(1.84,.16,.05),NAVY)
+  for end in [-1,1]:
+   box(car,Vector3(side*.65,.12,end*1.96),Vector3(.44,.17,.05),"ffedc9" if end==sign(x) else "ed253f")
+   var wheel=MeshInstance3D.new()
+   wheel.mesh=CylinderMesh.new()
+   wheel.mesh.top_radius=.34
+   wheel.mesh.bottom_radius=.34
+   wheel.mesh.height=.24
+   wheel.mesh.radial_segments=14
+   wheel.material_override=StandardMaterial3D.new()
+   wheel.material_override.albedo_color=Color("15182b")
+   car.add_child(wheel)
+   wheel.position=Vector3(side*.89,-.19,end*1.19)
+   wheel.rotation.z=PI/2
+ return car
+
 func build():
  var sun=DirectionalLight3D.new()
  add_child(sun)
  sun.rotation_degrees=Vector3(-48,-28,0)
  sun.shadow_enabled=true
+ sun.light_energy=.83
  var sky=WorldEnvironment.new()
  sky.environment=Environment.new()
  sky.environment.background_mode=Environment.BG_COLOR
  sky.environment.background_color=Color("91ceff")
  sky.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  sky.environment.ambient_light_color=Color("d1ddfa")
- sky.environment.ambient_light_energy=0.75
+ sky.environment.ambient_light_energy=0.58
  add_child(sky)
  box(self,Vector3(0,-.52,0),Vector3(72,1,72),"8996ac",true)
  box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561")
+ add_child(district)
  for s in [-1,1]:
   box(self,Vector3(s*8,.01,0),Vector3(.16,.02,70),"ffc55e")
   for i in range(7):
@@ -79,20 +104,13 @@ func build():
    var height=9+(i*7+3*s+12)%17
    var x=s*19
    box(self,Vector3(x,height*.5,z),Vector3(13,height,9.8),["42628e","ba6372","635b92","277989"][i%4],true)
-   box(self,Vector3(s*12.2,3,z),Vector3(1.3,.28,9),"ffb351" if i%2 else ICE)
-   for j in range(1,int(height/3)):
-    box(self,Vector3(s*12.44,j*3+1.4,z),Vector3(.2,1.5,8),"254168")
-   box(self,Vector3(s*12.44,1.4,z),Vector3(.22,2.7,7),"192d50")
+   district.frontage(s,i,z,height)
    var npc=box(self,Vector3(s*10,.72,z),Vector3(.48,1.44,.48),["f56353","ffcf61","38beae"][i%3])
    box(npc,Vector3(0,.92,0),Vector3(.38,.38,.38),"995844")
    people.append(npc)
-  var parked_car=box(self,Vector3(s*7.6,.53,14),Vector3(1.9,1,3.9),"bd67f5")
-  box(parked_car,Vector3(0,.76,0),Vector3(1.7,.6,2.1),NAVY)
-  parked.append(parked_car)
+  parked.append(vehicle(s*7.6,14,"984ad8"))
   for z in [-25,9,30]:
-   var car=box(self,Vector3(s*6,.53,z),Vector3(1.9,1,3.9),"ffb23e" if s>0 else "42c8bf")
-   box(car,Vector3(0,.76,0),Vector3(1.7,.6,2.1),NAVY)
-   cars.append(car)
+   cars.append(vehicle(s*5.45,z,"ed9a29" if s>0 else "35aaae"))
  for i in range(15):
   box(self,Vector3(0,.015,i*4-28),Vector3(.12,.02,1.8),"fff4cb")
  for i in range(-7,8):
@@ -101,7 +119,7 @@ func build():
   box(self,Vector3(0,.4 if i==1 else .64,8*i),Vector3(4,.8 if i==1 else 1.28,.5),"ff8159",true)
   box(self,Vector3(0,.83 if i==1 else 1.31,8*i),Vector3(4,.08,.5),"ffdf75")
  box(self,Vector3(0,5,-33),Vector3(22,10,6),"435681",true)
- tag(self,Vector3(0,6,-29.8),"WESTBROOK    /    TRANSIT","fff190")
+ district.finish(self)
 
 func lift(hero,available):
  if carried:
@@ -123,9 +141,21 @@ func lift(hero,available):
  return ""
 
 func tick(dt,alert):
+ var red=district.advance(dt)
  for car in cars:
-  if alert and abs(car.position.z+12)<4: continue
-  car.position.z=wrapf(car.position.z+sign(car.position.x)*dt*7,-34,34)
+  var s=sign(car.position.x)
+  var z=car.position.z
+  var speed=3.0 if alert and abs(z+12)<9 else 7.0
+  var travel=speed*dt
+  var to_line=(-3-z)*s-4.35
+  if red and to_line>=-.001:travel=minf(travel,maxf(0,to_line))
+  for other in cars:
+   if car==other or sign(other.position.x)!=s:continue
+   var gap=wrapf((other.position.z-z)*s,0,68)
+   travel=minf(travel,maxf(0,gap-5.2))
+  car.position.z=wrapf(z+s*travel,-34,34)
+  # Keep the medical van's approach on the west side free.
+  if s<0:car.position.x=-5.45-2.27*smoothstep(0,8,-z)
  for n in people:
   if alert and abs(n.position.z+12)<6:
    n.position.z+=dt*3*(1 if n.position.z>=-12 else -1)
