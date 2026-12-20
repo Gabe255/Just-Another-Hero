@@ -172,10 +172,9 @@ func _process(dt):
  if bolts.active:bolts.lines.surface_end()
  if t>=s.len:next_shot()
 
-func boom(at):
+func boom(_at):
  flash_at=t
  shake=1.0
- game.comic.pop(at,"Launcher",5)
 
 func stand(p,face):
  hero.position=p
