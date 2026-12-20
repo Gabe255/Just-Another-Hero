@@ -13,6 +13,10 @@ func check() -> bool:
 	var rig: Skeleton3D = scene.find_children("*","Skeleton3D",true,false)[0]
 	var player: AnimationPlayer = scene.find_children("*","AnimationPlayer",true,false)[0]
 	var model: MeshInstance3D = scene.find_children("*","MeshInstance3D",true,false)[0]
+	var shaded := preload("res://assets/armor.gd").apply_to(model)
+	print("Cel surfaces ",shaded," total ",model.mesh.get_surface_count())
+	if shaded == 0 or shaded >= model.mesh.get_surface_count():
+		return false
 	print("Bones ",rig.get_bone_count()," binds ",model.skin.get_bind_count()," triangles ",model.mesh.get_faces().size()/3)
 	if rig.get_bone_count()!=22 or model.skin.get_bind_count()!=22:
 		return false
