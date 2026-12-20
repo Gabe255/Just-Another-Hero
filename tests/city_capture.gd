@@ -6,7 +6,17 @@ const VIEWS={
  "shops_west":[Vector3(-3,0,14),Vector3(.05,1.5,0),false],
  "rooftops":[Vector3(-4,24,12),Vector3(-.5,-2.4,0),true],
  "bus_stop":[Vector3(7,0,24),Vector3(.05,-.6,0),false],
+ "crowd":[Vector3(0,0,6),Vector3(-.05,-.35,0),false],
+ "market":[Vector3(1,0,405),Vector3(-.35,.5,0),false],
+ "coffee":[Vector3(0,0,404),Vector3(-.35,0,0),false],
+ "corner":[Vector3(1,0,403),Vector3(-.35,.4,0),false],
+ "apartment":[Vector3(2,0,406),Vector3(-.4,.3,0),false],
+ "bedrooms":[Vector3(0,0,401.5),Vector3(-.45,0,0),false],
+ "robbery":[Vector3(-6,0,-6),Vector3(-.1,2.6,0),false],
+ "rescue":[Vector3(4,8,-14),Vector3(-.05,-.7,0),true],
+ "accident":[Vector3(-1,0,12),Vector3(-.1,0,0),false],
 }
+const PLACE={"market":"market","coffee":"coffee","corner":"corner","apartment":"apartment","bedrooms":"apartment"}
 
 func _initialize():
  call_deferred("capture")
@@ -20,7 +30,20 @@ func capture():
  for view in VIEWS:
   if wanted!="" and not view in wanted.split(","):continue
   var v=VIEWS[view]
-  if game.has_method("stage"):game.stage(view)
+  var city=game.city
+  if city.inside.place!="":
+   city.inside.close()
+   city.street(true)
+  city.events.clear()
+  game.hero.collision_mask=1
+  city.data.clock=19*60.0 if view=="apartment" else 15*60.0
+  if PLACE.has(view):
+   city.inside.open(PLACE[view],game.hero)
+   city.street(false)
+  if view in ["robbery","rescue","accident"]:
+   city.events.next_kind=["robbery","rescue","accident"].find(view)
+   city.events.spawn()
+   for i in 60:await physics_frame
   game.hero.position=v[0]
   game.hero.flying=v[2]
   game.hero.pivot.rotation=v[1]

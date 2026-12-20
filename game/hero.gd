@@ -33,6 +33,8 @@ var invulnerable=0.0
 var clock=0.0
 var shield
 var spawn=Vector3(0,0.05,15)
+# Centre of the playable area: the street, or an interior while inside one.
+var bounds=Vector3.ZERO
 const TUNING=[{"speed":26,"flight":17,"damage":2},{"speed":21,"flight":20,"damage":3}]
 
 func setup(input):
@@ -231,7 +233,7 @@ func step(dt):
  if landing>0 and is_on_floor():
   state="Landing"
   if dir.length()>.1:landing=maxf(0,landing-dt*3)
- if position.y< -8 or position.length()>75:
+ if position.y< -8 or (position-bounds).length()>75:
   reset()
   recovered.emit()
  if dash_time>0: state="Dash"

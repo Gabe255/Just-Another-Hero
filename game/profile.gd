@@ -13,6 +13,9 @@ func decode(file):
  d.get_or_add("streetwear",false)
  if not d.get("effects",true) is bool:return null
  d.get_or_add("effects",true)
+ # Living-city state (wallet, bag, clock, suspicion, Jordan): older saves start fresh, wrong types are rejected.
+ if not d.get("city",{}) is Dictionary:return null
+ d.get_or_add("city",{})
  for k in data:
   if not d.has(k) or typeof(d[k]) != typeof(data[k]) and not (typeof(data[k]) in [TYPE_INT,TYPE_FLOAT] and typeof(d[k]) in [TYPE_INT,TYPE_FLOAT]): return null
  if int(d.origin) not in [-1,0,1]: return null

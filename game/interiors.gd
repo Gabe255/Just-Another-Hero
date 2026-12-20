@@ -35,7 +35,8 @@ func open(id,hero):
  hero.pivot.rotation=Vector3(-.3,0,0)
  hero.visual.rotation.y=PI
  hero.collision_mask=3
- hero.arm.spring_length=3.1
+ hero.bounds=ORIGIN
+ hero.arm.spring_length=3.7
  hero.reset_physics_interpolation()
 
 func close():
@@ -51,6 +52,7 @@ func leave(hero):
  hero.position=door+Vector3(-PLACES_side(door)*.9,0.05,0)
  hero.velocity=Vector3.ZERO
  hero.collision_mask=1
+ hero.bounds=Vector3.ZERO
  hero.arm.spring_length=4.35
  hero.pivot.rotation=Vector3(-.19,PI/2*PLACES_side(door),0)
  hero.reset_physics_interpolation()
@@ -87,7 +89,8 @@ func lamp(p,color="ffe2b8",energy=1.6,reach=8.0):
  add_child(l)
  l.position=p
  l.light_color=Color(color)
- l.light_energy=energy
+ l.light_energy=energy*.8
+ l.shadow_enabled=false
  l.omni_range=reach
  cyl(p+Vector3(0,.22,0),.22,.18,"2a2f45",.05)
  glow(p+Vector3(0,.1,0),Vector3(.3,.05,.3),color,2.0)
@@ -130,7 +133,7 @@ func person(seed_id,name_id,p,state,focus,look=-1):
 
 func room(half,id):
  var floor_color={"market":"d9d4c4","coffee":"8a5a3c","apartment":"b8875a","corner":"cfc8b2"}[id]
- var wall={"market":"e9eef2","coffee":"2f4a46","apartment":"e7dcc8","corner":"f1e6c8"}[id]
+ var wall={"market":"cfe0e6","coffee":"2f4a46","apartment":"d9c2a0","corner":"e8d29a"}[id]
  b(Vector3(0,-.25,0),Vector3(half.x*2+1,.5,half.y*2+1),floor_color,true)
  # Floor seams / planks.
  for i in range(int(-half.x),int(half.x)+1):
@@ -157,6 +160,9 @@ func room(half,id):
  top.material_override=StandardMaterial3D.new()
  top.material_override.albedo_color=Color(wall).lightened(.2)
  add_child(top)
+ # The quad is one-sided, so a shadow-only slab keeps the sun out of the room.
+ var roof=b(Vector3(0,3.75,0),Vector3(half.x*2+1,.3,half.y*2+1),"000000")
+ roof.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
  var lid=StaticBody3D.new()
  lid.collision_layer=2
  lid.collision_mask=0

@@ -15,6 +15,7 @@ var target_npc
 var fridge_time=-999.0
 var think=0.0
 var walk_light=false
+var jordan_hour=-1
 const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{}}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
@@ -179,8 +180,8 @@ func tick(dt,allow_events):
 func schedule_jordan():
  var at_work=hour()>=10 and hour()<17
  jordan.visible=at_work and inside.place==""
- if inside.place=="apartment" and not inside.has_meta("jordan_hour") or inside.place=="apartment" and inside.get_meta("jordan_hour")!=hour():
-  inside.set_meta("jordan_hour",hour())
+ if inside.place=="apartment" and jordan_hour!=hour():
+  jordan_hour=hour()
   home_jordan()
 
 func home_jordan():
@@ -202,12 +203,16 @@ func home_jordan():
   n.set_meta("asleep",true)
 
 func react():
- var danger=events.danger()
- if game.incident and not game.incident.info.closed and game.incident.info.hp.max()>0:danger=[Vector3(0,0,-13),9.0]
+ var dangers=[]
+ if events.danger().size()>0:dangers.append(events.danger())
+ if game.incident and not game.incident.info.closed and game.incident.info.hp.max()>0:dangers.append([Vector3(0,0,-13),9.0])
  var suit=not hero.civilian
  for n in crowd:
   if n.tier>=2 or n.state=="inside":continue
   var d=n.position.distance_to(hero.position)
+  var danger=[]
+  for z in dangers:
+   if danger.is_empty() or n.position.distance_to(z[0])-z[1]<n.position.distance_to(danger[0])-danger[1]:danger=z
   if danger.size()>0 and n.position.distance_to(danger[0])<danger[1] and n.state!="flee":
    var away=signf(n.position.z-danger[0].z) if n.position.z!=danger[0].z else 1.0
    var s=side_of(n)
@@ -340,8 +345,9 @@ func use():
    return true
   data.visits[id]=int(data.visits.get(id,0))+1
   inside.open(id,hero)
-  set_meta("street_hidden",true)
+  jordan_hour=-1
   street(false)
+  schedule_jordan()
   game.notify(inside.PLACES[id][0])
   return true
  match action:
@@ -378,7 +384,7 @@ func use():
    hero.hp=100
    game.save()
    game.notify("Slept. Day %d, checkpoint saved."%data.day if night else "Power nap. +3 hours, checkpoint saved.")
-   inside.set_meta("jordan_hour",-1)
+   jordan_hour=-1
   "tv":game.dialog("WESTBROOK NEWS",news(),["Keep watching","Turn it off"],func(i,_a):
    if i==0:use()
    else:game.menu(""))
@@ -392,6 +398,8 @@ func use():
  return true
 
 func street(show):
+ for c in block.get_children():
+  if c is WorldEnvironment:c.environment.ambient_light_energy=.58 if show else .34
  for c in block.get_children():
   if c is Node3D and not c is Light3D:c.visible=show
  for n in crowd:n.visible=show and n.state!="inside"

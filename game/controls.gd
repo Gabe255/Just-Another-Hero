@@ -39,6 +39,11 @@ func setup(settings):
   event.axis=int(i/2)
   event.axis_value=1 if i%2 else -1
   InputMap.action_add_event(a,event)
+  if i>=4:
+   # Arrow keys orbit the camera for keyboard players without a mouse.
+   var key=InputEventKey.new()
+   key.physical_keycode=[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN][i-4]
+   InputMap.action_add_event(a,key)
 
 func rebind(a,event):
  var slot=1 if event is InputEventJoypadButton else 0

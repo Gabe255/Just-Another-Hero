@@ -177,6 +177,7 @@ func run(game):
  var legacy=saved.decode(saved.path+".legacy")
  check(legacy!=null and not legacy.streetwear,"pre-integration saves default to suited")
  await motion_checks()
+ await city_checks()
  var t=Time.get_ticks_usec()
  await frames(300)
  print("300 headless physics ticks wall ms ",(Time.get_ticks_usec()-t)/1000.0)
@@ -210,7 +211,7 @@ func motion_checks():
  await frames(10)
  if g.stick_ui:
   var press=InputEventScreenTouch.new()
-  press.position=Vector2(864,432)
+  press.position=g.touch_buttons.boost.position
   press.index=3
   for down in [true,false]:
    press.pressed=down
@@ -225,7 +226,7 @@ func motion_checks():
  drag(0,Vector2(126,500),Vector2(0,-2))
  check(g.controls.touch.is_zero_approx(),"touch dead zone rejects tremor")
  drag(0,Vector2(126,470),Vector2(0,-30))
- finger(1,Vector2(880,440),true)
+ finger(1,g.touch_buttons.strike.position if g.touch_buttons.has("strike") else Vector2(952,590),true)
  drag(1,Vector2(700,240),Vector2(-180,-200))
  check(g.controls.look.is_zero_approx(),"button drag cannot hijack camera")
  finger(1,Vector2(700,240),false)
@@ -328,6 +329,8 @@ func motion_checks():
 
 func street_checks():
  var block=g.block
+ block.walkers=[]
+ block.hazard_z=999.0
  var street=block.district
  street.clock=11.1
  street.advance(0)
@@ -349,3 +352,200 @@ func street_checks():
  check(absf(street.train.position.x-start_x-20)<.01,"elevated train moves during an incident")
  for i in 300:block.tick(1.0/60,true)
  check(block.cars[0].position.z < -5 and block.cars[3].position.z > -1,"traffic resumes on green during rescue")
+
+func city_checks():
+ var c=g.city
+ var h=g.hero
+ g.start(0)
+ await frames(4)
+ c.events.cool=1e9
+ check(c.crowd.size()>=16 and g.block.people.is_empty() and c.crowd[0].visual.model.scene_file_path.ends_with("Civilian.glb"),"box pedestrians replaced by Civilian-rig humanoids")
+ var traits={}
+ var looks={}
+ for n in c.crowd:
+  traits[n.traits]=true
+  looks[str(n.visual.model.find_children("*","MeshInstance3D",true,false)[0].get_surface_override_material(0))]=true
+ check(traits.size()>=4,"crowd personalities vary")
+ await frames(30)
+ c.crowd[5].position=Vector3(11.3,0,-31)
+ c.crowd[5].state="wait"
+ c.crowd[5].timer=99
+ await frames(3)
+ var near=false
+ var far=false
+ for n in c.crowd:
+  var d=h.camera.global_position.distance_to(n.global_position)
+  if d<18:near=near or n.tier==0
+  if d>45:far=far or (n.tier==2 and not n.visual.visible)
+ check(near and far,"near NPCs fully simulated, distant ones hidden but tracked")
+ var walker=c.crowd[0]
+ var moved=walker.position
+ walker.set_tier(2)
+ walker.state="walk"
+ walker.path=[walker.position+Vector3(0,0,5)]
+ walker.tick(.5)
+ check(walker.position.distance_to(moved)>.3,"distant tier keeps routine logic running")
+ # Cars yield to pedestrians on the crosswalk even on green.
+ g.block.district.clock=1.0
+ var car=g.block.cars[0]
+ var s=sign(car.position.x)
+ car.position.z=-3-s*9
+ for i in 90:
+  g.block.walkers=[Vector3(0,0,-3)]
+  g.block.tick(1.0/60,false)
+ check(absf(absf(car.position.z+3)-4.35)<.05,"traffic stops for pedestrians on the crossing")
+ g.block.walkers=[]
+ # Reactions: suited hero, emergencies, memory.
+ var fan=c.crowd[1]
+ fan.position=h.position+Vector3(1.5,0,0)
+ fan.state="walk"
+ fan.set_tier(0)
+ fan.remove_meta("saw_hero")
+ c.react()
+ check(fan.state=="react" and fan.bubble.text!="","NPC recognises the suited hero")
+ var before=int(c.data.met.get(fan.id,0))
+ c.talk_line(fan)
+ check(int(c.data.met.get(fan.id,0))==before+1,"NPC remembers encounters")
+ c.events.next_kind=0
+ c.events.spawn()
+ var runner=c.crowd[2]
+ runner.position=c.events.robber.position+Vector3(0,0,1.5)
+ runner.state="walk"
+ runner.set_tier(0)
+ c.react()
+ check(runner.state=="flee","bystanders flee an active robbery")
+ # Robbery: stop, recover the cash, return it.
+ var rep=g.profile.data.rep
+ h.position=c.events.robber.position+Vector3(.8,0,0)
+ c.events.hit("strike")
+ check(c.events.stage==1 and c.events.robber.state=="sit","strike stops the fleeing robber")
+ h.position=c.events.bag.position
+ c.find_prompt()
+ c.use()
+ check(c.events.carried==c.events.bag,"pick up the dropped cash")
+ h.position=c.events.clerk.position+Vector3(.8,0,0)
+ c.find_prompt()
+ c.use()
+ check(c.events.active=="" and g.profile.data.rep==rep+1 and c.events.last_result=="success","robbery resolves with reputation")
+ # Rooftop rescue: grab in the air, set down on the ground.
+ c.events.next_kind=1
+ c.events.spawn()
+ h.flying=true
+ h.position=c.events.worker.position+Vector3(-1.2,0,0)
+ h.velocity=Vector3.ZERO
+ c.find_prompt()
+ check(c.prompt.begins_with("Grab"),"rescue prompt at the dangling worker")
+ c.use()
+ check(c.events.stage==1 and h.carrying,"worker grabbed")
+ h.flying=false
+ h.position=Vector3(9.8,.1,-16)
+ await frames(12)
+ c.find_prompt()
+ c.use()
+ check(c.events.active=="" and c.events.last_kind=="rescue" and c.events.last_result=="success","worker set down safely")
+ # Traffic accident: first aid, CityWatch report, lift, medics arrive.
+ c.events.next_kind=2
+ c.events.spawn()
+ for i in 120:g.block.tick(1.0/60,false)
+ var clear=true
+ for k in g.block.cars:
+  var ks=sign(k.position.x)
+  var gap=(c.events.CRASH_Z-k.position.z)*ks
+  if gap>0 and gap<5.9:clear=false
+ check(clear,"traffic holds back from the crash")
+ h.position=c.events.driver.position+Vector3(.6,0,0)
+ c.find_prompt()
+ c.use()
+ g.menu("phone")
+ g.index=g.options.find("Report: "+c.events.alert_short())
+ g.choose()
+ h.position=c.events.wreck.global_position+Vector3(0,0,-2.4)
+ c.find_prompt()
+ c.use()
+ check(c.events.aided and c.events.reported and c.events.freed,"crash: first aid, CityWatch report and lift")
+ for i in 120:c.events.tick(.1,true)
+ check(c.events.active=="" and c.events.last_kind=="accident" and c.events.last_result=="success","medics arrive and the crash resolves")
+ # Interiors: enter, shop with a controller, leave.
+ g.menu("")
+ h.change_outfit(true)
+ g.refresh_touch()
+ h.position=c.inside.door_point("market")+Vector3(0,.05,0)
+ c.find_prompt()
+ check(c.action=="enter:market","storefront door prompt")
+ c.use()
+ check(c.inside.place=="market" and h.position.z>390 and not g.block.district.visible and c.inside.cashier!=null,"Parkside Market interior loads with staff")
+ await frames(20)
+ check(c.inside.place=="market" and h.position.z>390,"interior stays loaded without a bounds reset")
+ h.position=c.inside.spots.filter(func(x):return x.id=="shop")[0].p
+ c.find_prompt()
+ c.use()
+ var money=c.data.money
+ check(g.page=="city" and g.options[0].begins_with("Nova Cola"),"checkout opens the shop menu")
+ await button(JOY_BUTTON_A)
+ check(c.data.money==money-3 and int(c.data.items.get("cola",0))>=1,"controller buys an item")
+ g.menu("")
+ h.position=c.inside.spots[0].p
+ c.find_prompt()
+ c.use()
+ check(c.inside.place=="" and h.position.distance_to(c.inside.door_point("market"))<2 and g.block.district.visible,"leave back onto the street")
+ # Apartment: Jordan's evening routine, conversation, private change, cover story, save.
+ c.data.clock=19*60.0
+ h.change_outfit(false)
+ for n in c.crowd:n.position.z=-27
+ var sus=c.data.suspicion
+ c.crowd[3].position=c.inside.door_point("apartment")+Vector3(1,0,1)
+ c.crowd[3].state="wait"
+ h.position=c.inside.door_point("apartment")
+ c.find_prompt()
+ c.use()
+ check(c.data.suspicion>sus,"seen entering 4B in the suit raises suspicion")
+ await frames(2)
+ var jordan=c.inside.people.filter(func(x):return x.id=="Jordan")
+ check(jordan.size()==1 and jordan[0].state=="sit","Jordan games on the couch in the evening")
+ h.position=jordan[0].global_position+Vector3(0,0,-1)
+ c.find_prompt()
+ c.use()
+ var first=g.dialog_lines[0]
+ check(g.page=="city" and g.title.text=="JORDAN" and first!="","talk to Jordan")
+ g.index=0
+ g.choose()
+ check(g.dialog_lines[0]!=first,"Jordan doesn't repeat himself")
+ c.data.suspicion=60.0
+ c.jordan_menu()
+ g.index=g.options.find("Cover for me?")
+ g.choose()
+ check(c.data.suspicion<=25.0,"Jordan covers for the secret identity")
+ g.menu("")
+ sus=c.data.suspicion
+ h.position=c.inside.spots.filter(func(x):return x.id=="closet")[0].p
+ c.find_prompt()
+ c.use()
+ check(h.civilian and c.data.suspicion==sus,"private closet change draws no suspicion")
+ h.position=c.inside.spots.filter(func(x):return x.id=="bed")[0].p
+ c.find_prompt()
+ c.use()
+ var disk=preload("res://profile.gd").new()
+ disk.path=g.profile.path
+ check(disk.read() and int(disk.data.city.money)==c.data.money and disk.data.city.items.has("cola"),"bed saves city state")
+ c.data.clock=12*60.0
+ c.schedule_jordan()
+ check(c.inside.people.filter(func(x):return x.id=="Jordan").is_empty(),"Jordan is out at work midday")
+ h.position=c.inside.spots[0].p
+ await frames(3)
+ c.find_prompt()
+ c.use()
+ await frames(3)
+ check(c.inside.place=="" and c.jordan.visible,"Jordan works his shift at the record store")
+ var bad=FileAccess.open(disk.path+".city",FileAccess.WRITE)
+ bad.store_string(JSON.stringify(disk.data.merged({"city":5},true)))
+ bad.close()
+ check(disk.decode(disk.path+".city")==null,"malformed city save rejected, not erased")
+ # Keyboard menu navigation.
+ c.shop_menu() if false else c.jordan_menu()
+ var k=InputEventKey.new()
+ k.physical_keycode=KEY_S
+ k.pressed=true
+ g._input(k)
+ check(g.index==1,"keyboard S moves the menu cursor")
+ g.menu("")
+ c.events.cool=60.0
