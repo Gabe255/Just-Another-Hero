@@ -1,0 +1,28 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Bones 22 binds 22 triangles 52076
+Hips
+Spine
+Chest
+Neck
+Head
+Helmet
+Clavicle.R
+UpperArm.R
+Forearm.R
+Hand.R
+Wing.R
+Clavicle.L
+UpperArm.L
+Forearm.L
+Hand.L
+Wing.L
+Thigh.R
+Shin.R
+Foot.R
+Thigh.L
+Shin.L
+Foot.L
+Idle 3.0 s (1.0, 1.0, 1.0) -> (1.0, 1.0, 1.0) angle 0.02493647672236
+Deploy 1.20833337306976 s (0.001, 0.001, 0.001) -> (1.0, 1.0, 1.0) angle 1.62000024318695
+Retract 0.95833331346512 s (1.0, 1.0, 1.0) -> (0.001, 0.001, 0.001) angle 0.0
