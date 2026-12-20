@@ -208,31 +208,129 @@ func sign3d(p,words,color,px=.006):
  l.outline_size=6
 
 # University lab at night. Powered: the energy core. Armored: the suit rig.
+# Static pieces batch into MultiMeshes (lit and glowing); blinking LEDs stay separate.
+var kit
+var glows
+var leds=[]
+func d(x,y,z,w,h,dd,color,kind="box",yaw=0.0):kit.detail(x,y,z,w,h,dd,color,kind,yaw)
+func g(x,y,z,w,h,dd,color,kind="box",yaw=0.0):glows.detail(x,y,z,w,h,dd,color,kind,yaw)
+
 func build_lab():
  set_root=Node3D.new()
  add_child(set_root)
  set_root.position=LAB
+ kit=preload("res://westbrook.gd").new()
+ glows=preload("res://westbrook.gd").new()
+ leds.clear()
+ var r=RandomNumberGenerator.new()
+ r.seed=7
  var b=game.block
+ # Shell: tiled floor, walls with a base stripe, ceiling. Solid boxes only where the camera needs a backdrop.
  b.box(set_root,Vector3(0,-.05,0),Vector3(16,.1,14),"2a2e38")
- for i in range(-3,4):b.box(set_root,Vector3(i*2.2,.002,0),Vector3(.04,.01,14),"20232c")
+ for i in range(-8,9):d(i,.003,0,.025,.006,14,"20232c")
+ for k in range(-7,8):d(0,.003,k,16,.006,.025,"20232c")
  for z in [-6.6,7]:b.box(set_root,Vector3(0,2.1,z),Vector3(16,4.4,.3),"3b4253")
- for s in [-1,1]:b.box(set_root,Vector3(s*8,2.1,0),Vector3(.3,4.4,14),"343a4a")
+ for sx in [-1,1]:b.box(set_root,Vector3(sx*8,2.1,0),Vector3(.3,4.4,14),"343a4a")
  b.box(set_root,Vector3(0,4.3,0),Vector3(16,.2,14),"1b1e26")
- for i in range(-3,4):
-  b.box(set_root,Vector3(i*2.2,2.6,-6.42),Vector3(1.9,2.2,.06),"2c3242")
-  glow(Vector3(i*2.2,3.4,-6.38),Vector3(1.4,.06,.02),"6f8cff" if i%2 else "4fe0ff")
- for x in [-5.2,5.2]:
-  b.box(set_root,Vector3(x,.75,1.2),Vector3(2.6,.08,1.2),"8a8f9c")
-  for s in [-1,1]:b.box(set_root,Vector3(x+s*1.2,.37,1.2),Vector3(.08,.74,1.1),"5a5f6c")
-  b.box(set_root,Vector3(x,1.15,.85),Vector3(.9,.6,.06),"15171d")
-  glow(Vector3(x,1.15,.88),Vector3(.8,.5,.01),"3a7bd5")
-  b.box(set_root,Vector3(x-.8,.84,1.4),Vector3(.3,.1,.22),"e8e2d0")
+ for z in [-6.42,6.82]:d(0,.5,z,15.6,1,.04,"2d3341")
+ for sx in [-1,1]:d(sx*7.82,.5,0,.04,1,13.6,"2d3341")
+ # Night skyline through the back windows.
+ for wx in [-5.2,5.2]:
+  d(wx,2.5,-6.43,4.2,2.4,.06,"15171d")
+  g(wx,2.5,-6.4,3.9,2.1,.02,"0c1a3c")
+  for k in 9:
+   var hgt=r.randf_range(.6,1.7)
+   var bx=wx-1.7+k*.42
+   g(bx,1.45+hgt*.5,-6.385,.36,hgt,.01,"162650")
+   for wy in int(hgt/.22):
+    if r.randf()<.45:g(bx+r.randf_range(-.1,.1),1.55+wy*.22,-6.375,.06,.07,.01,["ffd27a","fff1c4","8fd8ff"][r.randi()%3])
+  for k in [-1,0,1]:d(wx+k*1.3,2.5,-6.37,.06,2.2,.04,"15171d")
+  d(wx,2.5,-6.37,3.9,.06,.04,"15171d")
+  d(wx,1.25,-6.3,4.2,.1,.3,"4a5060")
+ # Ceiling: light panels, cable trays, a big duct, sprinkler heads.
+ for lx in [-4.5,0,4.5]:
+  for lz in [-3.5,1,5]:
+   d(lx,4.17,lz,1.3,.05,.7,"4a5060")
+   g(lx,4.14,lz,1.2,.02,.6,"dff0ff")
+ for tz in [-1.2,3]:
+  d(0,3.95,tz,15.6,.06,.45,"5a6070")
+  for k in 6:d(-6+k*2.4,3.88,tz,1.6,.08,.32,["d84b4b","3a7bd5","f2c230","2f2f36"][k%4])
+ d(-6.4,3.75,0,.9,.6,13.6,"8d939e")
+ for k in 7:d(-6.4,3.75,-6+k*2,.94,.64,.05,"6c7486")
+ for k in 6:d(-3+k*1.6,4.12,-5,.06,.1,.06,"c9ced6","cyl")
+ # Server racks with blinking LEDs, back-left corner, and cable runs across the floor.
+ for k in 3:
+  var rz=-5.7+k*.85
+  d(-7.2,1.1,rz,.9,2.2,.8,"15171d")
+  d(-6.74,1.1,rz,.04,2.1,.74,"20232c")
+  for row in 9:
+   for col in 3:
+    var led=b.box(set_root,Vector3(-6.71,.35+row*.2,rz-.22+col*.22),Vector3(.02,.035,.06),"63ff9b")
+    led.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    leds.append([led,r.randf()*6,["63ff9b","4fe0ff","ff5a6a","ffd24a"][r.randi()%4]])
+ for k in 4:d(-4.5+k*.12,.025,-4.2+k*.07,6,.03,.07,["15171d","2f3a55","15171d","553030"][k],"box",.35)
+ # Left wall: whiteboard of bad ideas, shelves of glassware, a fume hood, lab coats by the door.
+ d(-7.8,2.2,-1.2,.05,1.5,3.2,"f4f6f8")
+ d(-7.77,1.42,-1.2,.12,.06,3.2,"8d939e")
+ for k in 3:d(-7.74,1.48,-2.2+k*.3,.03,.03,.14,["d84b4b","3a7bd5","2f2f36"][k])
+ for k in 4:
+  var sy=.9+k*.55
+  d(-7.62,sy,3.2,.36,.04,2.4,"8a8f9c")
+  for j in 7:
+   var bz=2.2+j*.32+r.randf_range(-.05,.05)
+   if r.randf()<.6:d(-7.62,sy+.13,bz,.12,.22,.12,["bfe9ff","9ff0c8","ffd6a0"][r.randi()%3],"cyl")
+   else:d(-7.62,sy+.1,bz,.16,.16,.22,["c95a5a","3a7bd5","e8e2d0"][r.randi()%3])
+ d(-7.35,1.4,5.6,.9,2.8,1.6,"c9ced6")
+ g(-6.92,1.6,5.6,.02,1.0,1.36,"8fd8ff")
+ d(-6.9,.95,5.6,.06,.08,1.5,"4a5060")
+ for k in 3:
+  d(7.75,1.55,4.6+k*.5,.1,.9,.38,"f4f6f8")
+  d(7.86,2.02,4.6+k*.5,.08,.06,.06,"8d939e")
+ # Right wall: exit door, extinguisher, eyewash, safety posters, a clock stuck on 2:14.
+ d(7.83,1.1,2.4,.06,2.2,1.1,"5a6070")
+ d(7.78,1.05,2.05,.08,.06,.16,"c9ced6")
+ g(7.78,2.45,2.4,.04,.22,.6,"39e07a")
+ d(7.7,.75,-.4,.2,.5,.2,"d8323a","cyl")
+ d(7.7,1.05,-.4,.12,.1,.12,"15171d","cyl")
+ d(7.75,1.7,-1.4,.1,.4,.5,"39a85a")
+ g(7.79,3.1,-.9,.02,.36,.36,"f4f6f8")
+ for k in 2:d(7.72,1.35,3.8+k*.12,.2,.03,.2,"d84b4b")
+ # Desks with monitors, keyboards, mugs, cans, a pizza box and swivel chairs.
+ for dx in [-5.2,5.2]:
+  for k in 2:
+   g(dx-.4+k*.8,1.15,.88,.7,.42,.01,"0e2a4a")
+   for bar in 5:g(dx-.62+k*.8+bar*.11,.97+r.randf()*.18,.875,.05,r.randf_range(.05,.3),.005,["4fe0ff","63ff9b","ffd24a"][k+bar%2])
+   d(dx-.4+k*.8,.86,1.25,.5,.03,.16,"20232c")
+  d(dx+.95,.84,1.5,.09,.11,.09,"e8e2d0","cyl")
+  for k in 3:d(dx-1.0+k*.12,.84,1.6,.06,.12,.06,["63ff9b","d84b4b","3a7bd5"][k],"cyl")
+  d(dx+.3,.82,1.62,.7,.05,.6,"c9a46a")
+  for k in 4:d(dx-.9+r.randf()*1.8,.8,1.3+r.randf()*.4,.24,.005,.3,"f4f6f8","box",r.randf()*PI)
+  d(dx,.45,2.25,.5,.07,.5,"20232c")
+  d(dx,.75,2.5,.5,.55,.06,"20232c")
+  d(dx,.22,2.25,.06,.44,.06,"6c7486","cyl")
+  d(dx,.04,2.25,.5,.04,.5,"15171d","cyl")
+ d(-3.6,.35,3.8,.4,.7,.4,"4a5060","cyl")
+ for k in 3:d(-3.6+r.randf_range(-.1,.1),.74,3.8+r.randf_range(-.1,.1),.13,.13,.13,"f4f6f8","sphere")
+ sign3d(Vector3(-7.74,2.55,-1.2),"E = mc²   (don't)\nCORE OUTPUT ↑↑↑ ???\nTODO: buy fridge","2a3a7a",.004)
+ sign3d(Vector3(7.72,3.1,-.9),"2:14","15171d",.006)
+ sign3d(Vector3(7.7,2.75,3.85),"GOGGLES ON.\nNO EXCEPTIONS.","d84b4b",.004)
+ sign3d(Vector3(7.74,2.7,2.4),"EXIT","f4f6f8",.004)
+ for l in set_root.get_children():
+  if l is Label3D and absf(l.position.x)>7:l.rotation.y=-sign(l.position.x)*PI/2
+ # Lights: dim cool overheads plus the centerpiece glow.
+ for lx in [-4.5,4.5]:
+  var lamp=OmniLight3D.new()
+  set_root.add_child(lamp)
+  lamp.position=Vector3(lx,3.6,1)
+  lamp.light_color=Color("cfe4ff")
+  lamp.light_energy=.7
+  lamp.omni_range=7
  var warm=OmniLight3D.new()
  set_root.add_child(warm)
  warm.position=Vector3(-4,3.4,2.5)
  warm.light_color=Color("ffd9a0")
- warm.light_energy=1.3
- warm.omni_range=9
+ warm.light_energy=1.0
+ warm.omni_range=8
  core_light=OmniLight3D.new()
  set_root.add_child(core_light)
  core_light.position=Vector3(0,2,-3)
@@ -250,25 +348,55 @@ func build_lab():
   core.material_override=StandardMaterial3D.new()
   core.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
   core.material_override.albedo_color=Color("7fe9ff")
-  for y in [.2,3.2]:b.box(set_root,Vector3(0,y,-3.6),Vector3(1.8,.4,1.8),"4a5060")
-  for p in [Vector2(-.8,-.8),Vector2(.8,-.8),Vector2(-.8,.8),Vector2(.8,.8)]:
-   b.box(set_root,Vector3(p.x,1.7,-3.6+p.y),Vector3(.12,2.7,.12),"20232c")
+  for y in [.2,3.2]:
+   d(0,y,-3.6,1.9,.4,1.9,"4a5060","cyl")
+   d(0,y+(.24 if y<1 else -.24),-3.6,2.1,.08,2.1,"8d939e","cyl")
+  for y in [1.05,1.9,2.6]:d(0,y,-3.6,1.45,.1,1.45,"6c7486","cyl")
+  for j in 6:
+   var a=j*TAU/6
+   d(cos(a)*.86,1.7,-3.6+sin(a)*.86,.1,2.7,.1,"20232c","cyl")
+  for j in 4:d(-.6+j*.4,3.85,-3.6,.12,1.1,.12,"15171d","cyl")
   for j in 12:
    var a=j*TAU/12
-   b.box(set_root,Vector3(cos(a)*1.9,.012,-3.6+sin(a)*1.9),Vector3(.5,.02,.18),"f2c230" if j%2 else "15171d")
+   d(cos(a)*1.9,.012,-3.6+sin(a)*1.9,.5,.02,.18,"f2c230" if j%2 else "15171d","box",-a)
+  # Control console: angled board, gauges, the big red button.
+  d(-1.9,.5,-1.5,1.6,1,.7,"4a5060")
+  d(-1.9,1.06,-1.62,1.6,.12,.75,"2c3242","box")
+  for k in 8:g(-2.55+k*.18,1.13,-1.62+(k%2)*.18,.1,.02,.1,["63ff9b","ffd24a","ff5a6a","4fe0ff"][k%4])
+  d(-1.25,1.15,-1.45,.18,.08,.18,"d8323a","cyl")
+  g(-1.9,1.55,-1.92,1.1,.5,.02,"0e2a4a")
+  sign3d(Vector3(-1.9,1.58,-1.9),"CONTAINMENT  98%\nOUTPUT  ███████▌","4fe0ff",.0035)
   sign3d(Vector3(0,3.75,-6.3),"EXPERIMENTAL ENERGY  •  DO NOT TOUCH","ff6a6a",.005)
-  b.box(set_root,Vector3(6.6,1,-2.4),Vector3(1.1,2,.9),"c23b3b")
-  glow(Vector3(6.6,1.2,-1.94),Vector3(.8,1.3,.02),"ffe6a8")
+  d(6.6,1,-2.4,1.1,2,.9,"c23b3b")
+  g(6.6,1.2,-1.94,.8,1.3,.02,"ffe6a8")
+  for k in 12:d(6.4+(k%3)*.2,.75+(k/3)*.3,-1.92,.14,.18,.02,["d84b4b","f2c230","3a7bd5","58aa54"][k%4])
   sign3d(Vector3(6.6,2.15,-1.92),"SNAX","ffffff",.005)
  else:
-  # Suit rig, bench, tools and the eight earlier prototypes' remains.
-  b.box(set_root,Vector3(1.5,.04,-3.6),Vector3(2.2,.08,2.2),"2c3140")
-  for s in [-1,1]:b.box(set_root,Vector3(1.5+s*1,1.5,-4.2),Vector3(.12,3,.12),"6a7080")
-  b.box(set_root,Vector3(1.5,3,-4.2),Vector3(2.1,.12,.12),"6a7080")
-  b.box(set_root,Vector3(-2.2,.85,-2.6),Vector3(3,.1,1.2),"6a4a32")
-  for s in [-1,1]:b.box(set_root,Vector3(-2.2+s*1.35,.42,-2.6),Vector3(.1,.84,1.1),"3a2a20")
-  for i in 6:b.box(set_root,Vector3(-3.3+i*.42,.95,-2.8),Vector3(.12,.1+i%3*.06,.3),["8a8f9c","f2c230","3a7bd5"][i%3])
-  b.box(set_root,Vector3(-5.8,.3,-5.2),Vector3(1.4,.6,1),"2b2f3a")
+  # Suit rig with robot arms, tool wall, bench of spare plates, a helmet prototype and the earlier versions' crate.
+  d(1.5,.04,-3.6,2.4,.08,2.4,"2c3140","cyl")
+  for j in 16:
+   var a=j*TAU/16
+   g(1.5+cos(a)*1.15,.09,-3.6+sin(a)*1.15,.18,.01,.08,"4fe0ff","box",-a)
+  for sx in [-1,1]:
+   d(1.5+sx*1.1,1.6,-4.4,.16,3.2,.16,"6a7080")
+   d(1.5+sx*.78,2.5,-4.1,.6,.1,.1,"8d939e")
+   d(1.5+sx*.5,2.25,-3.85,.1,.5,.1,"8d939e")
+   d(1.5+sx*.5,1.98,-3.85,.14,.1,.14,"f2c230","cyl")
+  d(1.5,3.2,-4.4,2.4,.16,.16,"6a7080")
+  d(-2.2,.85,-2.6,3,.1,1.2,"6a4a32")
+  for sx in [-1,1]:d(-2.2+sx*1.35,.42,-2.6,.1,.84,1.1,"3a2a20")
+  for k in 4:d(-3.2+k*.55,.95,-2.75,.4,.06,.3,["15171d","2c3242","15171d","3a7bd5"][k],"box",r.randf()*.6)
+  d(-1.0,1.07,-2.45,.34,.34,.34,"15171d","sphere")
+  g(-1.0,1.08,-2.29,.2,.04,.02,"4fe0ff")
+  d(-3.4,1.15,-2.3,.5,.5,.5,"c9ced6")
+  g(-3.4,1.1,-2.04,.3,.2,.01,"ff9a3c")
+  d(-2.2,2.3,-6.4,3.4,1.8,.05,"8a6a45")
+  for k in 14:d(-3.6+(k%7)*.46,1.75+(k/7)*.7,-6.36,.06,r.randf_range(.25,.5),.03,["c9ced6","d8323a","15171d","f2c230"][k%4])
+  g(4.2,2.0,-6.38,2.2,1.3,.02,"0c2444")
+  for k in 6:g(3.4+k*.3,1.6+r.randf()*.5,-6.37,.18,r.randf_range(.1,.5),.005,"4fe0ff")
+  sign3d(Vector3(4.2,2.75,-6.34),"SUIT DIAGNOSTICS  •  V9","4fe0ff",.004)
+  d(-5.8,.3,-5.2,1.4,.6,1,"2b2f3a")
+  for k in 3:d(-6.2+k*.4,.7,-5.2,.3,.2,.4,["15171d","4a5060","2c3242"][k],"box",k*.4)
   sign3d(Vector3(-5.8,.75,-4.68),"V1-V8\nDO NOT ASK","f2c230",.004)
   sign3d(Vector3(1.5,3.6,-6.3),"PROJECT: VERSION NINE","63efff",.005)
   suit=AVATAR.new()
@@ -276,6 +404,16 @@ func build_lab():
   suit.equip(AVATAR.ARMORED)
   suit.position=Vector3(1.5,.95,-3.6)
   suit.sample_parts("Unseal",1.0)
+ kit.batch(set_root)
+ var before=set_root.get_child_count()
+ glows.batch(set_root)
+ for i in range(before,set_root.get_child_count()):
+  set_root.get_child(i).multimesh.mesh.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ kit.free()
+ glows.free()
+
+func blink(tt):
+ for l in leds:l[0].material_override.albedo_color=Color(l[2]) if fmod(tt*1.7+l[1],3.0)>.6 else Color("1b2a22")
 
 func apartment():
  var inside=game.city.inside
@@ -341,15 +479,19 @@ func lab_enter():
  if origin==0:stand(LAB+Vector3(2.2,.05,.4),LAB+Vector3(0,0,-3.6))
  else:stand(LAB+Vector3(-.3,.05,-2.3),LAB+Vector3(1.5,0,-3.6))
 
-func core_tick(_dt,tt):core_light.light_energy=2.2+sin(tt*9)*.6*smoothstep(3,7,tt)
+func core_tick(_dt,tt):
+ core_light.light_energy=2.2+sin(tt*9)*.6*smoothstep(3,7,tt)
+ blink(tt)
 
 func blast_tick(dt,tt):
+ blink(tt)
  if tt>=1.0 and tt-dt<1.0:boom(LAB+Vector3(1.1,1.8,-1.4))
  core_light.light_energy=6.0 if tt>1 and tt<1.4 else 2.6
  if tt>.9 and tt<2.2:
   for side in ["L","R"]:bolts.spark(LAB+Vector3(0,1.8,-3.1),hero.visual.hand(side),.03,floor(tt*26)+(3 if side=="L" else 0),.35)
 
 func hover_tick(_dt,tt):
+ blink(tt)
  var lift=.5*smoothstep(.8,3.2,tt)
  hero.position.y=.05+lift
  for side in ["L","R"]:
@@ -358,16 +500,19 @@ func hover_tick(_dt,tt):
   bolts.spark(palm,palm+Vector3(0,-.4-lift,0),.012,floor(tt*30)+9,.12)
 
 func weld_tick(dt,tt):
+ blink(tt)
  suit.idle(dt*.2)
  suit.sample_parts("Unseal",1.0)
  if fmod(tt,1.3)<.5:bolts.spark(hero.visual.hand("R"),LAB+Vector3(1.1,1.6,-3.4),.012,floor(tt*30),.08)
 
 func seal_tick(dt,tt):
+ blink(tt)
  suit.idle(dt*.2)
  suit.sample_parts("Unseal",1.0-smoothstep(.3,1.6,tt))
  if tt>=4.3 and tt-dt<4.3:boom(LAB+Vector3(2.8,2.3,-5.2))
 
 func thrust_tick(dt,tt):
+ blink(tt)
  suit.idle(dt*.2)
  suit.sample_parts("Unseal",0.0)
  suit.position.y=.95+.7*smoothstep(.3,2.4,tt)+.04*sin(tt*6)
