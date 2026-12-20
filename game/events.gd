@@ -1,0 +1,291 @@
+extends Node3D
+## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
+## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
+const NPC=preload("res://npc.gd")
+const KINDS=["robbery","rescue","accident"]
+var city
+var active=""
+var stage=0
+var time=0.0
+var cool=50.0
+var next_kind=0
+var reported=false
+var last_kind=""
+var last_result=""
+var nodes=[]
+var robber
+var clerk
+var bag
+var worker
+var wreck
+var driver
+var medic_van
+var carried=null
+var aided=false
+var freed=false
+
+func setup(c):
+ city=c
+
+func spawn():
+ clear()
+ active=KINDS[next_kind%KINDS.size()]
+ next_kind+=1
+ stage=0
+ time=0.0
+ reported=false
+ aided=false
+ freed=false
+ call("start_"+active)
+
+func clear():
+ for n in nodes:
+  if is_instance_valid(n):n.queue_free()
+ nodes.clear()
+ carried=null
+ city.block.hazard_z=999.0
+ active=""
+
+func keep(n):
+ nodes.append(n)
+ return n
+
+func person(seed_id,name_id,p,look=-1):
+ var n=keep(NPC.new())
+ add_child(n)
+ n.setup(seed_id,name_id,look)
+ n.position=p
+ return n
+
+func finish(result,line):
+ last_kind=active
+ last_result=result
+ var rep=city.game.profile.data
+ if result=="success":rep.rep+=1
+ city.data.last=active+":"+result
+ city.data.done[active]=int(city.data.done.get(active,0))+1
+ city.game.notify(line)
+ for n in city.crowd:
+  if n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
+   n.state="react"
+   n.focus=city.hero.position
+   n.timer=2.4
+   if randf()<.5:n.say(["YES!","Thank you!!","Did you see that?","Westbrook!"][randi()%4] if result=="success" else ["That was close.","Is everyone okay?"][randi()%2],2.4)
+ city.hero.carrying=false
+ clear()
+ cool=randf_range(70,120)
+ city.game.save()
+
+# ---------- robbery ----------
+func start_robbery():
+ robber=person(901,"Robber",Vector3(-11.4,0,0),1)
+ robber.speed=4.3
+ robber.go([Vector3(-10.9,0,2),Vector3(-10.9,0,29)])
+ robber.state="flee"
+ robber.say("OUT OF MY WAY!",2.5)
+ clerk=person(321,"Mr. Okafor",Vector3(-11.3,0,-1.2))
+ clerk.state="react"
+ clerk.timer=1e9
+ clerk.focus=Vector3(-10.9,0,10)
+ clerk.say("STOP! HE TOOK THE REGISTER!",4)
+ alert("ROBBERY   /   Sunrise Corner Store. Suspect fleeing south on foot.")
+
+func tick_robbery(dt):
+ match stage:
+  0:
+   robber.speed=4.3
+   if robber.path.is_empty() or robber.position.z>28.5:
+    finish("fail","The robber got away down the avenue."+("  CityWatch has a description." if reported else ""))
+    return
+   robber.state="flee"
+  1:
+   robber.state="sit"
+   if carried==bag:bag.position=city.hero.position+Vector3(0,1.25,0)+city.hero.visual.global_transform.basis.z*-.4
+   if time>90:
+    finish("fail","Okafor closed up before you brought the cash back.")
+    return
+
+func robbery_down():
+ stage=1
+ robber.state="sit"
+ robber.timer=1e9
+ robber.say(["Okay! Okay! I give up!","It wasn't even my idea...","Is that... the hero? Man."][randi()%3],3)
+ bag=keep(city.block.box(self,robber.position+Vector3(.6,.18,0),Vector3(.5,.36,.32),"3a7a3a"))
+ city.block.tag(bag,Vector3(0,.55,0),"$","9cff6a").pixel_size=.006
+ time=0
+ city.game.notify("Suspect down. Grab the cash bag and return it to Mr. Okafor.")
+
+# ---------- rooftop rescue ----------
+const RESCUE_Z=-20.0
+func rescue_height():
+ return 9+(1*7+3*1+12)%17
+
+func start_rescue():
+ var h=rescue_height()
+ var rig=keep(Node3D.new())
+ add_child(rig)
+ var plank=city.block.box(rig,Vector3(13.25,h-3.2,RESCUE_Z+1.5),Vector3(.7,.12,3.4),"9aa4b0")
+ plank.rotation.x=.55
+ for z in [RESCUE_Z,RESCUE_Z+3]:city.block.box(rig,Vector3(13.25,h-1.4,z),Vector3(.03,3.2 if z==RESCUE_Z else 1.6,.03),"22273a")
+ worker=person(902,"Window washer",Vector3(13.1,h-2.9,RESCUE_Z))
+ worker.state="react"
+ worker.timer=1e9
+ worker.focus=Vector3(0,h-3,RESCUE_Z)
+ worker.say("HELP! THE CABLE SNAPPED!",5)
+ alert("RESCUE   /   Window washer dangling from Loop St. Pharmacy roof.")
+
+func tick_rescue(dt):
+ if stage==0:
+  if fmod(time,6)<dt:worker.say("I CAN'T HOLD ON!" if time>45 else "HELP!",2)
+  if time>70:
+   finish("fail","The fire crew's air cushion caught him. Shaken, but alive.")
+ elif stage==1:
+  worker.position=city.hero.position+Vector3(0,1.75,0)
+
+# ---------- traffic accident ----------
+const CRASH_Z=21.0
+func start_accident():
+ wreck=keep(city.block.vehicle(-2.4,CRASH_Z,"f2c42f"))
+ wreck.reparent(self)
+ wreck.rotation=Vector3(0,.6,PI/2)
+ wreck.position.y=1.0
+ var other=keep(city.block.vehicle(1.8,CRASH_Z+3.2,"35aaae"))
+ other.reparent(self)
+ other.rotation.y=-1.0
+ for c in [wreck,other]:
+  var smoke=CPUParticles3D.new()
+  c.add_child(smoke)
+  smoke.amount=24
+  smoke.lifetime=2.2
+  smoke.direction=Vector3.UP
+  smoke.spread=25
+  smoke.initial_velocity_min=.8
+  smoke.initial_velocity_max=1.6
+  smoke.gravity=Vector3(0,.4,0)
+  smoke.scale_amount_min=.4
+  smoke.scale_amount_max=1.1
+  smoke.mesh=SphereMesh.new()
+  smoke.mesh.radius=.25
+  smoke.mesh.height=.5
+  smoke.mesh.material=StandardMaterial3D.new()
+  smoke.mesh.material.albedo_color=Color(.35,.37,.42,.55)
+  smoke.mesh.material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ driver=person(903,"Driver",Vector3(.2,0,CRASH_Z+4.6))
+ driver.state="sit"
+ driver.timer=1e9
+ driver.focus=Vector3(1.8,0,CRASH_Z+3.2)
+ driver.say("My friend's stuck in there...",4)
+ city.block.hazard_z=CRASH_Z
+ alert("CRASH   /   Two-car collision on the avenue. Passenger trapped.")
+
+func tick_accident(dt):
+ if medic_van:
+  medic_van.position.z=minf(medic_van.position.z+dt*9,CRASH_Z-5.5)
+  if medic_van.position.z>=CRASH_Z-5.6 and freed:
+   finish("success","Medics have both of them. Clean work, hero.")
+   return
+ if reported and not medic_van and time>6:
+  medic_van=keep(city.block.box(self,Vector3(-5,.82,-30),Vector3(2.3,1.6,4),"f6ffff"))
+  city.block.box(medic_van,Vector3(0,.88,0),Vector3(1.8,.2,.43),"ff3a3a")
+  city.block.tag(medic_van,Vector3(0,2.2,0),"CITY MEDICS","79ffda")
+ if time>150:
+  finish("fail","Firefighters cut the passenger out. Everyone's okay, no thanks to us.")
+
+# ---------- shared ----------
+func alert(text):
+ city.game.notify("CityWatch ALERT   /   "+text.get_slice("   /   ",1))
+ city.game.alert_text=text
+
+func tick(dt,allowed):
+ if active=="":
+  if allowed:
+   cool-=dt
+   if cool<=0:spawn()
+  return
+ time+=dt
+ call("tick_"+active,dt)
+
+func danger():
+ match active:
+  "robbery":return [robber.position,4.0] if stage==0 else []
+  "accident":return [Vector3(0,0,CRASH_Z),6.5]
+ return []
+
+func marker():
+ match active:
+  "robbery":
+   if stage==0:return robber.position+Vector3.UP*2.4
+   return bag.position+Vector3.UP if carried==null else clerk.position+Vector3.UP*2.4
+  "rescue":return worker.position+Vector3.UP*1.2
+  "accident":return Vector3(0,2.5,CRASH_Z)
+ return null
+
+func objective():
+ match active:
+  "robbery":return ["Stop the fleeing robber","Return the cash to Mr. Okafor" if carried==bag else "Grab the dropped cash bag"][stage]
+  "rescue":return "Reach the dangling worker   %ds"%max(0,int(70-time)) if stage==0 else "Set him down on solid ground"
+  "accident":
+   var todo=[]
+   if not aided:todo.append("check the driver")
+   if not reported:todo.append("request medics on CityWatch")
+   if not freed:todo.append("lift the wreck")
+   return "Crash   /   "+(", ".join(todo) if todo.size()>0 else "wait for medics")
+ return ""
+
+func alert_short():
+ return {"robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics"}.get(active,"")
+
+func report():
+ if active=="" or reported:return false
+ reported=true
+ city.data.money+=10
+ city.game.notify("CityWatch   /   Report filed. +$10 reporter credit."+("  Medics en route." if active=="accident" else ""))
+ time=minf(time,6.0) if active=="accident" else time
+ return true
+
+func use_prompt(hero):
+ match active:
+  "robbery":
+   if stage==0 and hero.position.distance_to(robber.position)<1.8:return "Tackle the robber" if hero.civilian else "Strike to stop him   /   or Use to grab"
+   if stage==1 and carried==null and hero.position.distance_to(bag.position)<1.6:return "Pick up the cash bag"
+   if stage==1 and carried==bag and hero.position.distance_to(clerk.position)<2.0:return "Return the cash"
+  "rescue":
+   if stage==0 and hero.position.distance_to(worker.position)<2.4:return "Grab the worker" if not hero.civilian or hero.is_on_floor() else ""
+   if stage==1 and hero.is_on_floor():return "Set him down safely"
+  "accident":
+   if not aided and hero.position.distance_to(driver.position)<1.8:return "Check on the driver"
+   if not freed and hero.position.distance_to(wreck.global_position)<3.2:return "Too heavy   /   suit up first" if hero.civilian else "Lift the wreck"
+ return ""
+
+func use(hero):
+ match active:
+  "robbery":
+   if stage==0:robbery_down()
+   elif carried==null:carried=bag
+   else:
+    clerk.say("You brought it back! Free noodles. Forever.",4)
+    city.data["saved_corner"]=true
+    finish("success","Robbery stopped. Mr. Okafor's register is back.")
+  "rescue":
+   if stage==0:
+    if hero.civilian:
+     city.game.notify("He's too high up. Suit up and get there.")
+     return
+    stage=1
+    hero.carrying=true
+    worker.say("Oh thank god. Don't drop me. Please don't drop me.",3)
+   else:
+    finish("success","Worker safe on solid ground. The crowd is losing it.")
+  "accident":
+   if not aided and hero.position.distance_to(driver.position)<1.8:
+    aided=true
+    driver.say("I'm okay... I think. Help him.",3)
+    city.game.notify("Driver's conscious. Now get the passenger out"+("" if reported else " and request medics on CityWatch."))
+   elif not freed and not hero.civilian:
+    freed=true
+    wreck.rotation=Vector3(0,.6,0)
+    wreck.position.y=.53
+    city.game.notify("Wreck flipped upright. Passenger's free."+("" if reported else " Call medics on CityWatch."))
+
+func hit(kind):
+ if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:robbery_down()

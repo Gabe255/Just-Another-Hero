@@ -1,0 +1,526 @@
+extends Node3D
+## Living Westbrook: crowd, city clock, interiors, Jordan, secret identity and emergencies.
+const NPC=preload("res://npc.gd")
+var inside=preload("res://interiors.gd").new()
+var events=preload("res://events.gd").new()
+var game
+var block
+var hero
+var crowd=[]
+var data={}
+var jordan
+var prompt=""
+var action=""
+var target_npc
+var fridge_time=-999.0
+var think=0.0
+var walk_light=false
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{}}
+const BENCHES=[-19.0,10.0,29.0]
+const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
+const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
+const ITEMS={"cola":["Nova Cola",3,15],"sandwich":["Turkey sandwich",6,30],"flowers":["Sunflowers",12,0],"comic":["Volt Runners #12",5,0],
+ "fog":["Harbor Fog",5,35],"latte":["Oat latte",4,20],"croissant":["Croissant",3,15],"noodles":["Instant noodles",2,10],"batteries":["Batteries",4,0]}
+const MENUS={"market":["cola","sandwich","flowers","comic"],"coffee":["fog","latte","croissant"],"corner":["noodles","batteries","cola"]}
+
+func setup(g):
+ game=g
+ block=g.block
+ hero=g.hero
+ add_child(inside)
+ inside.block=block
+ add_child(events)
+ events.setup(self)
+ for i in NAMES.size():
+  var n=NPC.new()
+  add_child(n)
+  n.setup(100+i,NAMES[i])
+  var s=-1 if i%2 else 1
+  n.position=Vector3(s*lane(s,1),0,-26+i*3.0)
+  n.home=str(s)
+  crowd.append(n)
+  plan(n)
+ jordan=NPC.new()
+ add_child(jordan)
+ jordan.setup(7,"Jordan",0)
+ jordan.position=Vector3(-10.9,0,-27.2)
+ jordan.state="phone"
+ jordan.timer=1e9
+
+func load_state(saved):
+ data=DEFAULTS.duplicate(true)
+ for k in saved:
+  if data.has(k) and typeof(saved[k])==typeof(data[k]) or data.has(k) and typeof(data[k]) in [TYPE_INT,TYPE_FLOAT] and typeof(saved[k]) in [TYPE_INT,TYPE_FLOAT]:
+   data[k]=saved[k]
+ data.money=int(data.money)
+ data.day=int(data.day)
+ data.covered=int(data.covered)
+ data.bond=int(data.bond)
+
+func hour():
+ return int(data.clock/60.0)%24
+
+func time_text():
+ return "DAY %d  %02d:%02d"%[data.day,hour(),int(data.clock)%60]
+
+func lane(s,dir):
+ return 10.55 if dir*s>0 else 11.3
+
+func side_of(n):
+ return -1 if n.position.x<0 else 1
+
+func plan(n):
+ var s=side_of(n)
+ var r=randf()
+ var z=n.position.z
+ n.state="walk"
+ if r<.18:
+  var door=DOORS[randi()%DOORS.size()]
+  if door[0]==s:
+   var dz=door[1]*10-30.0
+   n.go(route(n,Vector3(s*11.7,0,dz)))
+   n.set_meta("next","inside")
+   return
+ if r<.32:
+  var bz=BENCHES[randi()%3]
+  n.go(route(n,Vector3(s*9.6,0,bz)))
+  n.set_meta("next","bench")
+  return
+ if r<.42 and s>0:
+  n.go(route(n,Vector3(11.3,0,randf_range(17,19.5))))
+  n.set_meta("next","bus")
+  return
+ if r<.56:
+  n.go(route(n,Vector3(s*9.25,0,-3+randf_range(-1,1))))
+  n.set_meta("next","curb")
+  return
+ var goal=clampf(z+randf_range(-26,26),-27,28)
+ n.go(route(n,Vector3(s*lane(s,sign(goal-z)),0,goal)))
+ n.set_meta("next","phone" if randf()<.25 else "")
+
+func route(n,goal):
+ var s=side_of(n)
+ var x=s*lane(s,sign(goal.z-n.position.z))
+ return [Vector3(x,0,n.position.z),Vector3(x,0,goal.z),goal]
+
+func arrive(n):
+ var next=n.get_meta("next","")
+ n.set_meta("next","")
+ var s=side_of(n)
+ match next:
+  "inside":
+   n.state="inside"
+   n.visible=false
+   n.timer=randf_range(6,18)
+   n.position.x=s*11.2
+   n.remember("shopped")
+  "bench":
+   n.state="sit"
+   n.position.x=s*9.62
+   n.focus=Vector3(0,0,n.position.z)
+   n.timer=randf_range(10,24)
+  "bus":
+   n.state="phone" if randf()<.5 else "wait"
+   n.focus=Vector3(0,0,n.position.z)
+   n.timer=randf_range(12,26)
+  "curb":
+   n.state="wait"
+   n.focus=Vector3(-s*10,0,n.position.z)
+   n.timer=40
+   n.set_meta("crossing",true)
+  "phone":
+   n.state="phone"
+   n.focus=n.position+Vector3(0,0,1)
+   n.timer=randf_range(4,9)
+  _:plan(n)
+
+func walkers():
+ var out=[]
+ for n in crowd:
+  if absf(n.position.x)<8.9 and n.state in ["walk","flee"]:out.append(n.position)
+ return out
+
+func tick(dt,allow_events):
+ data.clock+=dt
+ if data.clock>=1440:
+  data.clock-=1440
+  data.day+=1
+ data.suspicion=maxf(0.0,data.suspicion-dt/60.0)
+ walk_light=block.district.clock>=11 and block.district.clock<12.2
+ var view=hero.camera.global_position
+ var inside_now=inside.place!=""
+ if inside_now:inside.tick(dt)
+ for n in crowd:
+  var d=view.distance_to(n.global_position)
+  n.set_tier(2 if inside_now else (0 if d<20 else (1 if d<42 else 2)))
+  if n.state=="wait" and n.has_meta("crossing"):
+   if walk_light:
+    n.remove_meta("crossing")
+    var s=side_of(n)
+    n.go([Vector3(-s*9.25,0,n.position.z)],1.9)
+    n.set_meta("next","crossed")
+  if n.tick(dt):
+   if n.get_meta("next","")=="crossed":
+    n.set_meta("next","")
+    n.speed=randf_range(1.15,1.6)
+   if n.get_meta("next","")!="":arrive(n)
+   else:plan(n)
+ block.walkers=walkers()
+ schedule_jordan()
+ jordan.set_tier(2 if inside_now or not jordan.visible else (0 if view.distance_to(jordan.global_position)<25 else 1))
+ if jordan.visible:jordan.tick(dt)
+ think-=dt
+ if think<=0 and not inside_now:
+  think=.25
+  react()
+ events.tick(dt,allow_events and not inside_now or events.active!="")
+ find_prompt()
+
+func schedule_jordan():
+ var at_work=hour()>=10 and hour()<17
+ jordan.visible=at_work and inside.place==""
+ if inside.place=="apartment" and not inside.has_meta("jordan_hour") or inside.place=="apartment" and inside.get_meta("jordan_hour")!=hour():
+  inside.set_meta("jordan_hour",hour())
+  home_jordan()
+
+func home_jordan():
+ for n in inside.people.duplicate():
+  if n.id=="Jordan":
+   inside.people.erase(n)
+   n.queue_free()
+ var h=hour()
+ if h>=10 and h<17:return
+ var spot=[Vector3(-6.6,0,2.4),"wait",Vector3(-7.3,0,1.4)]
+ if h>=17 and h<22:spot=[Vector3(1.5,0,4.3),"sit",Vector3(1.5,0,-.7)]
+ elif h>=22:spot=[Vector3(3,0,-5.7),"sit",Vector3(3,0,-6.6)]
+ elif h<7:spot=[Vector3(7,0,-5),"sleep",Vector3(7,0,-7)]
+ var n=inside.person(7,"Jordan",spot[0],spot[1],spot[2],0)
+ if spot[1]=="sleep":
+  n.state="wait"
+  n.rotation=Vector3(-PI/2,PI,0)
+  n.position.y=.7
+  n.set_meta("asleep",true)
+
+func react():
+ var danger=events.danger()
+ if game.incident and not game.incident.info.closed and game.incident.info.hp.max()>0:danger=[Vector3(0,0,-13),9.0]
+ var suit=not hero.civilian
+ for n in crowd:
+  if n.tier>=2 or n.state=="inside":continue
+  var d=n.position.distance_to(hero.position)
+  if danger.size()>0 and n.position.distance_to(danger[0])<danger[1] and n.state!="flee":
+   var away=signf(n.position.z-danger[0].z) if n.position.z!=danger[0].z else 1.0
+   var s=side_of(n)
+   n.state="flee"
+   n.path=[Vector3(s*lane(s,away),0,n.position.z),Vector3(s*lane(s,away),0,clampf(danger[0].z+away*(danger[1]+12),-28,29))]
+   n.set_meta("next","phone")
+   n.remember("emergency")
+   if randf()<.35:n.say(["Run!","Get back!","Somebody call CityWatch!","Oh no no no"][randi()%4],2.2)
+   continue
+  if danger.size()>0 and n.state in ["walk","wait"] and n.position.distance_to(danger[0])<danger[1]+9 and randf()<.08:
+   n.state="phone"
+   n.focus=danger[0]
+   n.timer=6
+   n.say(["Are you filming this?","This is going on CityWatch","Is anyone helping?"][randi()%3],2.5)
+   continue
+  if suit and d<6.5 and n.state in ["walk","wait","phone"] and Time.get_ticks_msec()-int(n.get_meta("saw_hero",-99999))>25000:
+   n.set_meta("saw_hero",Time.get_ticks_msec())
+   n.state="react"
+   n.focus=hero.position
+   n.timer=2.6
+   n.remember("hero")
+   n.say(cheer(n),2.6)
+  elif not suit and d<2.2 and data.suspicion>=60 and n.state=="walk" and randf()<.05:
+   n.state="react"
+   n.focus=hero.position
+   n.timer=1.8
+   n.say(["Wait... aren't you...? Nah.","You look like somebody.","Huh. Never mind."][randi()%3],2)
+
+func cheer(n):
+ var rep=game.profile.data.rep
+ var seen=int(data.met.get(n.id,0))
+ if seen>2:return ["You again! Hi!","My favorite hero!","Twice in one day? Lucky me."][randi()%3]
+ match n.traits:
+  "fan":return ["NO WAY. Can I get a picture?","You're real!","Westbrook's hero!"][randi()%3] if rep>0 else "Whoa, a real hero?"
+  "nervous":return ["Is something happening?","Please tell me nothing's exploding."][randi()%2]
+  "skeptic":return ["Nice costume.","Who pays for your suit, anyway?","Cool. Do you fix potholes?"][randi()%3]
+  "brave":return ["Need a hand? I'm stronger than I look.","Go get 'em!"][randi()%2]
+  "busy":return ["Sorry, late for work!","Hi hero, bye hero."][randi()%2]
+ return ["Hey! You're on the news!","Thanks for keeping the block safe."][randi()%2] if rep>0 else "Hi?"
+
+func talk_line(n):
+ var met=int(data.met.get(n.id,0))
+ data.met[n.id]=met+1
+ if not hero.civilian:
+  if met>0 and n.traits=="skeptic":return "Still don't trust the cape. But thanks for the courier thing."
+  return cheer(n)
+ var lines={"fan":["Did you see the hero today? I swear they waved at me.","I'm starting a fan page. Want in?"],
+  "nervous":["Drones over the crossing again... I take the long way now.","Do you ever feel like this block is cursed?"],
+  "skeptic":["Superheroes. Give it a month and they'll sell sneakers.","Nobody asks who fixes the damage."],
+  "brave":["If anything happens, I'm calling CityWatch first.","Somebody's gotta look out for each other."],
+  "busy":["Can't talk, my bus is in four minutes.","Do you know if Harbor Coffee is open?"],
+  "chatty":["Mrs. Park says the market's raising prices again.","Jordan from 4B? He's a riot. You're his roommate, right?"]}
+ var pool=lines.get(n.traits,["Hey."])
+ if met>0:return ["Hey, it's you again.","Back for more small talk?","Good to see you, neighbor."][met%3]
+ return pool[randi()%pool.size()]
+
+func witnesses(at,radius):
+ var count=0
+ for n in crowd:
+  if n.state!="inside" and n.position.distance_to(at)<radius:count+=1
+ return count
+
+func suspect(amount,line):
+ data.suspicion=minf(100.0,data.suspicion+amount)
+ game.notify(line)
+
+func on_outfit_change(private):
+ if private:return
+ var seen=witnesses(Vector3(-3,0,15),3.4)
+ if seen>0:suspect(8*seen,"Someone saw who walked into the booth. Suspicion +%d"%(8*seen))
+
+func find_prompt():
+ prompt=""
+ action=""
+ target_npc=null
+ if hero.carrying or not hero.is_on_floor():
+  var p=events.use_prompt(hero)
+  if p!="":
+   prompt=p
+   action="event"
+  return
+ var p=events.use_prompt(hero)
+ if p!="":
+  prompt=p
+  action="event"
+  return
+ if inside.place!="":
+  for s in inside.spots:
+   if hero.position.distance_to(s.p)<s.r:
+    prompt=s.text
+    action=s.id
+    if s.id=="shop" and inside.place=="corner" and events.active=="robbery":prompt="Mr. Okafor is shaken   /   Talk"
+    return
+  for n in inside.people:
+   if n.id=="Jordan" and hero.position.distance_to(n.global_position)<2.0:
+    prompt="Let him sleep" if n.has_meta("asleep") else "Talk to Jordan"
+    action="jordan"
+    target_npc=n
+    return
+  return
+ for id in inside.PLACES:
+  if hero.position.distance_to(inside.door_point(id))<1.6:
+   prompt="Enter   /   "+inside.PLACES[id][0]
+   action="enter:"+id
+   return
+ if jordan.visible and hero.position.distance_to(jordan.position)<2.0:
+  prompt="Talk to Jordan   /   on shift at All City Records"
+  action="jordan"
+  target_npc=jordan
+  return
+ for n in crowd:
+  if n.tier==0 and n.state!="inside" and n.state!="flee" and hero.position.distance_to(n.position)<1.7:
+   prompt="Talk   /   "+n.id
+   action="talk"
+   target_npc=n
+   return
+
+func use():
+ if action=="":return false
+ if action=="event":
+  events.use(hero)
+  return true
+ if action.begins_with("enter:"):
+  var id=action.get_slice(":",1)
+  if id=="apartment" and not hero.civilian:
+   var seen=witnesses(inside.door_point(id),10)
+   if seen>0:suspect(12,"%d people saw the hero walk into Westbrook Apartments."%seen)
+  if id=="corner" and events.active=="robbery" and events.stage<2:
+   game.notify("The store is locked down. Chase the robber!")
+   return true
+  data.visits[id]=int(data.visits.get(id,0))+1
+  inside.open(id,hero)
+  set_meta("street_hidden",true)
+  street(false)
+  game.notify(inside.PLACES[id][0])
+  return true
+ match action:
+  "exit":
+   if inside.place=="apartment" and not hero.civilian:
+    var seen=witnesses(inside.door_point("apartment"),10)
+    if seen>0:suspect(10,"Neighbors spotted the hero leaving 4B.")
+   inside.leave(hero)
+   street(true)
+  "talk":
+   target_npc.state="talk"
+   target_npc.focus=hero.position
+   target_npc.timer=4
+   target_npc.say(talk_line(target_npc),4)
+  "jordan":
+   if target_npc.has_meta("asleep"):
+    game.notify("Jordan's asleep. He mumbles something about pancakes.")
+   else:jordan_menu()
+  "shop","order":shop_menu()
+  "sit":
+   var rumor=["\"My cousin swears the hero's just some college kid.\"","\"The corner store got robbed last spring. Cops took forever.\"","\"They're filming a news segment on the crossing tomorrow.\"","\"Window washers on Loop St. never use harnesses. It's terrifying.\""]
+   if data.suspicion>=50:rumor.append("\"Somebody said the hero lives on this block. In 4B, maybe?\"")
+   game.dialog("OVERHEARD",[rumor[randi()%rumor.size()]],["Keep listening","Get up"],func(i,_a):
+    if i==0:use()
+    else:game.menu(""))
+  "closet":
+   game.change_outfit(true)
+  "bed":
+   var night=hour()>=20 or hour()<6
+   if night:
+    if hour()>=20:data.day+=1
+    data.clock=8*60.0
+   else:data.clock=fmod(data.clock+180,1440)
+   hero.hp=100
+   game.save()
+   game.notify("Slept. Day %d, checkpoint saved."%data.day if night else "Power nap. +3 hours, checkpoint saved.")
+   inside.set_meta("jordan_hour",-1)
+  "tv":game.dialog("WESTBROOK NEWS",news(),["Keep watching","Turn it off"],func(i,_a):
+   if i==0:use()
+   else:game.menu(""))
+  "fridge":
+   if data.clock-fridge_time<60 and data.clock>=fridge_time:
+    game.notify("You just ate. The fridge judges you.")
+   else:
+    fridge_time=data.clock
+    hero.hp=mini(100,hero.hp+20)
+    game.notify("Cold pizza. +20 HP. Jordan will notice.")
+ return true
+
+func street(show):
+ for c in block.get_children():
+  if c is Node3D and not c is Light3D:c.visible=show
+ for n in crowd:n.visible=show and n.state!="inside"
+ if game.incident:game.incident.visible=show
+ events.visible=show
+
+func shop_menu():
+ var place=inside.place
+ var staff={"market":"ROSA   /   PARKSIDE MARKET","coffee":"THEO   /   HARBOR COFFEE","corner":"MR. OKAFOR   /   SUNRISE"}[place]
+ var visits=int(data.visits.get(place,0))
+ var greeting={"market":["Find everything okay?","Back again? I'll start a tab.","My favorite regular. Don't tell the others."],
+  "coffee":["What can I get you?","Hey, the usual Harbor Fog?","Your usual's already brewing."],
+  "corner":["Welcome to Sunrise.","Good to see you, friend.","For you, the good noodles."]}[place][mini(2,visits/3)]
+ if not hero.civilian:
+  greeting={"market":"Uh... we don't get many superheroes. Bags are five cents.","coffee":"A hero! Cape-friendly seating's by the window.","corner":"Hero! You saved my store!" if data.get("saved_corner",false) else "A hero in my store? Please don't break anything."}[place]
+  if visits>=3 and randf()<.5:
+   greeting+="\nWeird... you sound just like one of my regulars."
+   data.suspicion=minf(100.0,data.suspicion+4)
+ var ids=MENUS[place]
+ var opts=[]
+ for id in ids:opts.append("%s    $%d"%[ITEMS[id][0],ITEMS[id][1]])
+ if place=="coffee":opts.append("Ask Theo what's new")
+ opts.append("Done")
+ game.dialog(staff,[greeting,"Wallet $%d"%data.money],opts,func(i,a):
+  if a=="Done":
+   game.menu("")
+   return
+  if a.begins_with("Ask"):
+   game.dialog("THEO",[theo_news()],["Thanks"],func(_i,_a):shop_menu())
+   return
+  var id=ids[i]
+  if data.money<ITEMS[id][1]:
+   game.notify("Not enough cash.")
+   return
+  data.money-=ITEMS[id][1]
+  data.items[id]=int(data.items.get(id,0))+1
+  game.save()
+  game.notify("Bought %s. $%d left."%[ITEMS[id][0],data.money])
+  shop_menu())
+
+func theo_news():
+ if events.last_kind!="":return {"robbery":"Mr. Okafor won't stop talking about the robbery.","rescue":"Half my customers saw that window washer dangling. Somebody caught him.","accident":"That crash on the avenue? Traffic's still weird."}[events.last_kind]
+ return "Open mic Thursday. Jordan from 4B signed up again. Bring earplugs."
+
+func bag_menu():
+ var opts=[]
+ var ids=[]
+ for id in data.items:
+  if int(data.items[id])>0:
+   ids.append(id)
+   opts.append("%s  x%d%s"%[ITEMS[id][0],data.items[id],"   +%d HP"%ITEMS[id][2] if ITEMS[id][2]>0 else "   gift"])
+ opts.append("Back")
+ game.dialog("BAG   /   $%d"%data.money,["Snacks restore HP. Gifts are for Jordan."],opts,func(i,a):
+  if a=="Back":
+   game.menu("phone")
+   return
+  var id=ids[i]
+  if ITEMS[id][2]==0:
+   game.notify("Save that for Jordan.")
+   return
+  data.items[id]-=1
+  hero.hp=mini(100,hero.hp+ITEMS[id][2])
+  game.notify("%s. HP %d."%[ITEMS[id][0],hero.hp])
+  bag_menu())
+
+func jordan_line():
+ var h=hour()
+ var c=[]
+ if not hero.civilian:c.append(["suit","Dude. The suit. Curtains are OPEN.","Could you not wear the hero pajamas in the living room?"])
+ if events.last_kind!="":c.append([events.last_kind+events.last_result,
+  {"robberysuccess":"Okafor gave me free noodles for 'my roommate's friend the hero.' I said I'd pass it on.","robberyfail":"Robber got away, huh? Hey. You can't catch everyone. Even you.",
+  "rescuesuccess":"You caught a window washer out of the sky and I burned toast. We both had a day.","rescuefail":"Fire crew got him. He's fine. You're allowed to be late sometimes.",
+  "accidentsuccess":"The news showed the crash. You flipped a car like a pancake. Do pancakes next.","accidentfail":"I saw the crash on CityWatch. Everybody made it. Don't do the brooding thing."}.get(events.last_kind+events.last_result,"Long day?")])
+ if data.suspicion>=50:c.append(["sus","Mrs. Park asked if you're 'that hero.' I told her you get winded climbing stairs. You're welcome.","Your secret identity is held together by tape and my lying skills."])
+ if game.profile.data.rep>=3:c.append(["rep","My group chat thinks the hero is hot. I'm choosing not to process that."])
+ if h>=7 and h<10:c.append(["morning","I made eggs. They're mostly eggs.","Morning. You look like you fought crime in your sleep."])
+ elif h>=17 and h<22:c.append(["evening","Rocket Derby? I've been practicing. That's a threat.","Grab a controller. Loser does dishes."])
+ elif h>=22 or h<7:c.append(["night","Working on a beat. Don't judge the cowbell.","Go to bed, hero. The city has a night shift."])
+ elif jordan.visible:c.append(["work","I'm on the clock. Buy a record or let me pretend to work.","Customer asked if we sell the hero's playlist. I made one up."])
+ c.append(["idle","Who keeps leaving one sip of milk in the carton? Oh right. You.","Rent's due Friday. Your secret job pays in thank-yous, right?","If you ever need an alibi, I'm extremely available.","My mom asked about you. I said you're 'doing great, sort of, mostly.'","I got the open mic slot. You're coming. Hero duty can wait one night."])
+ for group in c:
+  for i in range(1,group.size()):
+   var key=group[0]+str(i)
+   if not key in data.heard:
+    data.heard.append(key)
+    return group[i]
+ var idle=c[-1]
+ return idle[1+randi()%(idle.size()-1)]
+
+func jordan_menu(line=""):
+ if line=="":line=jordan_line()
+ var opts=["Talk"]
+ if data.suspicion>=20 and data.covered!=data.day:opts.append("Cover for me?")
+ for id in ["flowers","comic","croissant","latte"]:
+  if int(data.items.get(id,0))>0:opts.append("Give "+ITEMS[id][0])
+ if inside.place=="apartment" and hour()>=17 and hour()<22:opts.append("Play Rocket Derby")
+ opts.append("Later")
+ game.dialog("JORDAN",[line,"Bond %d"%data.bond],opts,func(_i,a):
+  if a=="Talk":jordan_menu()
+  elif a.begins_with("Cover"):
+   data.covered=data.day
+   data.suspicion=maxf(0.0,data.suspicion-35)
+   game.save()
+   jordan_menu("Already on it. I'm posting a pic of 'us' at the arcade right when the hero was downtown. Suspicion down.")
+  elif a.begins_with("Give"):
+   var id=""
+   for k in ITEMS:if ITEMS[k][0]==a.trim_prefix("Give "):id=k
+   data.items[id]-=1
+   data.bond+=1
+   game.save()
+   jordan_menu({"flowers":"Sunflowers? For me? ...Are you dying? Okay. They're going in the good jar.","comic":"Volt Runners #12! This is the one where Static betrays everybody. I love you. Platonically.","croissant":"Carbs. The way to my heart is literally through carbs.","latte":"Oat milk. You remembered. I'm not crying, it's the steam."}[id])
+  elif a=="Play Rocket Derby":
+   data.bond+=1
+   var won=randf()<.5
+   data.clock+=30
+   jordan_menu("GOAL! I win! Dishes are yours, hero." if not won else "You... used super reflexes. That's cheating. Rematch tomorrow.")
+  else:game.menu(""))
+
+func texts():
+ var out=["Jordan: That was my delivery. Forget the food. Is the courier okay?"]
+ if events.last_kind!="":out.append("Jordan: "+jordan_line())
+ if data.suspicion>=50:out.append("Jordan: People are asking questions. Lay low or let me cover.")
+ return out
+
+func news():
+ var rep=game.profile.data.rep
+ var lines=["Westbrook News: Reputation index for the local hero: %d."%rep]
+ if events.last_kind!="":
+  lines.append({"robbery":"Sunrise Corner Store robbery: ","rescue":"Loop St. window washer: ","accident":"Avenue collision: "}[events.last_kind]+("hero on scene, everyone safe." if events.last_result=="success" else "emergency crews handled it."))
+ if data.suspicion>=60:lines.append("Residents claim the hero lives 'somewhere on this block.' More at eleven.")
+ lines.append(["Weather: clear skies, light breeze off the harbor.","Sports: Westbrook Hawks lose again, fans cautiously optimistic.","Traffic: delays near the Westbrook crossing."][data.day%3])
+ return lines

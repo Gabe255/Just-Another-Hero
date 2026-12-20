@@ -6,7 +6,7 @@ var bindings = {
  "boost":[KEY_SHIFT,JOY_BUTTON_LEFT_STICK],"use":[KEY_E,JOY_BUTTON_DPAD_UP],
  "strike":[KEY_J,JOY_BUTTON_X],"blast":[KEY_K,JOY_BUTTON_RIGHT_SHOULDER],
  "guard":[KEY_L,JOY_BUTTON_LEFT_SHOULDER],"dash":[KEY_Q,JOY_BUTTON_B],
- "phone":[KEY_TAB,JOY_BUTTON_BACK],"pause":[KEY_ESCAPE,JOY_BUTTON_START],"swing":[KEY_R,JOY_BUTTON_RIGHT_STICK]}
+ "phone":[KEY_TAB,JOY_BUTTON_BACK],"pause":[KEY_ESCAPE,JOY_BUTTON_START]}
 var pad=-1
 var ps=false
 var look=Vector2.ZERO

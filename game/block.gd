@@ -7,6 +7,8 @@ var people=[]
 var cars=[]
 var carried
 var parked=[]
+var walkers=[]
+var hazard_z=999.0
 
 func box(parent,p,size,color,solid=false):
  var n=MeshInstance3D.new()
@@ -105,9 +107,6 @@ func build():
    var x=s*19
    box(self,Vector3(x,height*.5,z),Vector3(13,height,9.8),["42628e","ba6372","635b92","277989"][i%4],true)
    district.frontage(s,i,z,height)
-   var npc=box(self,Vector3(s*10,.72,z),Vector3(.48,1.44,.48),["f56353","ffcf61","38beae"][i%3])
-   box(npc,Vector3(0,.92,0),Vector3(.38,.38,.38),"995844")
-   people.append(npc)
   parked.append(vehicle(s*7.6,14,"984ad8"))
   for z in [-25,9,30]:
    cars.append(vehicle(s*5.45,z,"ed9a29" if s>0 else "35aaae"))
@@ -148,7 +147,13 @@ func tick(dt,alert):
   var speed=3.0 if alert and abs(z+12)<9 else 7.0
   var travel=speed*dt
   var to_line=(-3-z)*s-4.35
-  if red and to_line>=-.001:travel=minf(travel,maxf(0,to_line))
+  var hold=red
+  # Yield to anyone still on the crosswalk, whatever the signal says.
+  for w in walkers:
+   if absf(w.z+3)<1.7 and absf(w.x)<8.7:hold=true
+  if hold and to_line>=-.001:travel=minf(travel,maxf(0,to_line))
+  var to_wreck=(hazard_z-z)*s-6.0
+  if to_wreck>=-.001 and to_wreck<30:travel=minf(travel,maxf(0,to_wreck))
   for other in cars:
    if car==other or sign(other.position.x)!=s:continue
    var gap=wrapf((other.position.z-z)*s,0,68)

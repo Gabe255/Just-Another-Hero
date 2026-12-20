@@ -107,35 +107,6 @@ func hit(damage):
   reset()
   recovered.emit()
 
-func attach():
- var start=position+Vector3.UP*1.5
- var forward=Vector3.FORWARD.rotated(Vector3.UP,pivot.rotation.y)
- var right=pivot.basis.x
- var offsets=[0.0,0.65,-0.65,1.0,-1.0] if controls.cfg.assists.get("swing targeting",true) else [0.0]
- for offset in offsets:
-  var direction=(forward+right*offset+Vector3.UP*.68).normalized()
-  if offsets.size()==1:direction=-pivot.basis.z
-  var contact=ray(start,start+direction*34)
-  if contact and contact.position.y>start.y+3:
-   hook=contact.position
-   length_limit=start.distance_to(hook)
-   flying=false
-   velocity+=forward*max(0,12-velocity.dot(forward))
-   velocity.y=max(velocity.y,11)
-   return
- get_parent().notify("Swing   /   Face a nearby building below its roofline.")
-
-func swing(dt,dir):
- state="Swing"
- var radial=position+Vector3.UP*1.5-hook
- var unit=radial.normalized()
- velocity+=(dir*19+Vector3.DOWN*19)*dt
- length_limit=max(4.0,length_limit-dt*(14 if position.y<5 else 3))
- var excess=velocity.dot(unit)+(radial.length()-length_limit)/dt
- velocity-=unit*clamp(excess,0,42)
- velocity=velocity.limit_length(32)
- if velocity.y<0 and is_on_floor():velocity.y=4
-
 func step(dt):
  clock+=dt
  var cfg=controls.cfg
@@ -169,8 +140,6 @@ func step(dt):
  if guard:
   shield.material_override.set_shader_parameter("phase",clock*1.55 if cfg.get("effects",true) else 0.0)
   shield.material_override.set_shader_parameter("counter",clampf(parry*5,0,1))
- if not Input.is_action_pressed("swing"):length_limit=0
- if not civilian and Input.is_action_just_pressed("swing"):attach()
  if not civilian and Input.is_action_just_pressed("fly"):
   length_limit=0
   flying=not flying
@@ -205,9 +174,7 @@ func step(dt):
   horizontal=horizontal.move_toward(dir*speed,dt*accel)
   velocity.x=horizontal.x
   velocity.z=horizontal.z
- if length_limit>0:
-  swing(dt,dir)
- elif flying:
+ if flying:
   state="Flight"
   var lift=(float(jump)-float(down))*12
   if lift or assists.get("flight stabilization",true):
