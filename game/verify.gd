@@ -508,6 +508,26 @@ func city_checks():
  c.events.use(h)
  check(c.events.active=="" and c.events.last_kind=="lost_property","lost property resolves without combat")
  check(c.data.event_history[0].kind=="lost_property","incident history records outcome")
+ var resident=c.crowd[0]
+ resident.remember("helped")
+ check(int(c.data.residents[resident.id].get("helped",0))>0,"resident memory is linked to persistent state")
+ var civilian_meets=int(c.data.met.get(resident.id,0))
+ h.change_outfit(false)
+ c.talk_line(resident)
+ check(int(c.data.met.get(resident.id,0))==civilian_meets and int(c.data.hero_met.get(resident.id,0))>0,"civilian and hero recognition remain separate")
+ h.change_outfit(true)
+ c.events.next_kind=2
+ c.events.spawn()
+ var wallet_before=c.data.money
+ check(c.events.report(false) and c.data.money==wallet_before,"resident reports do not award player cash")
+ check(not c.events.report(),"duplicate incident report rejected")
+ c.events.clear()
+ g.menu("phone")
+ check(g.options.has("Westbrook News"),"phone exposes city news")
+ g.index=g.options.find("Westbrook News")
+ g.choose()
+ check(g.title.text=="WESTBROOK NEWS","news opens from phone")
+ g.menu("")
  check(c.news().any(func(line):return line.contains("Missing university bag")),"news reflects neighborhood assistance")
  c.events.cool=1e9
  # Interiors: enter, shop with a controller, leave.

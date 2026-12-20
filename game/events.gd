@@ -86,6 +86,7 @@ func finish(result,line):
  city.game.notify(line)
  for n in city.crowd:
   if n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
+   if result=="success":n.remember("helped")
    n.state="react"
    n.focus=city.hero.position
    n.timer=2.4
@@ -273,12 +274,14 @@ func objective():
 func alert_short():
  return {"robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag"}.get(active,"")
 
-func report():
+func report(by_player=true):
  if active=="" or reported:return false
  reported=true
- if active!="lost_property":city.data.money+=10
- var credit="" if active=="lost_property" else " +$10 reporter credit."
- city.game.notify("CityWatch   /   Report filed."+credit+("  Medics en route." if active=="accident" else ""))
+ var rewarded=by_player and active!="lost_property"
+ if rewarded:city.data.money+=10
+ var credit=" +$10 reporter credit." if rewarded else ""
+ var source="Report filed." if by_player else "A resident reported the incident."
+ city.game.notify("CityWatch   /   "+source+credit+("  Medics en route." if active=="accident" else ""))
  report_time=time
  return true
 

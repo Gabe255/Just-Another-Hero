@@ -391,7 +391,7 @@ func menu(next):
    title.text="CITYWATCH   /   "+city.time_text()
    options=["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
-   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Back to patrol"]
+   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","Back to patrol"]
   "city":
    options=dialog_opts
   "messages":
@@ -488,6 +488,7 @@ func choose():
     menu("")
    elif a.begins_with("Messages"):menu("messages")
    elif a.begins_with("Bag"):city.bag_menu()
+   elif a=="Westbrook News":city.incident_archive()
    else:menu("")
   "city":dialog_cb.call(index,a)
   "messages":menu("phone")

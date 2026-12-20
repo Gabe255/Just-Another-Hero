@@ -16,7 +16,7 @@ var fridge_time=-999.0
 var think=0.0
 var walk_light=false
 var jordan_hour=-1
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[]}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{}}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -57,6 +57,10 @@ func load_state(saved):
  data.day=int(data.day)
  data.covered=int(data.covered)
  data.bond=int(data.bond)
+ for resident in crowd:
+  var saved_memory=data.residents.get(resident.id,{})
+  resident.memory=saved_memory.duplicate(true) if saved_memory is Dictionary else {}
+  data.residents[resident.id]=resident.memory
  # Restore narrative context without resurrecting a completed incident.
  events.last_kind=""
  events.last_result=""
@@ -80,6 +84,11 @@ func side_of(n):
 func plan(n):
  var s=side_of(n)
  var r=randf()
+ # Bias existing destinations by personality and time, rather than identical random walks.
+ var h=int(data.get("clock",1050.0)/60.0)%24
+ if n.traits=="busy" and h>=7 and h<10:r=lerpf(r,.38,.5)
+ elif n.traits=="chatty" and h>=16 and h<21:r=lerpf(r,.25,.5)
+ elif n.traits=="nervous" and h>=21:r=lerpf(r,.1,.5)
  var z=n.position.z
  n.state="walk"
  if r<.18:
@@ -162,6 +171,8 @@ func tick(dt,allow_events):
   var d=view.distance_to(n.global_position)
   n.set_tier(2 if inside_now else (0 if d<20 else (1 if d<42 else 2)))
   if n.state=="wait" and n.has_meta("crossing"):
+   if not walk_light:
+    n.timer=maxf(n.timer,1.0)
    if walk_light:
     n.remove_meta("crossing")
     var s=side_of(n)
@@ -223,6 +234,7 @@ func react():
   if danger.size()>0 and n.position.distance_to(danger[0])<danger[1] and n.state!="flee":
    var away=signf(n.position.z-danger[0].z) if n.position.z!=danger[0].z else 1.0
    var s=side_of(n)
+   if n.has_meta("crossing"):n.remove_meta("crossing")
    n.state="flee"
    n.path=[Vector3(s*lane(s,away),0,n.position.z),Vector3(s*lane(s,away),0,clampf(danger[0].z+away*(danger[1]+12),-28,29))]
    n.set_meta("next","phone")
@@ -233,7 +245,10 @@ func react():
    n.state="phone"
    n.focus=danger[0]
    n.timer=6
-   n.say(["Are you filming this?","This is going on CityWatch","Is anyone helping?"][randi()%3],2.5)
+   n.say(["Is everyone okay?","Someone should call CityWatch.","I hope help is coming."][randi()%3],2.5)
+   if n.traits in ["brave","chatty"] and events.active!="" and not events.reported:
+    events.report(false)
+    n.remember("reported")
    continue
   if suit and d<6.5 and n.state in ["walk","wait","phone"] and Time.get_ticks_msec()-int(n.get_meta("saw_hero",-99999))>25000:
    n.set_meta("saw_hero",Time.get_ticks_msec())
@@ -250,8 +265,9 @@ func react():
 
 func cheer(n):
  var rep=game.profile.data.rep
- var seen=int(data.met.get(n.id,0))
- if seen>2:return ["You again! Hi!","My favorite hero!","Twice in one day? Lucky me."][randi()%3]
+ var seen=int(data.hero_met.get(n.id,0))
+ if seen>2 and n.traits in ["fan","chatty"]:return ["You again! Hi!","My favorite hero!","Good to see you back."][randi()%3]
+ if int(n.memory.get("helped",0))>0 and n.traits!="busy":return "Thanks for helping our neighborhood earlier."
  match n.traits:
   "fan":return ["NO WAY. Can I get a picture?","You're real!","Westbrook's hero!"][randi()%3] if rep>0 else "Whoa, a real hero?"
   "nervous":return ["Is something happening?","Please tell me nothing's exploding."][randi()%2]
@@ -261,10 +277,11 @@ func cheer(n):
  return ["Hey! You're on the news!","Thanks for keeping the block safe."][randi()%2] if rep>0 else "Hi?"
 
 func talk_line(n):
- var met=int(data.met.get(n.id,0))
- data.met[n.id]=met+1
+ var ledger=data.met if hero.civilian else data.hero_met
+ var met=int(ledger.get(n.id,0))
+ ledger[n.id]=met+1
  if not hero.civilian:
-  if met>0 and n.traits=="skeptic":return "Still don't trust the suit. But thanks for the courier thing."
+  if met>0 and n.traits=="skeptic":return "Still not sold on the suit. But I appreciate the help."
   return cheer(n)
  var lines={"fan":["Did you see the hero today? I swear they waved at me.","I'm starting a fan page. Want in?"],
   "nervous":["Drones over the crossing again... I take the long way now.","Do you ever feel like this block is cursed?"],
@@ -273,7 +290,10 @@ func talk_line(n):
   "busy":["Can't talk, my bus is in four minutes.","Do you know if Harbor Coffee is open?"],
   "chatty":["Mrs. Park says the market's raising prices again.","Jordan from 4B? He's a riot. You're his roommate, right?"]}
  var pool=lines.get(n.traits,["Hey."])
- if met>0:return ["Hey, it's you again.","Back for more small talk?","Good to see you, neighbor."][met%3]
+ if met>0:
+  if n.traits=="busy":return "Hey, neighbor. Sorry, got somewhere to be."
+  if n.traits=="nervous" and int(n.memory.get("emergency",0))>0:return "I hope today is quieter than the last time we talked."
+  return ["Hey, it's you again.","Back for more small talk?","Good to see you, neighbor."][met%3]
  return pool[randi()%pool.size()]
 
 func witnesses(at,radius):
@@ -446,6 +466,10 @@ func shop_menu():
   game.save()
   game.notify("Bought %s. $%d left."%[ITEMS[id][0],data.money])
   shop_menu())
+
+func incident_archive():
+ var lines=news()
+ game.dialog("WESTBROOK NEWS",lines,["Back to CityWatch"],func(_i,_a):game.menu("phone"))
 
 func theo_news():
  if events.last_kind!="":return {"robbery":"Mr. Okafor won't stop talking about the robbery.","rescue":"Half my customers saw that window washer dangling. Somebody caught him.","accident":"That crash on the avenue? Traffic's still weird.","lost_property":"A student was asking around about a missing bag."}.get(events.last_kind,"Quiet day so far.")
