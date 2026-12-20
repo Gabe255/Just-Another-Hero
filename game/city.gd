@@ -1,5 +1,5 @@
 extends Node3D
-## Living Westbrook: crowd, city clock, interiors, Jordan, secret identity and emergencies.
+## Living city: district residents, city clock, interiors, Jordan, identity and emergencies.
 const NPC=preload("res://npc.gd")
 var inside=preload("res://interiors.gd").new()
 var events=preload("res://events.gd").new()
@@ -21,6 +21,30 @@ const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"he
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
+# Each segment lies on a clear authored walking corridor in districts.gd.
+# Avoid crossing traffic, buildings, the harbor fence and park pond.
+const DISTRICT_ROUTES=[
+ ["CENTRAL DISTRICT","Amir",Vector3(-75.6,0,-54),Vector3(-75.6,0,-75)],
+ ["CENTRAL DISTRICT","Tess",Vector3(-84.4,0,-55),Vector3(-84.4,0,-74)],
+ ["THE STRIP","Jules",Vector3(72.5,0,-55),Vector3(72.5,0,-105)],
+ ["THE STRIP","Rina",Vector3(87.5,0,-57),Vector3(87.5,0,-107)],
+ ["IRON HARBOR","Hector",Vector3(76.8,0,-30),Vector3(76.8,0,-6)],
+ ["IRON HARBOR","Dara",Vector3(77.1,0,16),Vector3(77.1,0,31)],
+ ["BAYVIEW","Ellis",Vector3(86.6,0,51),Vector3(86.6,0,74)],
+ ["BAYVIEW","Marisol",Vector3(77.4,0,90),Vector3(77.4,0,112)],
+ ["EVERGREEN PARK","Finn",Vector3(-.8,0,57),Vector3(-.8,0,114)],
+ ["EVERGREEN PARK","Leila",Vector3(-30,0,70),Vector3(-6,0,70)],
+ ["UNIVERSITY DISTRICT","Imani",Vector3(-82,0,65),Vector3(-82,0,101)],
+ ["UNIVERSITY DISTRICT","Noah",Vector3(-99,0,82),Vector3(-65,0,82)]
+]
+const DISTRICT_LINES={
+ "CENTRAL DISTRICT":["Everybody's in a hurry downtown.","The plaza's a good place to clear your head."],
+ "THE STRIP":["The arcade is packed after class.","The whole street lights up after sunset."],
+ "IRON HARBOR":["The harbor shifts start early.","It's quieter here when the cargo crews leave."],
+ "BAYVIEW":["The sea breeze is nice today.","I like walking through the neighborhood before dinner."],
+ "EVERGREEN PARK":["A walk through the park always helps.","I hope the bandshell has another concert soon."],
+ "UNIVERSITY DISTRICT":["I'm heading toward the quad.","The library gets busy around exam season."]
+}
 const ITEMS={"cola":["Nova Cola",3,15],"sandwich":["Turkey sandwich",6,30],"flowers":["Sunflowers",12,0],"comic":["Volt Runners #12",5,0],
  "fog":["Harbor Fog",5,35],"latte":["Oat latte",4,20],"croissant":["Croissant",3,15],"noodles":["Instant noodles",2,10],"batteries":["Batteries",4,0]}
 const MENUS={"market":["cola","sandwich","flowers","comic"],"coffee":["fog","latte","croissant"],"corner":["noodles","batteries","cola"]}
@@ -42,6 +66,18 @@ func setup(g):
   var s=-1 if i%2 else 1
   n.position=Vector3(s*lane(s,1),0,-26+i*3.0)
   n.home=str(s)
+  crowd.append(n)
+  plan(n)
+ # Keep the original Westbrook crowd indices stable for existing tests and saves.
+ for i in DISTRICT_ROUTES.size():
+  var entry=DISTRICT_ROUTES[i]
+  var n=NPC.new()
+  add_child(n)
+  n.setup(200+i,entry[1])
+  n.home=entry[0]
+  n.set_meta("district_route",i)
+  n.position=entry[2].lerp(entry[3],.25 if i%2==0 else .75)
+  n.set_tier(2)
   crowd.append(n)
   plan(n)
  jordan=NPC.new()
@@ -85,6 +121,12 @@ func side_of(n):
  return -1 if n.position.x<0 else 1
 
 func plan(n):
+ if n.has_meta("district_route"):
+  var entry=DISTRICT_ROUTES[int(n.get_meta("district_route"))]
+  var goal=entry[3] if n.position.distance_squared_to(entry[2])<n.position.distance_squared_to(entry[3]) else entry[2]
+  n.go([goal])
+  n.set_meta("next","district_pause")
+  return
  var s=side_of(n)
  var r=randf()
  # Bias existing destinations by personality and time, rather than identical random walks.
@@ -128,6 +170,11 @@ func arrive(n):
  n.set_meta("next","")
  var s=side_of(n)
  match next:
+  "district_pause":
+   n.state="phone" if n.traits in ["busy","chatty"] else "wait"
+   n.focus=n.position+Vector3(0,0,1)
+   var night=hour()>=22 or hour()<6
+   n.timer=randf_range(12,22) if night else randf_range(3,9)
   "inside":
    n.state="inside"
    n.visible=false
@@ -157,7 +204,7 @@ func arrive(n):
 func walkers():
  var out=[]
  for n in crowd:
-  if absf(n.position.x)<8.9 and n.state in ["walk","flee"]:out.append(n.position)
+  if not n.has_meta("district_route") and absf(n.position.x)<8.9 and n.state in ["walk","flee"]:out.append(n.position)
  return out
 
 func tick(dt,allow_events):
@@ -173,7 +220,7 @@ func tick(dt,allow_events):
  for n in crowd:
   var d=view.distance_to(n.global_position)
   n.set_tier(2 if inside_now else (0 if d<20 else (1 if d<42 else 2)))
-  if n.state=="wait" and n.has_meta("crossing"):
+  if not n.has_meta("district_route") and n.state=="wait" and n.has_meta("crossing"):
    if not walk_light:
     n.timer=maxf(n.timer,1.0)
    if walk_light:
@@ -235,7 +282,7 @@ func react():
   var danger=[]
   for z in dangers:
    if danger.is_empty() or n.position.distance_to(z[0])-z[1]<n.position.distance_to(danger[0])-danger[1]:danger=z
-  if danger.size()>0 and n.position.distance_to(danger[0])<danger[1] and n.state!="flee":
+  if not n.has_meta("district_route") and danger.size()>0 and n.position.distance_to(danger[0])<danger[1] and n.state!="flee":
    var away=signf(n.position.z-danger[0].z) if n.position.z!=danger[0].z else 1.0
    var s=side_of(n)
    if n.has_meta("crossing"):n.remove_meta("crossing")
@@ -273,7 +320,7 @@ func cheer(n):
  if seen>2 and n.traits in ["fan","chatty"]:return ["You again! Hi!","My favorite hero!","Good to see you back."][randi()%3]
  if int(n.memory.get("helped",0))>0 and n.traits!="busy":return "Thanks for helping our neighborhood earlier."
  match n.traits:
-  "fan":return ["NO WAY. Can I get a picture?","You're real!","Westbrook's hero!"][randi()%3] if rep>0 else "Whoa, a real hero?"
+  "fan":return ["NO WAY. Can I get a picture?","You're real!","Our city's hero!"][randi()%3] if rep>0 else "Whoa, a real hero?"
   "nervous":return ["Is something happening?","Please tell me nothing's exploding."][randi()%2]
   "skeptic":return ["Nice costume.","Who pays for your suit, anyway?","Cool. Do you fix potholes?"][randi()%3]
   "brave":return ["Need a hand? I'm stronger than I look.","Go get 'em!"][randi()%2]
@@ -287,6 +334,10 @@ func talk_line(n):
  if not hero.civilian:
   if met>0 and n.traits=="skeptic":return "Still not sold on the suit. But I appreciate the help."
   return cheer(n)
+ if n.has_meta("district_route"):
+  var local_lines=DISTRICT_LINES[n.home]
+  if met>0:return "Hey, good to see you around "+n.home.capitalize()+" again."
+  return local_lines[randi()%local_lines.size()]
  var lines={"fan":["Did you see the hero today? I swear they waved at me.","I'm starting a fan page. Want in?"],
   "nervous":["Drones over the crossing again... I take the long way now.","Do you ever feel like this block is cursed?"],
   "skeptic":["Superheroes. Give it a month and they'll sell sneakers.","Nobody asks who fixes the damage."],
