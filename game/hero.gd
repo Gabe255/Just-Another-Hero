@@ -7,7 +7,9 @@ var controls
 var pivot=Node3D.new()
 var arm=SpringArm3D.new()
 var camera=Camera3D.new()
-var visual=Node3D.new()
+var visual=preload("res://avatar.gd").new()
+var civilian=false
+var carrying=false
 var hook=Vector3.ZERO
 var length_limit=0.0
 var cable
@@ -26,8 +28,6 @@ var buffer=0.0
 var jump_buffer=0.0
 var invulnerable=0.0
 var clock=0.0
-var wings=[]
-var fists=[]
 var shield
 var spawn=Vector3(0,0.05,15)
 const TUNING=[{"speed":26,"flight":17,"damage":2},{"speed":21,"flight":20,"damage":3}]
@@ -41,11 +41,12 @@ func setup(input):
  collider.position.y=0.92
  add_child(collider)
  add_child(visual)
+ visual.equip(0)
  add_child(pivot)
  pivot.position.y=1.55
  pivot.rotation.x=-0.19
  pivot.add_child(arm)
- arm.spring_length=5.0
+ arm.spring_length=4.35
  arm.margin=0.2
  arm.add_excluded_object(get_rid())
  arm.add_child(camera)
@@ -53,7 +54,22 @@ func setup(input):
  floor_snap_length=0.25
  reset()
 
+func change_outfit(streetwear):
+ civilian=streetwear
+ visual.equip(visual.CIVILIAN if civilian else origin)
+ flying=false
+ length_limit=0
+ buffer=0
+ cooldown=0
+ blast_pose=0
+ guard=false
+ shield.hide()
+ cable.hide()
+
 func reset():
+ visual.reset_pose()
+ blast_pose=0
+ state="Ground"
  position=spawn
  velocity=Vector3.ZERO
  hp=100
@@ -134,16 +150,16 @@ func step(dt):
  roll-=dt
  parry-=dt
  if Input.is_action_just_pressed("guard"): parry=0.2
- guard=Input.is_action_pressed("guard")
+ guard=not civilian and Input.is_action_pressed("guard")
  shield.visible=guard
  if not Input.is_action_pressed("swing"):length_limit=0
- if Input.is_action_just_pressed("swing"):attach()
- if Input.is_action_just_pressed("fly"):
+ if not civilian and Input.is_action_just_pressed("swing"):attach()
+ if not civilian and Input.is_action_just_pressed("fly"):
   length_limit=0
   flying=not flying
   if flying and grounded: velocity.y=6
   jump_buffer=0
- if Input.is_action_just_pressed("dash") and dash_time < -0.43:
+ if not civilian and Input.is_action_just_pressed("dash") and dash_time < -0.43:
   var dodge=dir.normalized() if dir.length()>0.1 else Vector3.FORWARD.rotated(Vector3.UP,pivot.rotation.y)
   velocity.x=dodge.x*24
   velocity.z=dodge.z*24
@@ -152,6 +168,7 @@ func step(dt):
  var horizontal=Vector3(velocity.x,0,velocity.z)
  var tuning=TUNING[origin]
  var speed=tuning.speed if boost else (tuning.flight if flying else 7.0)
+ if civilian: speed=7 if boost else 4.4
  if guard: speed*=0.48
  if dash_time<=0 and length_limit==0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)
@@ -175,7 +192,7 @@ func step(dt):
  else:
   velocity.y-=26*dt
   state="Ground" if grounded else "Air"
-  if origin==1 and jump and velocity.y < -2.2:
+  if not civilian and origin==1 and jump and velocity.y < -2.2:
    velocity.y=-2.2
    state="Glide"
   if dir.length()>0.2:
@@ -190,7 +207,7 @@ func step(dt):
     elif not grounded and velocity.y<0 and jump and assists.get("auto ledge grab",true):
      velocity.y=7
      state="Mantle"
-   elif is_on_wall() and jump and not grounded:
+   elif not civilian and is_on_wall() and jump and not grounded:
     if jump_buffer>0:
      velocity+=get_wall_normal()*12
      velocity.y=10
@@ -209,27 +226,21 @@ func step(dt):
  if dash_time>0: state="Dash"
  if roll>0: state="Roll"
  if dir.length()>0.1: visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*16))
- visual.rotation.x=-TAU*roll/0.34 if roll>0 else (-0.55 if flying and boost else 0.0)
- visual.position.y=0.9+abs(sin(clock*10))*0.05*stick.length()
- for wing in wings: wing.visible=origin==1 and (flying or state=="Glide")
  buffer-=dt
- if Input.is_action_just_pressed("blast") or Input.is_action_just_pressed("strike") or Input.is_action_just_pressed("mouse_hit"):
+ if not civilian and (Input.is_action_just_pressed("blast") or Input.is_action_just_pressed("strike") or Input.is_action_just_pressed("mouse_hit")):
   queued="blast" if Input.is_action_just_pressed("blast") else "strike"
   buffer=0.19
- if buffer>0 and cooldown<=0:
+ var fire=buffer>0 and cooldown<=0
+ if fire:
   cooldown=0.47 if queued=="blast" else 0.27
   buffer=0
-  attack.emit(queued)
   if queued=="blast":blast_pose=.34
  blast_pose=max(0,blast_pose-dt)
- var reach=min(1.0,blast_pose*6)
- fists[0].position.z=-.53 if cooldown>.15 and reach==0 else 0
- fists[1].rotation.x=reach*1.45
- fists[1].position.z=-.55*reach
- fists[1].position.y=.23+.21*reach
+ visual.animate(self,dt,boost,carrying)
+ if fire:attack.emit(queued)
  cable.visible=length_limit>0
  if cable.visible:
-  var from=position+Vector3.UP*1.5
+  var from=visual.hand("L")
   cable.global_position=(from+hook)/2
   cable.scale=Vector3(.045,.045,from.distance_to(hook))
   cable.look_at(hook,Vector3.UP)

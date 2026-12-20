@@ -28,6 +28,9 @@ var pad_ready=true
 var resume_wait=0
 var wallet=0
 var testing=false
+var portrait=Camera3D.new()
+var street_start=false
+var last_origin=0
 var verifier
 const FLAGS=["auto vault","swing targeting","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting"]
 const SETTINGS=["deadzone","camera","flight","rumble","resolution"]
@@ -43,6 +46,10 @@ func _ready():
  add_child(hero)
  hero.setup(controls)
  block.avatar(hero)
+ add_child(portrait)
+ portrait.position=Vector3(-.95,1.08,18.85)
+ portrait.fov=33
+ portrait.rotation.x=-.035
  add_child(hud)
  status=label(hud,Vector2(28,21),23)
  message=label(hud,Vector2(28,87),18,"ffea89")
@@ -112,9 +119,15 @@ func notify(text):
  message.text=text
  timer=4.2
 
+func refresh_touch():
+ for item in touch_ui.get_children():
+  if item is TouchScreenButton:
+   item.visible=not hero.civilian or item.action in ["use","phone","pause","boost","jump"]
+
 func save():
  if incident:
   profile.data.origin=hero.origin
+  profile.data.streetwear=hero.civilian
   profile.data.incident=incident.info.duplicate(true)
   if incident.info.closed and wallet==0:
    wallet=1
@@ -125,9 +138,12 @@ func start(origin,resume=false):
  if incident:
   hero.attack.disconnect(incident.hit)
   incident.queue_free()
- hero.reset()
+ last_origin=origin
  hero.origin=origin
- hero.fists[0].scale.x=1.6 if origin else 1.0
+ hero.change_outfit(profile.data.get("streetwear",false) if resume else street_start)
+ hero.reset()
+ hero.camera.make_current()
+ refresh_touch()
  incident=preload("res://incident.gd").new()
  add_child(incident)
  incident.setup(block,hero,profile.data.incident if resume else {})
@@ -158,11 +174,19 @@ func menu(next):
  match page:
   "select":
    title.text="JUST ANOTHER HERO\nFIRST PATROL"
-   options=["Powered Human    /    super speed","Armored Hero    /    glide + heavy fists","Settings"]
+   hero.position=hero.spawn
+   hero.visual.reset_pose()
+   hero.visual.rotation.y=PI-.26
+   hero.shield.hide()
+   hero.cable.hide()
+   portrait.make_current()
+   options=["Powered Human    /    super speed","Armored Hero    /    glide + heavy fists","Starting outfit","Settings"]
    if profile.data.origin>=0:options.push_front("Continue checkpoint")
   "pause":
    title.text="PATROL PAUSED"
    options=["Resume","Settings","Save and return to title"]
+   if hero.origin==1 and not hero.civilian:
+    options.append("Close helmet" if hero.visual.helmet_open else "Retract helmet")
   "phone":
    title.text="CITYWATCH   /   01"
    options=["Medics dispatched" if incident.info.reported else "Report theft + request medics","Messages   /   Jordan","Back to patrol"]
@@ -191,15 +215,27 @@ func draw_menu():
   if i>=options.size():continue
   var a=options[i]
   var suffix=""
+  if a=="Starting outfit":suffix="    Civilian" if street_start else "    Hero"
   if page=="assist" and a in FLAGS: suffix="    ON" if profile.data.assists.get(a,true) else "    OFF"
   if page=="settings" and a in SETTINGS:suffix="    %.2f"%profile.data[a]
   if page in ["bind","more"] and a in controls.bindings:suffix="    "+controls.hint(a)
   l.text=(">   " if index==i else "     ")+a+suffix
   l.modulate=Color("ffe074") if index==i else Color.WHITE
  if page=="select":
+  var selected=options[index]
+  if selected.begins_with("Armored") or selected.begins_with("Powered"):
+   last_origin=int(selected.begins_with("Armored"))
+  var preview=last_origin
+  if selected=="Continue checkpoint":
+   preview=hero.visual.CIVILIAN if profile.data.get("streetwear",false) else int(profile.data.origin)
+  elif street_start:
+   preview=hero.visual.CIVILIAN
+  hero.visual.equip(preview)
+  hero.visual.rotation.y=PI-.26
   rows[5].text="CARGO THEFT    /    Westbrook crossing"
   rows[6].text="Stop two drones and free the courier."
   rows[7].text="Use CityWatch to dispatch medics."
+  rows[8].text="Use the booth by spawn to change."
   rows[9].text="Prototype   •   placeholder geometry" if not profile.error else profile.error
  if page=="messages":
   rows[3].text="That was my delivery. Forget the food."
@@ -214,10 +250,16 @@ func choose():
  match page:
   "select":
    if a=="Settings":menu("settings")
+   elif a=="Starting outfit":
+    street_start=not street_start
+    draw_menu()
    elif a=="Continue checkpoint":start(int(profile.data.origin),true)
    else:start(int(a.begins_with("Armored")))
   "pause","done":
-   if index==0:menu("")
+   if index==3:
+    hero.visual.helmet_open=not hero.visual.helmet_open
+    menu("")
+   elif index==0:menu("")
    elif index==1:
     if page=="done":start(hero.origin)
     else:menu("settings")
@@ -312,14 +354,21 @@ func _input(e):
   draw_menu()
 
 func _physics_process(dt):
+ if page=="select":hero.visual.idle(dt)
  if page!="": return
  if resume_wait>0:
   resume_wait-=1
   return
+ hero.carrying=block.carried!=null
  hero.step(dt)
  if rise_label:
   rise_label.text="RISE" if hero.flying else "JUMP"
   flight_label.text="EXIT FLY" if hero.flying else "FLY"
+ if block.at_booth(hero) and Input.is_action_just_pressed("use"):
+  hero.change_outfit(not hero.civilian)
+  refresh_touch()
+  save()
+  notify("Streetwear equipped" if hero.civilian else "Suit equipped")
  if Input.is_action_just_pressed("fly") and hero.flying:
   notify("Flight   /   Hold Rise or Jump to climb. Descend to land.")
  block.tick(dt,not incident.info.closed)
@@ -331,7 +380,9 @@ func _physics_process(dt):
  timer-=dt
  if timer<=0: message.text=""
  status.text="HP %03d    /    %s    /    REP %d\n%s" % [hero.hp,hero.state.to_upper(),profile.data.rep,incident.objective()]
- var car_prompt=block.lift(hero,incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3)
+ var car_prompt=block.lift(hero,not hero.civilian and not block.at_booth(hero) and (incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3))
+ if hero.civilian:car_prompt="Civilian   /   Suit up at the booth by spawn"
+ if block.at_booth(hero):car_prompt=("Use" if rise_label else controls.hint("use"))+"   /   "+("Suit up" if hero.civilian else "Change into streetwear")
  if car_prompt!="":status.text=status.text.get_slice("\n",0)+"\n"+car_prompt
  var target=incident.courier.global_position+Vector3.UP*2.8
  if incident.info.hp.max()>0 and hero.position.distance_to(target)>15:target=Vector3(0,3,-13)
@@ -339,7 +390,11 @@ func _physics_process(dt):
  if incident.info.rescued and incident.info.hp.max()>0:
   target=incident.drones[0 if incident.info.hp[0]>0 else 1].position+Vector3.UP*1.3
  var point=hero.camera.unproject_position(target) if not hero.camera.is_position_behind(target) else Vector2(522,502)
+ if abs(point.x-576)<108 and point.y>250 and point.y<470:point.y=222
  marker.position=point.clamp(Vector2(35,135),Vector2(1000,512))
  marker.text="V  %d m"%hero.position.distance_to(target)
  var c=controls
+ if hero.civilian:
+  hints.text="%s Jump    %s Sprint    %s Assist / change    %s Phone    %s Pause" % [c.hint("jump"),c.hint("boost"),c.hint("use"),c.hint("phone"),c.hint("pause")]
+  return
  hints.text="%s Swing   %s Jump / rise    %s Flight    %s Down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("swing"),c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]

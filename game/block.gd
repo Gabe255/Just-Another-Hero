@@ -40,20 +40,17 @@ func tag(parent,p,title,color="ffffff"):
 func avatar(h):
  h.cable=box(self,Vector3.ZERO,Vector3.ONE,ICE)
  h.cable.hide()
- var v=h.visual
- box(v,Vector3(0,0.28,0),Vector3(.62,.69,.38),NAVY)
- box(v,Vector3(0,.82,0),Vector3(.4,.42,.42),"213262")
- box(v,Vector3(0,.82,-.22),Vector3(.38,.08,.04),ICE)
- box(v,Vector3(0,.42,.2),Vector3(.56,.08,.03),ICE)
- for s in [-1,1]:
-  box(v,Vector3(s*.17,-.45,0),Vector3(.25,.86,.31),"24396e")
-  h.fists.append(box(v,Vector3(s*.42,.23,0),Vector3(.21,.74,.3),"207efa"))
-  var wing=box(v,Vector3(s*.86,.43,.34),Vector3(1.4,.11,.4),ICE)
-  wing.rotation.z=.28*s
-  wing.visible=false
-  h.wings.append(wing)
- h.shield=box(v,Vector3(0,0,-.55),Vector3(1.4,1.8,.08),ICE)
- h.shield.visible=false
+ h.shield=box(h.visual,Vector3(0,.13,-.74),Vector3(1.43,1.7,.07),ICE)
+ h.shield.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ h.shield.material_override.albedo_color=Color("42dbff66")
+ h.shield.hide()
+ # Temporary changing booth beside the patrol spawn.
+ box(self,Vector3(-3,1.25,15),Vector3(1.5,2.5,1.45),NAVY,true)
+ box(self,Vector3(-3,2.38,15),Vector3(1.54,.12,1.5),ICE)
+ tag(self,Vector3(-3,2.75,15),"SUIT CHANGE",ICE).pixel_size=.005
+
+func at_booth(hero):
+ return hero.position.distance_to(Vector3(-3,0,15))<2.35 and hero.is_on_floor() and not hero.flying and not carried
 
 func build():
  var sun=DirectionalLight3D.new()

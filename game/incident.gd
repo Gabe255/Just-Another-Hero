@@ -59,7 +59,7 @@ func nearest(limit):
 
 func hit(kind):
  var i=nearest(18 if kind=="blast" else 3.6)
- var start=hero.position+Vector3.UP*1.4
+ var start=hero.visual.hand("R" if kind=="blast" else "L")
  var end=drones[i].position if i>=0 else start-hero.pivot.global_basis.z*(12 if kind=="blast" else 2)
  beam(start,end,"52eaff")
  if i>=0:
