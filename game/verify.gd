@@ -181,6 +181,7 @@ func run(game):
  old_file.close()
  var legacy=saved.decode(saved.path+".legacy")
  check(legacy!=null and not legacy.streetwear,"pre-integration saves default to suited")
+ await motion_checks()
  var t=Time.get_ticks_usec()
  await frames(300)
  print("300 headless physics ticks wall ms ",(Time.get_ticks_usec()-t)/1000.0)
@@ -190,3 +191,141 @@ func run(game):
  check(saved.read() and saved.error!="" and not saved.write(),"unknown version retained and backup recovered")
  print("FAILURES ",failures)
  g.get_tree().quit(int(failures>0))
+
+func finger(id,point,down):
+ var e=InputEventScreenTouch.new()
+ e.index=id
+ e.position=point
+ e.pressed=down
+ g._input(e)
+
+func drag(id,point,delta):
+ var e=InputEventScreenDrag.new()
+ e.index=id
+ e.position=point
+ e.relative=delta
+ g._input(e)
+
+func motion_checks():
+ g.profile.data.assists["auto vault"]=true
+ g.street_start=false
+ g.start(0)
+ var h=g.hero
+ await frames(10)
+ if g.stick_ui:
+  var press=InputEventScreenTouch.new()
+  press.position=Vector2(864,432)
+  press.index=3
+  for down in [true,false]:
+   press.pressed=down
+   g.get_viewport().push_input(press.duplicate(),true)
+   await frames(1)
+  check(g.controls.touch_boost and h.combat.move=="","tap boost stays active after release")
+  g.menu("pause")
+  g.menu("")
+  await frames(5)
+  check(not g.controls.touch_boost,"pause clears boost latch")
+ finger(0,Vector2(126,502),true)
+ drag(0,Vector2(126,500),Vector2(0,-2))
+ check(g.controls.touch.is_zero_approx(),"touch dead zone rejects tremor")
+ drag(0,Vector2(126,470),Vector2(0,-30))
+ finger(1,Vector2(880,440),true)
+ drag(1,Vector2(700,240),Vector2(-180,-200))
+ check(g.controls.look.is_zero_approx(),"button drag cannot hijack camera")
+ finger(1,Vector2(700,240),false)
+ finger(2,Vector2(680,310),true)
+ drag(2,Vector2(730,310),Vector2(50,0))
+ await frames(2)
+ var first=h.pivot.rotation.y
+ check(first<0 and first>-.102 and h.visual.gait=="Walk","simultaneous walk and filtered camera")
+ await frames(10)
+ check(abs(h.pivot.rotation.y+.102)<.001,"drag distance conserved")
+ finger(2,Vector2(730,310),false)
+ finger(0,Vector2(126,470),false)
+ var mouse=InputEventMouseButton.new()
+ mouse.device=InputEvent.DEVICE_ID_EMULATION
+ mouse.pressed=true
+ mouse.button_index=MOUSE_BUTTON_LEFT
+ g._input(mouse)
+ check(not g.controls.mouse_strike and g.controls.touch.is_zero_approx(),"touch release stops without ghost attack")
+ h.reset()
+ await frames(7)
+ Input.action_press("forward")
+ await frames(10)
+ check(h.visual.gait=="Run","full input breaks into run")
+ Input.action_press("boost")
+ await frames(18)
+ check(h.velocity.z< -13 and h.visual.gait in ["Boost","Jump"] and h.fx.mode=="lightning" and h.fx.count>0,"super speed with electric trails")
+ var slowed=false
+ var cleared=[false,false]
+ for i in 60:
+  await frames(1)
+  for j in 2:
+   if abs(h.position.z-(8-16*j))<.27 and h.position.y>[.8,1.28][j]:cleared[j]=true
+  if h.velocity.z> -13:slowed=true
+ check(cleared[0] and cleared[1] and not slowed,"boost clears both barrier heights without losing speed")
+ Input.action_release("boost")
+ Input.action_release("forward")
+ h.reset()
+ h.position=Vector3(0,2,14)
+ h.velocity=Vector3.DOWN*15
+ await frames(13)
+ check(h.visual.gait=="Landing" and h.fx.pulses.size()==1,"hard stop produces superhero landing")
+ await tap("jump")
+ check(h.velocity.y>0 and h.landing==0,"jump cancels landing")
+ g.start(0)
+ await frames(10)
+ h.position=Vector3(-3,0,-11.2)
+ await tap("strike")
+ await frames(3)
+ check(h.combat.move=="Jab" and g.incident.info.hp[0]==3,"jab connects exactly once")
+ await tap("strike")
+ await frames(11)
+ check(h.combat.move=="Cross" and g.incident.info.hp[0]==2,"buffered cross connects with other hand")
+ await tap("strike")
+ await frames(19)
+ check(h.combat.move=="Launcher" and g.incident.info.hp[0]==0,"third strike finishes drone")
+ await frames(44)
+ await tap("strike")
+ check(h.combat.move=="Jab","combo window expires")
+ await frames(17)
+ Input.action_press("strike")
+ await frames(2)
+ Input.action_release("strike")
+ await tap("dash")
+ check(h.combat.move=="" and h.visual.gait=="Dodge" and h.invulnerable>0,"dodge cancels attack before contact")
+ g.start(1)
+ await frames(10)
+ await tap("fly")
+ await frames(30)
+ check(h.fx.mode=="thrusters" and h.fx.count>=6 and h.visual.wing_time>.95,"hover with wing and jet effects")
+ g.menu("settings")
+ g.index=g.options.find("Power effects")
+ g.choose()
+ g.menu("")
+ await frames(5)
+ check(h.fx.count==0 and h.flying,"disable power effects independently")
+ g.menu("settings")
+ g.index=g.options.find("Power effects")
+ g.choose()
+ g.menu("")
+ await frames(6)
+ check(h.fx.mode=="thrusters","re-enable effects during flight")
+ await tap("fly")
+ h.velocity.y=-4
+ Input.action_press("jump")
+ await frames(3)
+ check(h.state=="Glide" and h.visual.wing_time>.9,"glide keeps wings extended")
+ Input.action_release("jump")
+ h.reset()
+ await frames(6)
+ Input.action_press("forward")
+ Input.action_press("boost")
+ var passed=true
+ for i in 90:
+  await frames(1)
+  if i>22 and h.velocity.z> -13:passed=false
+ check(passed and h.position.z< -9,"armor clears both obstacles under boost")
+ Input.action_release("forward")
+ Input.action_release("boost")
+ h.reset()

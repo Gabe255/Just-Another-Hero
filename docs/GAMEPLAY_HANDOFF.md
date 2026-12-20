@@ -64,3 +64,24 @@ Select Starting outfit before choosing a hero. Use the booth left of spawn while
 The animation player runs on the physics clock. Avatar samples Idle and selectively layers Wings and Unseal by bone. Procedural joint rotations handle locomotion, attacks, shielding, swinging and carrying. These are provisional poses without foot or hand IK. The booth, vehicles, drones, pedestrians and streets still use temporary geometry. The camera and marker offset are tuned for the new silhouette.
 
 [Native captures](../tests/integration/overview.png) and [headless checks](../tests/integration/verification.txt) use Godot 4.7.2. Run `godot --headless --path game --fixed-fps 60 -- --verify --touch` after import. To reproduce the screenshots, set PATROL_CAPTURE to an existing absolute directory and run `godot --path game --fixed-fps 60 --script "$PWD/tests/character_capture.gd"` on a graphical display. Captures used software OpenGL. Device frame rates, physical pads and iPad rendering remain unmeasured. No web export was made for this update.
+
+## Motion and combat · 0.4
+
+- Tap Boost on touch to latch it. Tap again, open a menu or change outfits to clear it. Keyboard and pad still use hold. Drag from the left to move with a floating stick and from free space on the right to look. Tap Fly, hold Rise to climb, then release to hover with flight stabilization enabled.
+- Hero keeps movement velocity through acceleration, applies camera smoothing and widens the view at speed. Auto hurdle and auto vault now start earlier at speed. Hard stationary landings briefly crouch and can be interrupted with Jump or Dash. Running landings still use the roll assist.
+- Avatar solves leg angles from a moving ankle target on the shared rigs. It blends walking, running, boost, hover, banked flight, guard and combat poses with the existing idle and mechanical tracks. Poses are procedural and have no terrain-aware foot locking. No source models changed.
+- Press Strike three times in rhythm for Jab, Cross and Launcher. Combat queues one input for 180 ms. Chain progress expires 660 ms after the last punch starts. Contact times are 65, 83 and 120 ms respectively. Blast uses the right hand at 60 ms. Guard or Dash can interrupt before contact. Incident applies damage at contact and the Launcher can stagger another drone within 5 m.
+- Power effects draws energy trails, boot jets, bolts and impact rings in one transient mesh. Settings → Power effects persists independently of movement assists. Guard retains its shield for readability. The street, drones and bystanders remain placeholders.
+
+### Native verification
+
+Godot 4.7.2 passed [60 checks with the touch overlay](../tests/motion/verification.txt) and [58 without it](../tests/motion/standard.txt). The suites overlap. Only the overlay run exercises the Boost button latch and pause reset. [Screenshots](../tests/motion/overview.jpg) used Linux software OpenGL. The capture script stages positions and input for inspection. Physical gamepads, iPad comfort and device frame rates remain unverified.
+
+After asset import, run from the checkout root. The last two commands require a graphical display for the capture.
+
+```sh
+godot --headless --path game --fixed-fps 60 -- --verify
+godot --headless --path game --fixed-fps 60 -- --verify --touch
+export PATROL_CAPTURE="$(mktemp -d)"
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script "$PWD/tests/motion_capture.gd" -- --touch
+```

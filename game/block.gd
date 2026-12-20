@@ -40,9 +40,14 @@ func tag(parent,p,title,color="ffffff"):
 func avatar(h):
  h.cable=box(self,Vector3.ZERO,Vector3.ONE,ICE)
  h.cable.hide()
- h.shield=box(h.visual,Vector3(0,.13,-.74),Vector3(1.43,1.7,.07),ICE)
- h.shield.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
- h.shield.material_override.albedo_color=Color("42dbff66")
+ h.shield=MeshInstance3D.new()
+ h.shield.mesh=QuadMesh.new()
+ h.shield.mesh.size=Vector2(1.96,2.06)
+ h.shield.position=Vector3(0,.18,-.8)
+ h.shield.material_override=ShaderMaterial.new()
+ h.shield.material_override.shader=preload("res://assets/art/shaders/barrier.gdshader")
+ h.shield.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ h.visual.add_child(h.shield)
  h.shield.hide()
  # Temporary changing booth beside the patrol spawn.
  box(self,Vector3(-3,1.25,15),Vector3(1.5,2.5,1.45),NAVY,true)

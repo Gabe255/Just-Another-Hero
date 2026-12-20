@@ -10,7 +10,9 @@ var bindings = {
 var pad=-1
 var ps=false
 var look=Vector2.ZERO
+var mouse_strike=false
 var touch=Vector2.ZERO
+var touch_boost=false
 var cfg
 const GLYPHS=["A","B","X","Y","View","Home","Start","L3","R3","LB","RB","↑","↓","←","→"]
 const SONY=["Cross","Circle","Square","Triangle","Share","PS","Options","L3","R3","L1","R1","↑","↓","←","→"]
@@ -31,16 +33,12 @@ func setup(settings):
  for a in ["left","right","forward","back","cam_l","cam_r","cam_u","cam_d"]:
   var i=["left","right","forward","back","cam_l","cam_r","cam_u","cam_d"].find(a)
   if not InputMap.has_action(a): InputMap.add_action(a)
+  if i>=4:InputMap.action_erase_events(a)
   InputMap.action_set_deadzone(a,cfg.deadzone)
   var event=InputEventJoypadMotion.new()
   event.axis=int(i/2)
   event.axis_value=1 if i%2 else -1
   InputMap.action_add_event(a,event)
- if not InputMap.has_action("mouse_hit"):
-  InputMap.add_action("mouse_hit")
-  var mouse=InputEventMouseButton.new()
-  mouse.button_index=MOUSE_BUTTON_LEFT
-  InputMap.action_add_event("mouse_hit",mouse)
 
 func rebind(a,event):
  var slot=1 if event is InputEventJoypadButton else 0

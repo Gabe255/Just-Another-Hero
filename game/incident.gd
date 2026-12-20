@@ -13,7 +13,7 @@ var delivery
 var eta=7.0
 var active=false
 var age=0.0
-var pulse=0.0
+var stun=[0.0,0.0]
 
 func setup(world,h,saved):
  block=world
@@ -59,11 +59,21 @@ func nearest(limit):
 
 func hit(kind):
  var i=nearest(18 if kind=="blast" else 3.6)
- var start=hero.visual.hand("R" if kind=="blast" else "L")
+ var start=hero.visual.hand(hero.combat.hand())
  var end=drones[i].position if i>=0 else start-hero.pivot.global_basis.z*(12 if kind=="blast" else 2)
- beam(start,end,"52eaff")
- if i>=0:
-  damage(i,1 if kind=="blast" else hero.TUNING[hero.origin].damage)
+ if kind=="blast":hero.fx.bolt(start,end,hero.origin==0)
+ if i<0:return
+ var finish=hero.combat.move=="Launcher"
+ if kind=="strike":
+  stun[i]=.56 if finish else .14
+  if finish:
+   drones[i].position.y+=.92
+   for other in 2:
+    if other!=i and drones[other].position.distance_to(end)<5:stun[other]=.6
+  notice.emit(hero.combat.move.to_upper()+"   /   "+str(["Jab","Cross","Launcher"].find(hero.combat.move)+1)+" of 3")
+ hero.fx.impact(end,.98 if finish else .46)
+ var strength=hero.TUNING[hero.origin].damage-1
+ damage(i,1 if kind=="blast" else strength+(2 if finish else 0))
 
 func beam(a,b,color):
  if a.distance_to(b)<.01:return
@@ -111,6 +121,10 @@ func tick(dt):
   var distance=delta.length()
   labels[i].text="DRONE   "+"+".repeat(int(info.hp[i]))
   if not active or distance>23:continue
+  if stun[i]>0:
+   stun[i]-=dt
+   labels[i].text="STAGGER"
+   continue
   timers[i]-=dt
   if timers[i]>.65:
    if distance>2.7:n.position+=delta.normalized()*dt*(3.6 if i==0 else 2.7)

@@ -60,6 +60,10 @@ func equip(which: int):
 
 func reset_pose():
  phase = 0
+ air_mix=0
+ flight_mix=0
+ brace=0
+ gait="Idle"
  stride = 0
  wing_time = 0
  helmet_time = 0
@@ -88,79 +92,132 @@ func idle(dt):
   player.seek(0.0,true)
  player.advance(dt)
 
-func bend(bone: String, x: float, z: float=0.0):
+func bend(bone: String, x: float, z: float=0.0, yaw: float=0.0):
  # Transform a model-space swing into this bone's local rest axes.
  var axis: Quaternion = axes[bone]
- var delta = Quaternion(Vector3.RIGHT,x)*Quaternion(Vector3.BACK,z)
+ var delta = Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.RIGHT,x)*Quaternion(Vector3.BACK,z)
  var base: Quaternion = rotations[bone]
  rig.set_bone_pose_rotation(ids[bone],base*axis.inverse()*delta*axis)
 
 func hand(side: String) -> Vector3:
- return rig.global_transform * rig.get_bone_global_pose(ids["Hand."+side]).origin
+ return joint("Hand."+side)
+
+func joint(bone: String) -> Vector3:
+ return rig.global_transform * rig.get_bone_global_pose(ids[bone]).origin
+
+var air_mix:=0.0
+var flight_mix:=0.0
+var brace:=0.0
+var gait:="Idle"
+
+# A planted foot travels backwards relative to the pelvis. The returning
+# foot swings forward under a bent knee. The angle pair uses the rig's
+# 38 cm thigh and 47 cm shin rather than a symmetric pendulum.
+func leg_cycle(t: float,run: float,travel: float,depth: float) -> Vector2:
+ var stance=lerpf(.56,.31,run)
+ var return_t=clampf((t-stance)/(1-stance),0,1)
+ var z=travel*(1-2*minf(t/stance,1)+2*smoothstep(0,1,return_t))
+ var lift=sin(PI*return_t)*lerpf(.13,.42,run)
+ var height=.85-depth-lift
+ var reach=clampf(Vector2(z,height).length(),.11,.85)
+ var knee=acos(clampf((reach*reach-.38*.38-.47*.47)/(2*.38*.47),-1,1))
+ var thigh=-atan2(z,height)-atan2(.47*sin(knee),.38+.47*cos(knee))
+ return Vector2(thigh,knee)
 
 func animate(h,dt,boost,carrying):
  idle(dt)
- var speed = Vector2(h.velocity.x,h.velocity.z).length()
- var airborne = not h.is_on_floor() or h.flying
- var gliding = h.state=="Glide"
- var soar = h.flying or gliding
- var rolling = h.roll>0
- var reach = minf(1,h.blast_pose*7)
- var punch = clampf(h.cooldown*8,0,1) if h.queued=="strike" else 0.0
- var tilt = -1.13 if soar and (boost or gliding) else (-0.42 if soar and speed>2 else 0.0)
- if rolling:
-  rotation.x = -TAU*h.roll/.34
- else:
-  rotation.x = lerp_angle(rotation.x,tilt,minf(1,dt*10))
- stride = move_toward(stride,0 if airborne or rolling else minf(speed/5,1),dt*9)
- phase = fmod(phase+dt*minf(21,6+speed*1.05),TAU)
- position.y = .9 + stride*.055*abs(sin(phase))
- if soar: position.y += .04*sin(h.clock*3)
+ var speed=Vector2(h.velocity.x,h.velocity.z).length()
+ var glide=h.state=="Glide"
+ var soar=h.flying or glide
+ var airborne=not h.is_on_floor() or soar
+ var rolling=h.roll>0
+ var run=smoothstep(2.5,7,speed)
+ var turbo=smoothstep(9,23,speed)
+ var dash=sin(PI*clampf(h.dash_time/.17,0,1))
+ var land=smoothstep(0,.27,h.landing)
+ var hit=h.combat.extension()
+ var launcher=h.combat.move=="Launcher"
+ var arm_side=h.combat.hand()
+ var twist=(1 if arm_side=="R" else -1)*hit*.34
+ var damp=1-exp(-dt*14)
+ stride=move_toward(stride,0 if airborne or rolling else minf(speed/1.65,1),dt*8)
+ flight_mix=move_toward(flight_mix,float(soar),dt*6)
+ air_mix=move_toward(air_mix,float(airborne),dt*9)
+ brace=move_toward(brace,float(h.guard),dt*13)
+ gait="Idle"
+ if airborne:gait="Flight" if soar else "Jump"
+ elif speed>.2:gait="Boost" if speed>11 else ("Run" if speed>3.5 else "Walk")
+ if land>0:gait="Landing"
+ if rolling:gait="Roll"
+ if dash>0:gait="Dodge"
+ var hz=clampf(.57+speed*.192,.68,2.08)+turbo*.96
+ phase=fposmod(phase+dt*hz,1.0)
+ var stride_length=minf(.55,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
+ var settle=(.024+.062*run+turbo*.048)*stride
+ var drop=settle*(1+.5*cos(phase*TAU*2-1.4))
+ var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))
+ var roll_angle=-TAU*h.roll/.34 if rolling else 0.0
+ rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean,damp)
+ rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix,damp)
+ position.y=.9-drop-.42*land-.17*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix
+ var trunk=-.33*run*stride-.31*turbo*stride-.39*dash-.67*land-.12*brace
+ if rolling:trunk=-.43
+ bend("Spine",trunk*.57)
+ bend("Spine1",trunk*.43,0,twist+.13*stride*sin(phase*TAU))
+ bend("Head",clampf(-trunk*.78-rotation.x*.68,-.5,.83) if not rolling else -.64,0,-twist*.75)
  if outfit==ARMORED:
-  wing_time = move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
-  helmet_time = move_toward(helmet_time,1.0 if helmet_open else 0.0,dt*1.7)
+  wing_time=move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
+  helmet_time=move_toward(helmet_time,1.0 if helmet_open else 0.0,dt*1.7)
   sample_parts("Wings",wing_time)
   sample_parts("Unseal",helmet_time)
- for signum in [-1,1]:
-  var side = ".L" if signum==1 else ".R"
-  var cycle = signum*sin(phase)
-  var thigh = -.63*cycle*stride
-  var knee = (.15+.93*maxf(0,-signum*cos(phase)))*stride
-  var shoulder = .62*cycle*stride
-  var elbow = -.85*stride
-  var spread = 0.0
-  if airborne:
-   thigh = -.72 if signum==1 else .06
-   knee = .87
-   spread = .68
-   if soar:
-    thigh = -.13 if signum==1 else .05
-    knee = .23 if signum==1 else .08
-    spread = .78 if gliding else .21
-    shoulder = .27
-   elif h.length_limit>0 and signum==1:
-    shoulder = -2.65
-    spread = 0
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  var t=fposmod(phase+(.5 if s<0 else 0.0),1)
+  var angles=leg_cycle(t,run,stride_length,drop)
+  var thigh=angles.x*stride
+  var knee=angles.y*stride
+  var shoulder=(.55*cos(TAU*t)*(.52+run)+.27*run)*stride
+  var elbow=-stride*(.32+run*.85)
+  var spread=.02
+  var drift=sin(h.clock*3.4+s)*.09
+  var up_leg=-1.06 if s==1 else .24
+  var up_arm=-.48 if s==-1 else .46
+  if h.length_limit>0 and s==1:up_arm=-2.68
+  thigh=lerpf(thigh,lerpf(up_leg,(-.44 if s==1 else .03)*(1-lean*.67)+drift,flight_mix),air_mix)
+  knee=lerpf(knee,lerpf(1.07,.32+drift-lean*.14,flight_mix),air_mix)
+  shoulder=lerpf(shoulder,lerpf(up_arm,.24+drift if outfit==ARMORED else .39+drift,flight_mix),air_mix)
+  elbow=lerpf(elbow,-.32+drift,air_mix)
+  spread=lerpf(spread,.82 if glide else .27,air_mix)
+  if land>0:
+   thigh=lerpf(thigh,-1.85 if s>0 else -.15,land)
+   knee=lerpf(knee,1.93,land)
+   shoulder=lerpf(shoulder,.58 if s>0 else 1.59,land)
+   elbow=lerpf(elbow,-.14,land)
+   spread=lerpf(spread,.2,land)
   if rolling:
-   thigh = -1.49
-   knee = 1.9
-   shoulder = -.87
-   elbow = -1.1
-  if h.guard:
-   shoulder = -.87
-   elbow = -1.13
-   spread = -.31
-  var strike = reach if signum<0 else punch
-  shoulder = lerpf(shoulder,-1.56,strike)
-  elbow = lerpf(elbow,-.04,strike)
-  spread = lerpf(spread,-.24,strike)
+   thigh=-1.83
+   knee=2.19
+   shoulder=-.98
+   elbow=-1.35
+  thigh-=dash*(.82+s*.31)
+  knee+=dash*.99
+  shoulder=lerpf(shoulder,-.77,brace)
+  elbow=lerpf(elbow,-1.28,brace)
+  spread=lerpf(spread,-.34,brace)
+  if h.combat.move!="":
+   if arm_side==side.substr(1):
+    shoulder=lerpf(shoulder,(-1.99 if launcher else -1.54)-trunk+lean,hit)
+    elbow=lerpf(elbow,-.29 if launcher else -.05,hit)
+    spread=lerpf(spread,-.23,hit)
+   else:
+    elbow=lerpf(elbow,-1.42,hit)
+    shoulder=lerpf(shoulder,-.25,hit)
   if carrying:
-   shoulder = -2.86
-   elbow = -.2
-   spread = -.17
+   shoulder=-2.86-trunk
+   elbow=-.2
+   spread=-.17
   bend("UpLeg"+side,thigh)
   bend("Leg"+side,knee)
-  bend("UpperArm"+side,shoulder,spread*signum)
+  bend("Foot"+side,clampf(-thigh-knee,-.83,.53)*(1-air_mix)+.52*flight_mix)
+  bend("UpperArm"+side,shoulder,spread*s)
   bend("ForeArm"+side,elbow)
- if soar:
-  bend("Head",minf(.73,-rotation.x*.72))

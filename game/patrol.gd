@@ -19,6 +19,8 @@ var options=[]
 var waiting=""
 var timer=0.0
 var touch_ui=Node2D.new()
+var boost_style
+var stick_ui
 var finger=-1
 var camera_finger=-1
 var rise_label
@@ -93,6 +95,9 @@ func label(parent,p,size,color="ffffff"):
  return l
 
 func make_touch():
+ stick_ui=preload("res://touch_stick.gd").new()
+ touch_ui.add_child(stick_ui)
+ stick_ui.place(Vector2.ZERO,Vector2.ZERO,false)
  for i in 12:
   var action=["pause","phone","boost","guard","blast","strike","descend","fly","jump","dash","use","swing"][i]
   if action=="":continue
@@ -103,17 +108,35 @@ func make_touch():
   button.shape.size=Vector2(88,60)
   button.position=Vector2(1090-i*104,56) if i<2 else Vector2(864+(i-2)%3*99,432+int((i-2)/3)*74)
   if action=="swing":button.position=Vector2(862,352)
-  var rect=ColorRect.new()
+  var rect=Panel.new()
   button.add_child(rect)
   rect.position=Vector2(-44,-30)
   rect.size=Vector2(88,60)
-  rect.color=Color("0e1a39c0")
+  var style=StyleBoxFlat.new()
+  style.set_corner_radius_all(16)
+  style.set_border_width_all(2)
+  style.border_color=Color("59e9ff" if action in ["blast","strike","fly","jump"] else "91aacc")
+  style.bg_color=Color("0e1a39d0")
+  rect.add_theme_stylebox_override("panel",style)
+  if action=="boost":
+   boost_style=style
+   button.action=""
+   button.pressed.connect(func():set_touch_boost(not controls.touch_boost))
+  else:
+   button.pressed.connect(func():style.bg_color=Color("1679b8"))
+   button.released.connect(func():style.bg_color=Color("0e1a39d0"))
   rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  var caption=label(button,Vector2(-36,-12),15)
+  var caption=label(button,Vector2(-44,-11),15)
+  caption.custom_minimum_size.x=88
+  caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   caption.text=action.to_upper()
   if action=="jump":rise_label=caption
   if action=="fly":flight_label=caption
- label(touch_ui,Vector2(35,556),18).text="DRAG   /   MOVE"
+ label(touch_ui,Vector2(106,594),16).text="MOVE"
+
+func set_touch_boost(enabled):
+ controls.touch_boost=enabled
+ if boost_style:boost_style.bg_color=Color("0076ae" if enabled else "0e1a39d0")
 
 func notify(text):
  message.text=text
@@ -122,7 +145,7 @@ func notify(text):
 func refresh_touch():
  for item in touch_ui.get_children():
   if item is TouchScreenButton:
-   item.visible=not hero.civilian or item.action in ["use","phone","pause","boost","jump"]
+   item.visible=item.action=="" or not hero.civilian or item.action in ["use","phone","pause","boost","jump"]
 
 func save():
  if incident:
@@ -167,6 +190,10 @@ func menu(next):
  hints.visible=not panel.visible and touch_ui.get_child_count()==0
  message.visible=not panel.visible
  controls.touch=Vector2.ZERO
+ set_touch_boost(false)
+ controls.mouse_strike=false
+ hero.camera_lag=Vector2.ZERO
+ if stick_ui:stick_ui.place(Vector2.ZERO,Vector2.ZERO,false)
  finger=-1
  camera_finger=-1
  controls.look=Vector2.ZERO
@@ -177,6 +204,7 @@ func menu(next):
    hero.position=hero.spawn
    hero.visual.reset_pose()
    hero.visual.rotation.y=PI-.26
+   hero.fx.clear()
    hero.shield.hide()
    hero.cable.hide()
    portrait.make_current()
@@ -195,7 +223,7 @@ func menu(next):
    options=["Back to CityWatch"]
   "settings":
    title.text="SETTINGS"
-   options=["Movement + targeting","Remap controls"]+SETTINGS+["Back"]
+   options=["Movement + targeting","Remap controls"]+SETTINGS+["Power effects","Back"]
   "assist":
    title.text="ASSISTS"
    options=FLAGS+["Back"]
@@ -215,6 +243,7 @@ func draw_menu():
   if i>=options.size():continue
   var a=options[i]
   var suffix=""
+  if a=="Power effects":suffix="    ON" if profile.data.get("effects",true) else "    OFF"
   if a=="Starting outfit":suffix="    Civilian" if street_start else "    Hero"
   if page=="assist" and a in FLAGS: suffix="    ON" if profile.data.assists.get(a,true) else "    OFF"
   if page=="settings" and a in SETTINGS:suffix="    %.2f"%profile.data[a]
@@ -273,6 +302,11 @@ func choose():
   "settings":
    if index==0:menu("assist")
    elif index==1:menu("bind")
+   elif a=="Power effects":
+    profile.data.effects=not profile.data.get("effects",true)
+    hero.fx.clear()
+    save()
+    draw_menu()
    elif a=="Back":back()
    else:
     var lower=[.1,.5,.5,0,.5][index-2]
@@ -308,19 +342,27 @@ func _input(e):
  controls.detect(e)
  if page=="select":from_title=true
  if page=="":from_title=false
+ if page=="" and e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+  controls.mouse_strike=true
  if e is InputEventScreenTouch and page=="":
   var p=e.position
   if e.pressed and p.x>=510 and p.y>95 and (p.x<805 or p.y<310) and camera_finger<0:
    camera_finger=e.index
   elif not e.pressed and camera_finger==e.index:camera_finger=-1
-  if e.pressed and p.x<510:
+  if e.pressed and p.x<510 and finger<0:
    finger=e.index
    anchor=p
+   if stick_ui:stick_ui.place(p,Vector2.ZERO,true)
   elif not e.pressed and finger==e.index:
    finger=-1
    controls.touch=Vector2.ZERO
+   if stick_ui:stick_ui.place(anchor,controls.touch,false)
  if e is InputEventScreenDrag and page=="":
-  if e.index==finger:controls.touch=((e.position-anchor)/65).limit_length()
+  if e.index==finger:
+   var offset=e.position-anchor
+   var amount=smoothstep(6,82,offset.length())
+   controls.touch=offset.normalized()*amount
+   if stick_ui:stick_ui.place(anchor,controls.touch,true)
   elif e.index==camera_finger:controls.look+=e.relative*Vector2(.68,.48)
  if waiting!="":
   if (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo():
@@ -365,6 +407,7 @@ func _physics_process(dt):
   rise_label.text="RISE" if hero.flying else "JUMP"
   flight_label.text="EXIT FLY" if hero.flying else "FLY"
  if block.at_booth(hero) and Input.is_action_just_pressed("use"):
+  set_touch_boost(false)
   hero.change_outfit(not hero.civilian)
   refresh_touch()
   save()

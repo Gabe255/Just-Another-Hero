@@ -13,7 +13,13 @@ var carrying=false
 var hook=Vector3.ZERO
 var length_limit=0.0
 var cable
-var blast_pose=0.0
+var combat=preload("res://combat.gd").new()
+var fx=preload("res://power_fx.gd").new()
+var landing=0.0
+var camera_lag=Vector2.ZERO
+var dash_side=0.0
+var bank=0.0
+var fast_vault=false
 var flying=false
 var state="Ground"
 var grace=0.0
@@ -22,9 +28,6 @@ var roll=0.0
 var guard=false
 var parry=0.0
 var hp=100
-var cooldown=0.0
-var queued=""
-var buffer=0.0
 var jump_buffer=0.0
 var invulnerable=0.0
 var clock=0.0
@@ -40,6 +43,7 @@ func setup(input):
  collider.shape.height=1.84
  collider.position.y=0.92
  add_child(collider)
+ add_child(fx)
  add_child(visual)
  visual.equip(0)
  add_child(pivot)
@@ -59,16 +63,22 @@ func change_outfit(streetwear):
  visual.equip(visual.CIVILIAN if civilian else origin)
  flying=false
  length_limit=0
- buffer=0
- cooldown=0
- blast_pose=0
+ combat.clear()
+ fx.clear()
  guard=false
  shield.hide()
  cable.hide()
 
 func reset():
  visual.reset_pose()
- blast_pose=0
+ combat.clear()
+ fx.clear()
+ landing=0
+ bank=0
+ camera_lag=Vector2.ZERO
+ controls.look=Vector2.ZERO
+ camera.fov=68
+ fast_vault=false
  state="Ground"
  position=spawn
  velocity=Vector3.ZERO
@@ -76,13 +86,12 @@ func reset():
  flying=false
  length_limit=0
  if cable:cable.hide()
+ if shield:shield.hide()
  pivot.rotation=Vector3(-0.19,0,0)
  guard=false
  invulnerable=1
  dash_time=0
- cooldown=0
  jump_buffer=0
- buffer=0
  roll=0
  reset_physics_interpolation()
 
@@ -131,48 +140,68 @@ func step(dt):
  clock+=dt
  var cfg=controls.cfg
  var assists=cfg.assists
- var look=controls.look*0.003+Input.get_vector("cam_l","cam_r","cam_u","cam_d",cfg.deadzone)*dt*2.8
+ # Consume drag displacement once, keeping the residual across physics ticks.
+ var pad=Input.get_vector("cam_l","cam_r","cam_u","cam_d",cfg.deadzone)
+ camera_lag+=controls.look*.003+pad*(.45+.55*pad.length())*dt*2.8
+ var look=camera_lag*(1-exp(-42.0*dt))
+ camera_lag-=look
  controls.look=Vector2.ZERO
  look*=cfg.camera*(cfg.flight if flying else 1.0)
  pivot.rotation.y-=look.x
  pivot.rotation.x=clamp(pivot.rotation.x-look.y,-1.12,0.75)
+ bank=lerpf(bank,clampf(-look.x/dt*.16,-.38,.38),1-exp(-7*dt))
  var stick=(Input.get_vector("left","right","forward","back",cfg.deadzone)+controls.touch).limit_length()
  var dir=Vector3(stick.x,0,stick.y).rotated(Vector3.UP,pivot.rotation.y)
- var boost=Input.is_action_pressed("boost")
+ var boost=Input.is_action_pressed("boost") or controls.touch_boost
  var jump=Input.is_action_pressed("jump")
  var down=Input.is_action_pressed("descend")
  var grounded=is_on_floor()
  grace=0.13 if grounded else grace-dt
  jump_buffer=0.15 if Input.is_action_just_pressed("jump") else jump_buffer-dt
  dash_time-=dt
- cooldown-=dt
+ landing=max(0.0,landing-dt)
  invulnerable-=dt
  roll-=dt
  parry-=dt
  if Input.is_action_just_pressed("guard"): parry=0.2
  guard=not civilian and Input.is_action_pressed("guard")
  shield.visible=guard
+ if guard:
+  shield.material_override.set_shader_parameter("phase",clock*1.55 if cfg.get("effects",true) else 0.0)
+  shield.material_override.set_shader_parameter("counter",clampf(parry*5,0,1))
  if not Input.is_action_pressed("swing"):length_limit=0
  if not civilian and Input.is_action_just_pressed("swing"):attach()
  if not civilian and Input.is_action_just_pressed("fly"):
   length_limit=0
   flying=not flying
-  if flying and grounded: velocity.y=6
+  if flying:
+   landing=0
+   roll=0
+   if grounded: velocity.y=7
   jump_buffer=0
  if not civilian and Input.is_action_just_pressed("dash") and dash_time < -0.43:
   var dodge=dir.normalized() if dir.length()>0.1 else Vector3.FORWARD.rotated(Vector3.UP,pivot.rotation.y)
+  dash_side=dodge.dot(pivot.basis.x)
   velocity.x=dodge.x*24
   velocity.z=dodge.z*24
   invulnerable=0.27
   dash_time=0.17
+  landing=0
+  roll=0
  var horizontal=Vector3(velocity.x,0,velocity.z)
  var tuning=TUNING[origin]
  var speed=tuning.speed if boost else (tuning.flight if flying else 7.0)
  if civilian: speed=7 if boost else 4.4
+ if boost and not flying and not civilian and stick.length()>.1:
+  # Fast initial push, longer stride into top speed.
+  speed=lerpf(12,tuning.speed,smoothstep(4,13,horizontal.length()))
  if guard: speed*=0.48
+ if grounded or flying or length_limit>0:fast_vault=false
  if dash_time<=0 and length_limit==0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)
   if dir.length()<0.1 and not grounded and not flying: accel=3
+  if boost and horizontal.length()>10 and dir.dot(horizontal)>0 and (grounded or flying or assists.get("air steering",true)):
+   accel=54 if grounded else (59 if flying else accel)
   horizontal=horizontal.move_toward(dir*speed,dt*accel)
   velocity.x=horizontal.x
   velocity.z=horizontal.z
@@ -185,24 +214,32 @@ func step(dt):
    velocity.y=move_toward(velocity.y,lift,dt*34)
   if grounded and down: flying=false
  elif jump_buffer>0 and grace>0:
+  landing=0
+  roll=0
   velocity.y=10
   grace=0
   jump_buffer=0
   state="Jump"
  else:
-  velocity.y-=26*dt
+  velocity.y-=(32 if fast_vault else 26)*dt
   state="Ground" if grounded else "Air"
   if not civilian and origin==1 and jump and velocity.y < -2.2:
    velocity.y=-2.2
    state="Glide"
   if dir.length()>0.2:
-   var ahead=dir.normalized()*1.15
+   # At boost speed, allow time to clear the barrier before capsule contact.
+   var approach=maxf(0,horizontal.dot(dir.normalized()))
+   var predicted=minf(speed,approach+5) if boost else approach
+   var ahead=dir.normalized()*(maxf(1.15,.48+predicted*.235) if grounded else 1.15)
    var low=position+Vector3.UP*0.42
    var high=position+Vector3.UP*1.55
-   if ray(low,low+ahead) and not ray(high,high+ahead):
+   var obstacle=ray(low,low+ahead)
+   if obstacle and not ray(high,high+ahead):
     var tall=not ray(low+Vector3.UP*0.5,low+Vector3.UP*0.5+ahead).is_empty()
-    if grounded and assists.get("auto vault" if tall else "auto hurdle",true):
-     velocity.y=9.6 if tall else 7.6
+    var takeoff=maxf(1.15,.48+predicted*(.235 if tall else .174))
+    if grounded and low.distance_to(obstacle.position)<=takeoff and assists.get("auto vault" if tall else "auto hurdle",true):
+     fast_vault=approach>12
+     velocity.y=(10.3 if fast_vault else 9.6) if tall else (8.25 if fast_vault else 7.6)
      state="Vault"
     elif not grounded and velocity.y<0 and jump and assists.get("auto ledge grab",true):
      velocity.y=7
@@ -217,27 +254,32 @@ func step(dt):
      state="Climb"
  var fall=velocity.y
  move_and_slide()
- if is_on_floor() and fall < -12:
-  if assists.get("auto landing roll",true) and horizontal.length()>3: roll=0.34
-  else: state="Landing"
+ if is_on_floor() and not grounded and fall < -10.5:
+  flying=false
+  if assists.get("auto landing roll",true) and horizontal.length()>3:
+   roll=0.34
+  else:
+   landing=.38
+   if not civilian:fx.impact(position,1.65)
+ if landing>0 and is_on_floor():
+  state="Landing"
+  if dir.length()>.1:landing=maxf(0,landing-dt*3)
  if position.y< -8 or position.length()>75:
   reset()
   recovered.emit()
  if dash_time>0: state="Dash"
  if roll>0: state="Roll"
  if dir.length()>0.1: visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*16))
- buffer-=dt
- if not civilian and (Input.is_action_just_pressed("blast") or Input.is_action_just_pressed("strike") or Input.is_action_just_pressed("mouse_hit")):
-  queued="blast" if Input.is_action_just_pressed("blast") else "strike"
-  buffer=0.19
- var fire=buffer>0 and cooldown<=0
- if fire:
-  cooldown=0.47 if queued=="blast" else 0.27
-  buffer=0
-  if queued=="blast":blast_pose=.34
- blast_pose=max(0,blast_pose-dt)
+ var request=""
+ if Input.is_action_just_pressed("blast"): request="blast"
+ elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
+ controls.mouse_strike=false
+ var fire=combat.step(dt,request,civilian or dash_time>0 or guard or carrying)
+ if combat.move!="" or guard:
+  visual.rotation.y=lerp_angle(visual.rotation.y,pivot.rotation.y,1-exp(-dt*26))
  visual.animate(self,dt,boost,carrying)
- if fire:attack.emit(queued)
+ if fire:attack.emit("blast" if combat.move=="Blast" else "strike")
+ fx.tick(self,dt)
  cable.visible=length_limit>0
  if cable.visible:
   var from=visual.hand("L")
@@ -245,4 +287,6 @@ func step(dt):
   cable.scale=Vector3(.045,.045,from.distance_to(hook))
   cable.look_at(hook,Vector3.UP)
   cable.material_override.albedo_color=Color("a7b7d1" if origin else "13edff")
- camera.fov=lerp(camera.fov,78.0 if boost else 68.0,dt*5)
+ var pace=smoothstep(7.0,24.0,horizontal.length())
+ camera.fov=lerpf(camera.fov,68+10*pace,1-exp(-dt*6))
+ arm.spring_length=lerpf(arm.spring_length,4.35+.7*pace,1-exp(-dt*7))

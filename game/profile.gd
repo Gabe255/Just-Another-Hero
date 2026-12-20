@@ -11,6 +11,8 @@ func decode(file):
  if not d is Dictionary or d.get("version") != 1: return null
  if not d.get("streetwear",false) is bool:return null
  d.get_or_add("streetwear",false)
+ if not d.get("effects",true) is bool:return null
+ d.get_or_add("effects",true)
  for k in data:
   if not d.has(k) or typeof(d[k]) != typeof(data[k]) and not (typeof(data[k]) in [TYPE_INT,TYPE_FLOAT] and typeof(d[k]) in [TYPE_INT,TYPE_FLOAT]): return null
  if int(d.origin) not in [-1,0,1]: return null
