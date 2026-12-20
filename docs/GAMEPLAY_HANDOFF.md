@@ -1,0 +1,52 @@
+# First Patrol · gameplay handoff
+
+Codex owns the playable mechanics on dev/gameplay, based on main 1cb08e5. Claude owns production art, animations, shaders and city assets. Neither model branch is merged. Read PROJECT_VISION and references/README before integration. The director's V1 specification governs story and art. Westbrook crossing is a temporary test site outside chapter progression.
+
+## Run the encounter
+
+Open game/project.godot with Godot 4.7.2 or run `godot --path game`. Select either hero. Follow the street over the two orange barriers. Get within 18 m and face the drones to blast them or close to 3.6 m for strikes. Guard as the warning appears. Stand within 3 m of the courier and use Assist. Report via Phone → CityWatch. Rescue, combat and reporting can happen in any order. The response takes seven active seconds. The recap offers replay or continued movement in this block.
+
+| Action | Keyboard | Controller by position |
+|---|---|---|
+| Move and look | WASD and mouse | Left and right sticks |
+| Jump or rise, descend | Space, C | South, D-pad down |
+| Toggle flight, boost | F, hold Shift | North, hold left stick click |
+| Dodge, strike | Q, J or left click | East, West |
+| Blast, guard | K, hold L | Right, left shoulder |
+| Assist, phone, pause | E, Tab, Esc | D-pad up, View/Share, Start/Options |
+| Choose, confirm, back | Arrows, Enter, Esc | D-pad or left stick, South, East |
+
+For touch use landscape. Drag left to move and upper right to turn. Tap a menu row to activate it. On a keyboard use Esc to release the captured mouse. The settings menu cycles values. Remapping swaps duplicate key or button assignments. Stick axes, menu actions, touch layout and left-click shortcut are fixed. Device label matching uses the controller name. No native text entry or physical device certification yet.
+
+## Scene and ownership
+
+- patrol.tscn → patrol.gd creates Block, Hero, one Incident and CanvasLayer. Physics stops while a menu is active. A two-tick transition avoids carrying confirm into play. Controls owns InputMap, detection and prompts. No production assets are required.
+- hero.gd owns CharacterBody3D velocity, floor grace, jump and combat buffers, spring arm, camera and adaptive recovery. Powered has faster ground boost. Armored has faster flight, higher strike damage and a held-jump glide. Hold jump at a wall to climb. Interact with ledges while falling toward them. Eight active assists have independent saved switches. Wall running, swinging and their assists remain pending. Roll is a temporary visual rotation with continued velocity.
+- Hero emits attack(kind) and recovered. Incident receives strike or blast, tests line of sight, applies damage and drives cues. Guard blocks and the first 200 ms can reflect a hit. Drones time their attacks separately. The active incident owns report, rescue, drone health and closure. A responder van represents the handoff. Static Jordan messages, a news line and one reputation award close the loop.
+- profile.gd stores one checkpoint, origin, reputation, assists, settings and bindings in user://patrol-v1.json. Selecting a new origin starts a new run in that slot. Writes validate a temporary file before rotating the previous checkpoint. Unrecognized saves disable writes. Resume reconstructs at the street entrance. Positions, active cooldowns and remaining dispatch time reset. No cross-device sync. Private browsing or clearing browser storage can lose web progress.
+- Prototype limits include simple traffic paths, decorative walkers that scatter, no collision on vehicles, static building shells and simple drone steering that can clip scenery. Only one fixed incident is implemented. No streamed city, interiors, secret identity, campaign, character creation, full phone, music or production animation yet.
+
+## Proposed integration contract for Claude
+
+Use meters, Y up, facing local −Z. Character origin at feet, controller height 1.84 m and radius 0.38 m. Static world is layer 1. Provide clean separate static collisions, no character colliders inside visual scenes. The temporary visual pivot is 0.9 m above the feet. Offset a feet-rooted replacement by −0.9 m or move procedural roll to a dedicated pivot. Replace block.avatar and its fist, wing and shield references together. Stage reviewed GLBs in game/assets after review. Never import editable Blender masters into the game folder.
+
+Propose a shared humanoid rest pose with hips, spine, chest, neck, head, paired clavicles and two limb chains per side including hands and feet. Keep helmet and wing bones optional. Proposed AnimationTree inputs are state, horizontal speed, vertical velocity, guard, origin and one-shot attack. Use in-place motion, no competing root translation. Supply Idle, Run, Jump, Fall, Vault, Roll, Hover, Flight, Glide, Strike, Blast and Guard with contact timings. Confirm names and retargeting with Claude before production.
+
+Propose 64 m XZ tiles named block_x_z, local SW origin with documented seam anchors. Deliver separate visuals, occluders, simple collision, walkable navigation, sidewalk and lane markers, doors and event sockets. Persist stable NPC IDs, schedules and incident IDs outside scene lifetime. Next prototype should load a predictive ring around the player, stream interiors separately, batch repeated scenery and stagger distant updates. Measure crossing stalls and memory before choosing map size. No streaming benchmark yet.
+
+## Test and build
+
+Run `godot --headless --path game --fixed-fps 60 -- --verify` or pass the same options without --path to the Linux executable. The verifier uses a separate test file. Some tests place the hero at interaction points. The obstacle test uses movement input from spawn. See [Linux log](../tests/linux.txt). The timing sample is CPU wall time for accelerated headless simulation, not rendered frame rate.
+
+Install official 4.7.2 stable release templates, then run `sh tools/build.sh` from the repository. Outputs are in ../build relative to the repo root. Serve ../build/web over HTTP on port 8765. With Chromium and Python Playwright installed run `python tests/browser.py` and repeat with --touch. Inspect captures manually. These are developer dependencies only.
+
+The Linux editor lists X11 and Wayland with Vulkan and OpenGL, plus a dummy headless driver. Web uses single-thread Compatibility and WebGL 2. Forward+, Mobile, physical iPad Safari, Android, native Apple exports, physical gamepads and 30/60 FPS remain unverified. Resolution scale is adjustable. Browser results apply only to this block.
+
+| Review role | Evidence or next manual check |
+|---|---|
+| Combat Tester | Both attack routes passed. Tune hit feel and parry readability on hardware. |
+| Movement Tester | Jump, flight, boost, recovery and barriers passed. Check camera against walls. |
+| World Explorer | Confirm medics and bystander behavior, then test streaming once implemented. |
+| Story Reviewer | Review Jordan and courier lines with both rescue orders. |
+| Visual Reviewer | [Touch capture](../tests/patrol-touch.png) shows placeholders only. Check replacement silhouettes and obstruction. |
+| Bug Hunter | Verify save recovery, controller reconnect, remapping and Safari storage. Record hardware, build, frame times and repro steps. |

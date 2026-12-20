@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS synthetic pad selects Armored
+PASS disconnect pause
+PASS jump
+PASS flight toggle
+PASS boost in flight
+PASS fall reset
+PASS automatic hurdle
+PASS controller opens CityWatch
+PASS controller dispatch
+PASS courier rescue before combat
+PASS save checkpoint
+PASS resume rescue
+PASS two melee takedowns
+PASS medics close incident once
+PASS Powered ranged combat first
+PASS reverse order completed
+PASS cross both obstacles from spawn with movement input
+PASS guard and parry window
+PASS unguarded hit
+PASS individual assist persists
+300 headless physics ticks wall ms 57.538
+PASS unknown version retained and backup recovered
+FAILURES 0
