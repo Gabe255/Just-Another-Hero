@@ -20,6 +20,12 @@ PASS cross both obstacles from spawn with movement input
 PASS guard and parry window
 PASS unguarded hit
 PASS individual assist persists
-300 headless physics ticks wall ms 57.538
+PASS swing lifts and travels
+PASS release carries momentum
+PASS lift parked car
+PASS lower parked car
+PASS hold rise gains altitude
+PASS blast arm pose
+300 headless physics ticks wall ms 14.757
 PASS unknown version retained and backup recovered
 FAILURES 0

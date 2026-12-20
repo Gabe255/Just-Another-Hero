@@ -4,6 +4,8 @@ const NAVY="172343"
 const ICE="78ebff"
 var people=[]
 var cars=[]
+var carried
+var parked=[]
 
 func box(parent,p,size,color,solid=false):
  var n=MeshInstance3D.new()
@@ -36,6 +38,8 @@ func tag(parent,p,title,color="ffffff"):
  return label
 
 func avatar(h):
+ h.cable=box(self,Vector3.ZERO,Vector3.ONE,ICE)
+ h.cable.hide()
  var v=h.visual
  box(v,Vector3(0,0.28,0),Vector3(.62,.69,.38),NAVY)
  box(v,Vector3(0,.82,0),Vector3(.4,.42,.42),"213262")
@@ -80,6 +84,9 @@ func build():
    var npc=box(self,Vector3(s*10,.72,z),Vector3(.48,1.44,.48),["f56353","ffcf61","38beae"][i%3])
    box(npc,Vector3(0,.92,0),Vector3(.38,.38,.38),"995844")
    people.append(npc)
+  var parked_car=box(self,Vector3(s*7.6,.53,14),Vector3(1.9,1,3.9),"bd67f5")
+  box(parked_car,Vector3(0,.76,0),Vector3(1.7,.6,2.1),NAVY)
+  parked.append(parked_car)
   for z in [-25,9,30]:
    var car=box(self,Vector3(s*6,.53,z),Vector3(1.9,1,3.9),"ffb23e" if s>0 else "42c8bf")
    box(car,Vector3(0,.76,0),Vector3(1.7,.6,2.1),NAVY)
@@ -93,6 +100,25 @@ func build():
   box(self,Vector3(0,.83 if i==1 else 1.31,8*i),Vector3(4,.08,.5),"ffdf75")
  box(self,Vector3(0,5,-33),Vector3(22,10,6),"435681",true)
  tag(self,Vector3(0,6,-29.8),"WESTBROOK    /    TRANSIT","fff190")
+
+func lift(hero,available):
+ if carried:
+  carried.position=hero.position+Vector3.UP*2.7
+  if available and Input.is_action_just_pressed("use"):
+   var landing=hero.position+Vector3.FORWARD.rotated(Vector3.UP,hero.pivot.rotation.y)*3.6
+   if not hero.is_on_floor() or abs(landing.x)>11 or abs(landing.z)>26 or abs(abs(landing.z)-8)<2.5 and abs(landing.x)<3:
+    return "Land on a clear stretch of street first"
+   landing.y=.53
+   carried.position=landing
+   carried=null
+   return "Car lowered"
+  return "Use   /   Lower car ahead on street"
+ if available:
+  for car in parked:
+   if hero.position.distance_to(car.position)<3.3:
+    if Input.is_action_just_pressed("use"):carried=car
+    return "Use   /   Lift parked car"
+ return ""
 
 func tick(dt,alert):
  for car in cars:

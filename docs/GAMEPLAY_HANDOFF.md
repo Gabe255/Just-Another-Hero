@@ -50,3 +50,9 @@ The Linux editor lists X11 and Wayland with Vulkan and OpenGL, plus a dummy head
 | Story Reviewer | Review Jordan and courier lines with both rescue orders. |
 | Visual Reviewer | [Touch capture](../tests/patrol-touch.png) shows placeholders only. Check replacement silhouettes and obstruction. |
 | Bug Hunter | Verify save recovery, controller reconnect, remapping and Safari storage. Record hardware, build, frame times and repro steps. |
+
+## Mobile playtest update · 0.2
+
+Supersedes the pending swing note above. Hold Swing (R or right stick click) facing nearby buildings, then release to coast. Powered uses a cyan tether and Armored a steel-colored grapple. The ninth assist samples nearby walls automatically. With targeting off, aim the camera up at a wall. The first pass uses a single anchor and no rope wrapping.
+
+Tap Fly, hold Rise (Jump on desktop), use Descend to lose height. Drag empty space on the right to look. The camera tracks the finger that started there and ignores drags originating on buttons. The placeholder blast extends the right arm. Use next to either purple parked car near spawn, then Use again on open ground to lower it ahead. Moving traffic is excluded. Parked cars are props without physics or persistence. Retest sensitivity, button reach and swing clearance on iPad.

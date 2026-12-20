@@ -8,6 +8,10 @@ var pivot=Node3D.new()
 var arm=SpringArm3D.new()
 var camera=Camera3D.new()
 var visual=Node3D.new()
+var hook=Vector3.ZERO
+var length_limit=0.0
+var cable
+var blast_pose=0.0
 var flying=false
 var state="Ground"
 var grace=0.0
@@ -54,6 +58,8 @@ func reset():
  velocity=Vector3.ZERO
  hp=100
  flying=false
+ length_limit=0
+ if cable:cable.hide()
  pivot.rotation=Vector3(-0.19,0,0)
  guard=false
  invulnerable=1
@@ -75,6 +81,35 @@ func hit(damage):
  if hp<=0:
   reset()
   recovered.emit()
+
+func attach():
+ var start=position+Vector3.UP*1.5
+ var forward=Vector3.FORWARD.rotated(Vector3.UP,pivot.rotation.y)
+ var right=pivot.basis.x
+ var offsets=[0.0,0.65,-0.65,1.0,-1.0] if controls.cfg.assists.get("swing targeting",true) else [0.0]
+ for offset in offsets:
+  var direction=(forward+right*offset+Vector3.UP*.68).normalized()
+  if offsets.size()==1:direction=-pivot.basis.z
+  var contact=ray(start,start+direction*34)
+  if contact and contact.position.y>start.y+3:
+   hook=contact.position
+   length_limit=start.distance_to(hook)
+   flying=false
+   velocity+=forward*max(0,12-velocity.dot(forward))
+   velocity.y=max(velocity.y,11)
+   return
+ get_parent().notify("Swing   /   Face a nearby building below its roofline.")
+
+func swing(dt,dir):
+ state="Swing"
+ var radial=position+Vector3.UP*1.5-hook
+ var unit=radial.normalized()
+ velocity+=(dir*19+Vector3.DOWN*19)*dt
+ length_limit=max(4.0,length_limit-dt*(14 if position.y<5 else 3))
+ var excess=velocity.dot(unit)+(radial.length()-length_limit)/dt
+ velocity-=unit*clamp(excess,0,42)
+ velocity=velocity.limit_length(32)
+ if velocity.y<0 and is_on_floor():velocity.y=4
 
 func step(dt):
  clock+=dt
@@ -101,7 +136,10 @@ func step(dt):
  if Input.is_action_just_pressed("guard"): parry=0.2
  guard=Input.is_action_pressed("guard")
  shield.visible=guard
+ if not Input.is_action_pressed("swing"):length_limit=0
+ if Input.is_action_just_pressed("swing"):attach()
  if Input.is_action_just_pressed("fly"):
+  length_limit=0
   flying=not flying
   if flying and grounded: velocity.y=6
   jump_buffer=0
@@ -115,13 +153,15 @@ func step(dt):
  var tuning=TUNING[origin]
  var speed=tuning.speed if boost else (tuning.flight if flying else 7.0)
  if guard: speed*=0.48
- if dash_time<=0:
+ if dash_time<=0 and length_limit==0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)
   if dir.length()<0.1 and not grounded and not flying: accel=3
   horizontal=horizontal.move_toward(dir*speed,dt*accel)
   velocity.x=horizontal.x
   velocity.z=horizontal.z
- if flying:
+ if length_limit>0:
+  swing(dt,dir)
+ elif flying:
   state="Flight"
   var lift=(float(jump)-float(down))*12
   if lift or assists.get("flight stabilization",true):
@@ -180,5 +220,18 @@ func step(dt):
   cooldown=0.47 if queued=="blast" else 0.27
   buffer=0
   attack.emit(queued)
- fists[0].position.z=-0.53 if cooldown>0.15 else 0
+  if queued=="blast":blast_pose=.34
+ blast_pose=max(0,blast_pose-dt)
+ var reach=min(1.0,blast_pose*6)
+ fists[0].position.z=-.53 if cooldown>.15 and reach==0 else 0
+ fists[1].rotation.x=reach*1.45
+ fists[1].position.z=-.55*reach
+ fists[1].position.y=.23+.21*reach
+ cable.visible=length_limit>0
+ if cable.visible:
+  var from=position+Vector3.UP*1.5
+  cable.global_position=(from+hook)/2
+  cable.scale=Vector3(.045,.045,from.distance_to(hook))
+  cable.look_at(hook,Vector3.UP)
+  cable.material_override.albedo_color=Color("a7b7d1" if origin else "13edff")
  camera.fov=lerp(camera.fov,78.0 if boost else 68.0,dt*5)

@@ -20,13 +20,16 @@ var waiting=""
 var timer=0.0
 var touch_ui=Node2D.new()
 var finger=-1
+var camera_finger=-1
+var rise_label
+var flight_label
 var anchor=Vector2.ZERO
 var pad_ready=true
 var resume_wait=0
 var wallet=0
 var testing=false
 var verifier
-const FLAGS=["auto vault","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting"]
+const FLAGS=["auto vault","swing targeting","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting"]
 const SETTINGS=["deadzone","camera","flight","rumble","resolution"]
 
 func _ready():
@@ -43,7 +46,7 @@ func _ready():
  add_child(hud)
  status=label(hud,Vector2(28,21),23)
  message=label(hud,Vector2(28,87),18,"ffea89")
- hints=label(hud,Vector2(22,590),16)
+ hints=label(hud,Vector2(22,590),14)
  marker=label(hud,Vector2.ZERO,19,"ffe072")
  hud.add_child(touch_ui)
  hud.add_child(panel)
@@ -84,7 +87,7 @@ func label(parent,p,size,color="ffffff"):
 
 func make_touch():
  for i in 12:
-  var action=["pause","phone","boost","guard","blast","strike","descend","fly","jump","dash","use",""][i]
+  var action=["pause","phone","boost","guard","blast","strike","descend","fly","jump","dash","use","swing"][i]
   if action=="":continue
   var button=TouchScreenButton.new()
   button.action=action
@@ -92,13 +95,17 @@ func make_touch():
   button.shape=RectangleShape2D.new()
   button.shape.size=Vector2(88,60)
   button.position=Vector2(1090-i*104,56) if i<2 else Vector2(864+(i-2)%3*99,432+int((i-2)/3)*74)
+  if action=="swing":button.position=Vector2(862,352)
   var rect=ColorRect.new()
   button.add_child(rect)
   rect.position=Vector2(-44,-30)
   rect.size=Vector2(88,60)
   rect.color=Color("0e1a39c0")
   rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  label(button,Vector2(-36,-12),15).text=action.to_upper()
+  var caption=label(button,Vector2(-36,-12),15)
+  caption.text=action.to_upper()
+  if action=="jump":rise_label=caption
+  if action=="fly":flight_label=caption
  label(touch_ui,Vector2(35,556),18).text="DRAG   /   MOVE"
 
 func notify(text):
@@ -145,6 +152,7 @@ func menu(next):
  message.visible=not panel.visible
  controls.touch=Vector2.ZERO
  finger=-1
+ camera_finger=-1
  controls.look=Vector2.ZERO
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="" and touch_ui.get_child_count()==0 else Input.MOUSE_MODE_VISIBLE
  match page:
@@ -260,6 +268,9 @@ func _input(e):
  if page=="":from_title=false
  if e is InputEventScreenTouch and page=="":
   var p=e.position
+  if e.pressed and p.x>=510 and p.y>95 and (p.x<805 or p.y<310) and camera_finger<0:
+   camera_finger=e.index
+  elif not e.pressed and camera_finger==e.index:camera_finger=-1
   if e.pressed and p.x<510:
    finger=e.index
    anchor=p
@@ -268,7 +279,7 @@ func _input(e):
    controls.touch=Vector2.ZERO
  if e is InputEventScreenDrag and page=="":
   if e.index==finger:controls.touch=((e.position-anchor)/65).limit_length()
-  elif e.position.y<398:controls.look+=e.relative
+  elif e.index==camera_finger:controls.look+=e.relative*Vector2(.68,.48)
  if waiting!="":
   if (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo():
    controls.rebind(waiting,e)
@@ -306,6 +317,11 @@ func _physics_process(dt):
   resume_wait-=1
   return
  hero.step(dt)
+ if rise_label:
+  rise_label.text="RISE" if hero.flying else "JUMP"
+  flight_label.text="EXIT FLY" if hero.flying else "FLY"
+ if Input.is_action_just_pressed("fly") and hero.flying:
+  notify("Flight   /   Hold Rise or Jump to climb. Descend to land.")
  block.tick(dt,not incident.info.closed)
  var was=incident.info.closed
  incident.tick(dt)
@@ -315,6 +331,8 @@ func _physics_process(dt):
  timer-=dt
  if timer<=0: message.text=""
  status.text="HP %03d    /    %s    /    REP %d\n%s" % [hero.hp,hero.state.to_upper(),profile.data.rep,incident.objective()]
+ var car_prompt=block.lift(hero,incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3)
+ if car_prompt!="":status.text=status.text.get_slice("\n",0)+"\n"+car_prompt
  var target=incident.courier.global_position+Vector3.UP*2.8
  if incident.info.hp.max()>0 and hero.position.distance_to(target)>15:target=Vector3(0,3,-13)
  marker.visible=not incident.info.closed and (not incident.info.rescued or incident.info.hp.max()>0)
@@ -324,4 +342,4 @@ func _physics_process(dt):
  marker.position=point.clamp(Vector2(35,135),Vector2(1000,512))
  marker.text="V  %d m"%hero.position.distance_to(target)
  var c=controls
- hints.text="%s Jump / rise    %s Flight    %s Down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]
+ hints.text="%s Swing   %s Jump / rise    %s Flight    %s Down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("swing"),c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]
