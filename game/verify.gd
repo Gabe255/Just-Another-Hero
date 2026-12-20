@@ -553,9 +553,9 @@ func city_checks():
  g.combo_time=0
  g.landed(h.position+Vector3(0,1,-2),"Jab")
  g.landed(h.position+Vector3(0,1,-2),"Cross")
- check(g.combo==2 and g.combo_label.visible and g.combo_label.text=="2" and g.comic.pops.size()>=2,"hits pop comic words and count the combo")
+ check(g.combo==2 and g.combo_label.visible and g.combo_label.text=="2","hits count the combo")
  for i in 200:await frames(1)
- check(g.combo==0 and not g.combo_label.visible and g.comic.pops.is_empty(),"combo and words time out")
+ check(g.combo==0 and not g.combo_label.visible,"combo times out")
 
 func intro_checks():
  for which in [0,1]:

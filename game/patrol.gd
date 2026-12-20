@@ -47,7 +47,6 @@ var pill_text
 var sel_bar
 var footer
 var touch_buttons={}
-var comic=preload("res://comic_fx.gd").new()
 var cutscene=preload("res://cutscene.gd").new()
 var combo=0
 var combo_time=0.0
@@ -125,7 +124,6 @@ func _ready():
  combo_sub.text="HIT COMBO"
  combo_label.hide()
  combo_sub.hide()
- add_child(comic)
  add_child(cutscene)
  cutscene.setup(self)
  cutscene.finished.connect(func():start(cutscene.origin))
@@ -175,10 +173,9 @@ func label(parent,p,size,color="ffffff"):
  l.add_theme_constant_override("outline_size",5)
  return l
 
-func landed(at,move):
+func landed(_at,_move):
  combo=combo+1 if combo_time>0 else 1
  combo_time=2.4
- comic.pop(at,move,combo)
  controls.vibrate()
  if combo>=2:
   combo_label.text="%d"%combo
@@ -329,7 +326,6 @@ func start(origin,resume=false):
  incident.notice.connect(notify)
  incident.landed.connect(landed)
  combo=0
- comic.clear()
  hud_time=6.0
  goal_time=8.0
  hint_time=12.0
