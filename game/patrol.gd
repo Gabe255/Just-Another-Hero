@@ -315,6 +315,7 @@ func start(origin,resume=false):
   hero.bounds=Vector3.ZERO
   hero.arm.spring_length=4.35
  city.events.clear()
+ city.hero_network.reset_dispatch()
  if incident:
   hero.attack.disconnect(incident.hit)
   incident.queue_free()
@@ -391,7 +392,7 @@ func menu(next):
    title.text="CITYWATCH   /   "+city.time_text()
    options=["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
-   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","Back to patrol"]
+   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Back to patrol"]
   "city":
    options=dialog_opts
   "messages":
@@ -489,6 +490,7 @@ func choose():
    elif a.begins_with("Messages"):menu("messages")
    elif a.begins_with("Bag"):city.bag_menu()
    elif a=="Westbrook News":city.incident_archive()
+   elif a=="HeroLink":city.hero_link()
    else:menu("")
   "city":dialog_cb.call(index,a)
   "messages":menu("phone")

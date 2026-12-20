@@ -29,6 +29,7 @@ var freed=false
 var owner_npc
 var lost_bag
 var search_pos=Vector3.ZERO
+var assistant_name=""
 
 func setup(c):
  city=c
@@ -62,6 +63,7 @@ func clear():
  city.block.hazard_z=999.0
  city.hero.carrying=false
  active=""
+ assistant_name=""
 
 func keep(n):
  nodes.append(n)
@@ -75,13 +77,14 @@ func person(seed_id,name_id,p,look=-1):
  return n
 
 func finish(result,line):
+ if active=="":return
  last_kind=active
  last_result=result
  var rep=city.game.profile.data
  if result=="success":rep.rep+=1
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
- city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported})
+ city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name})
  if city.data.event_history.size()>12:city.data.event_history.pop_back()
  city.game.notify(line)
  for n in city.crowd:
@@ -241,6 +244,23 @@ func tick(dt,allowed):
   return
  time+=dt
  call("tick_"+active,dt)
+
+func accept_hero_help(hero_name):
+ if active=="" or assistant_name!="":return false
+ if active=="accident" and not aided:
+  aided=true
+  driver.say("Thanks for checking on me.",3)
+ elif active=="rescue" and stage==0:
+  # The partner coordinates a safe fictional handoff; player can still complete the rescue.
+  worker.say("Another hero is here! I can hold on.",3)
+ elif active=="lost_property" and stage==0:
+  stage=1
+  owner_npc.say("The other hero said to check the benches.",3)
+ else:return false
+ assistant_name=hero_name
+ if not reported:report(false)
+ city.game.notify("HeroLink / "+hero_name+" is assisting. "+objective())
+ return true
 
 func danger():
  match active:

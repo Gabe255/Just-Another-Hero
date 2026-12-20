@@ -529,6 +529,23 @@ func city_checks():
  check(g.title.text=="WESTBROOK NEWS","news opens from phone")
  g.menu("")
  check(c.news().any(func(line):return line.contains("Missing university bag")),"news reflects neighborhood assistance")
+ c.events.next_kind=2
+ c.events.spawn()
+ var before=int(c.data.hero_network.get("Overkill",0))
+ c.hero_network.request()
+ check(c.hero_network.assigned=="Overkill","HeroLink assigns matching responder")
+ c.hero_network.tick(19.0,true)
+ check(c.events.aided and c.events.reported and c.events.active=="accident","partner assists without completing player objectives")
+ check(int(c.data.hero_network.get("Overkill",0))==before+1,"partner assistance persists")
+ c.events.clear()
+ c.hero_network.tick(.1,true)
+ c.hero_network.reset_dispatch()
+ g.menu("phone")
+ check(g.options.has("HeroLink"),"phone exposes HeroLink")
+ g.index=g.options.find("HeroLink")
+ g.choose()
+ check(g.title.text=="HEROLINK","HeroLink opens from phone")
+ g.menu("")
  c.events.cool=1e9
  # Interiors: enter, shop with a controller, leave.
  g.menu("")

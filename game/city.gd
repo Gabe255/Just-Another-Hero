@@ -16,7 +16,8 @@ var fridge_time=-999.0
 var think=0.0
 var walk_light=false
 var jordan_hour=-1
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{}}
+var hero_network=preload("res://hero_network.gd").new()
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{}}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -32,6 +33,8 @@ func setup(g):
  inside.block=block
  add_child(events)
  events.setup(self)
+ add_child(hero_network)
+ hero_network.setup(self)
  for i in NAMES.size():
   var n=NPC.new()
   add_child(n)
@@ -193,6 +196,7 @@ func tick(dt,allow_events):
   think=.25
   react()
  events.tick(dt,allow_events and not inside_now or events.active!="")
+ hero_network.tick(dt,allow_events and not inside_now)
  find_prompt()
 
 func schedule_jordan():
@@ -466,6 +470,14 @@ func shop_menu():
   game.save()
   game.notify("Bought %s. $%d left."%[ITEMS[id][0],data.money])
   shop_menu())
+
+func hero_link():
+ var options=["Request backup","Back to CityWatch"]
+ game.dialog("HEROLINK",hero_network.status_lines(),options,func(_i,a):
+  if a=="Request backup":
+   game.notify(hero_network.request())
+   hero_link()
+  else:game.menu("phone"))
 
 func incident_archive():
  var lines=news()
