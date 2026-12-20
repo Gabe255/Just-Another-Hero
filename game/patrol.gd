@@ -48,6 +48,7 @@ var sel_bar
 var footer
 var touch_buttons={}
 var comic=preload("res://comic_fx.gd").new()
+var cutscene=preload("res://cutscene.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_label
@@ -124,6 +125,9 @@ func _ready():
  combo_label.hide()
  combo_sub.hide()
  add_child(comic)
+ add_child(cutscene)
+ cutscene.setup(self)
+ cutscene.finished.connect(func():start(cutscene.origin))
  marker=label(hud,Vector2.ZERO,19,"ffe072")
  hud.add_child(touch_ui)
  hud.add_child(panel)
@@ -334,6 +338,17 @@ func start(origin,resume=false):
  notify("Jordan   /   Two drones just knocked a courier down at the crossing.")
  save()
 
+# New games open with the origin cutscene; tests go straight to play.
+func intro(origin):
+ if testing:
+  start(origin)
+  return
+ page="cutscene"
+ panel.hide()
+ hud_layer.hide()
+ touch_ui.hide()
+ cutscene.play(origin)
+
 func menu(next):
  resume_wait=2
  page=next
@@ -451,7 +466,7 @@ func choose():
     street_start=not street_start
     draw_menu()
    elif a=="Continue checkpoint":start(int(profile.data.origin),true)
-   else:start(int(a.begins_with("Armored")))
+   else:intro(int(a.begins_with("Armored")))
   "pause","done":
    if index==3:
     hero.visual.helmet_open=not hero.visual.helmet_open
@@ -534,6 +549,9 @@ var from_title=true
 func _input(e):
  if not is_node_ready():return
  controls.detect(e)
+ if page=="cutscene":
+  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):cutscene.press()
+  return
  if page=="select":from_title=true
  if page=="":from_title=false
  if page=="" and e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:

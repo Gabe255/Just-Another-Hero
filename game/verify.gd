@@ -178,6 +178,7 @@ func run(game):
  check(legacy!=null and not legacy.streetwear,"pre-integration saves default to suited")
  await motion_checks()
  await city_checks()
+ await intro_checks()
  var t=Time.get_ticks_usec()
  await frames(300)
  print("300 headless physics ticks wall ms ",(Time.get_ticks_usec()-t)/1000.0)
@@ -555,3 +556,24 @@ func city_checks():
  check(g.combo==2 and g.combo_label.visible and g.combo_label.text=="2" and g.comic.pops.size()>=2,"hits pop comic words and count the combo")
  for i in 200:await frames(1)
  check(g.combo==0 and not g.combo_label.visible and g.comic.pops.is_empty(),"combo and words time out")
+
+func intro_checks():
+ for which in [0,1]:
+  g.page="cutscene"
+  g.cutscene.play(which)
+  await frames(2)
+  check(g.cutscene.playing and g.get_viewport().get_camera_3d()==g.cutscene.cam and g.cutscene.layer.visible,"opening cutscene plays (origin %d)"%which)
+  for i in 5:
+   g.cutscene.shot=i
+   g.cutscene.t=0.0
+   g.cutscene.shots[i].get("enter",func():pass).call()
+   await g.get_tree().create_timer(.4).timeout
+  check(g.city.inside.place=="apartment" and g.city.inside.people.any(func(n):return n.id=="Jordan"),"cutscene stages Jordan in the apartment (origin %d)"%which)
+  var press=InputEventKey.new()
+  press.physical_keycode=KEY_SPACE
+  press.pressed=true
+  g._input(press)
+  check(g.page=="cutscene","one press only arms skip")
+  g._input(press)
+  await frames(3)
+  check(g.page=="" and g.incident and not g.cutscene.layer.visible and g.city.inside.place=="" and g.hero.visible and g.get_viewport().get_camera_3d()==g.hero.camera and g.hero.origin==which,"second press skips into gameplay (origin %d)"%which)
