@@ -494,6 +494,21 @@ func city_checks():
  c.events.aided=true
  c.events.tick(.1,true)
  check(c.events.active=="","repeat accident completes after all objectives")
+ # Neighborhood assistance works without combat or powers.
+ c.events.next_kind=3
+ c.events.spawn()
+ h.change_outfit(true)
+ h.position=c.events.owner_npc.position+Vector3(.5,0,0)
+ c.events.use(h)
+ check(c.events.stage==1,"student gives missing bag objective")
+ h.position=c.events.lost_bag.position
+ c.events.use(h)
+ check(c.events.stage==2,"civilian can retrieve missing bag")
+ h.position=c.events.owner_npc.position+Vector3(.5,0,0)
+ c.events.use(h)
+ check(c.events.active=="" and c.events.last_kind=="lost_property","lost property resolves without combat")
+ check(c.data.event_history[0].kind=="lost_property","incident history records outcome")
+ check(c.news().any(func(line):return line.contains("Missing university bag")),"news reflects neighborhood assistance")
  c.events.cool=1e9
  # Interiors: enter, shop with a controller, leave.
  g.menu("")

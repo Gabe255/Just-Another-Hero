@@ -16,7 +16,7 @@ var fridge_time=-999.0
 var think=0.0
 var walk_light=false
 var jordan_hour=-1
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[]}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -448,7 +448,7 @@ func shop_menu():
   shop_menu())
 
 func theo_news():
- if events.last_kind!="":return {"robbery":"Mr. Okafor won't stop talking about the robbery.","rescue":"Half my customers saw that window washer dangling. Somebody caught him.","accident":"That crash on the avenue? Traffic's still weird."}[events.last_kind]
+ if events.last_kind!="":return {"robbery":"Mr. Okafor won't stop talking about the robbery.","rescue":"Half my customers saw that window washer dangling. Somebody caught him.","accident":"That crash on the avenue? Traffic's still weird.","lost_property":"A student was asking around about a missing bag."}.get(events.last_kind,"Quiet day so far.")
  return "Open mic Thursday. Jordan from 4B signed up again. Bring earplugs."
 
 func bag_menu():
@@ -534,8 +534,14 @@ func texts():
 func news():
  var rep=game.profile.data.rep
  var lines=["Westbrook News: Reputation index for the local hero: %d."%rep]
- if events.last_kind!="":
-  lines.append({"robbery":"Sunrise Corner Store robbery: ","rescue":"Loop St. window washer: ","accident":"Avenue collision: "}[events.last_kind]+("hero on scene, everyone safe." if events.last_result=="success" else "emergency crews handled it."))
+ for entry in data.event_history.slice(0,4):
+  if not entry is Dictionary:continue
+  var kind=str(entry.get("kind",""))
+  if not events.TITLES.has(kind):continue
+  var outcome="Resolved." if entry.get("result","")=="success" else "Closed without player assistance."
+  lines.append("Day %d | %s: %s"%[int(entry.get("day",1)),events.TITLES[kind],outcome])
+ if data.event_history.is_empty() and events.last_kind!="":
+  lines.append(events.TITLES.get(events.last_kind,"Neighborhood incident")+": "+("Resolved." if events.last_result=="success" else "Closed."))
  if data.suspicion>=60:lines.append("Residents claim the hero lives 'somewhere on this block.' More at eleven.")
  lines.append(["Weather: clear skies, light breeze off the harbor.","Sports: Westbrook Hawks lose again, fans cautiously optimistic.","Traffic: delays near the Westbrook crossing."][data.day%3])
  return lines

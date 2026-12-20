@@ -2,7 +2,9 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const KINDS=["robbery","rescue","accident"]
+const KINDS=["robbery","rescue","accident","lost_property"]
+const TITLES={"robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag"}
+const LOST_SPOTS=[Vector3(10.5,0,10),Vector3(10.5,0,29),Vector3(-10.5,0,-19)]
 var city
 var active=""
 var stage=0
@@ -24,6 +26,9 @@ var medic_van
 var carried=null
 var aided=false
 var freed=false
+var owner_npc
+var lost_bag
+var search_pos=Vector3.ZERO
 
 func setup(c):
  city=c
@@ -51,6 +56,8 @@ func clear():
  wreck=null
  driver=null
  medic_van=null
+ owner_npc=null
+ lost_bag=null
  carried=null
  city.block.hazard_z=999.0
  city.hero.carrying=false
@@ -74,6 +81,8 @@ func finish(result,line):
  if result=="success":rep.rep+=1
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
+ city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported})
+ if city.data.event_history.size()>12:city.data.event_history.pop_back()
  city.game.notify(line)
  for n in city.crowd:
   if n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
@@ -201,6 +210,23 @@ func tick_accident(dt):
  if time>150:
   finish("fail","Firefighters cut the passenger out. Everyone's okay, no thanks to us.")
 
+# ---------- neighborhood assistance ----------
+func start_lost_property():
+ owner_npc=person(904,"University student",Vector3(11.1,0,2.5))
+ owner_npc.state="wait"
+ owner_npc.timer=1e9
+ owner_npc.focus=Vector3(10,0,2.5)
+ owner_npc.say("I left my bag somewhere near the benches.",4)
+ search_pos=LOST_SPOTS[posmod(next_kind,LOST_SPOTS.size())]
+ lost_bag=keep(city.block.box(self,search_pos+Vector3(0,.22,0),Vector3(.36,.44,.24),"b18448"))
+ alert("ASSIST   /   Student needs help finding a missing bag.")
+
+func tick_lost_property(_dt):
+ if stage==2:
+  lost_bag.position=city.hero.position+Vector3(0,1.25,0)+city.hero.visual.global_transform.basis.z*-.4
+ if time>180:
+  finish("fail","The student headed home to check for a spare bag.")
+
 # ---------- shared ----------
 func alert(text):
  city.game.notify("CityWatch ALERT   /   "+text.get_slice("   /   ",1))
@@ -228,6 +254,7 @@ func marker():
    return bag.position+Vector3.UP if carried==null else clerk.position+Vector3.UP*2.4
   "rescue":return worker.position+Vector3.UP*1.2
   "accident":return Vector3(0,2.5,CRASH_Z)
+  "lost_property":return search_pos+Vector3.UP if stage==1 else owner_npc.position+Vector3.UP*2.2
  return null
 
 func objective():
@@ -240,16 +267,18 @@ func objective():
    if not reported:todo.append("request medics on CityWatch")
    if not freed:todo.append("lift the wreck")
    return "Crash   /   "+(", ".join(todo) if todo.size()>0 else "wait for medics")
+  "lost_property":return ["Talk to the student","Find the missing bag near the benches","Return the bag to the student"][stage]
  return ""
 
 func alert_short():
- return {"robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics"}.get(active,"")
+ return {"robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag"}.get(active,"")
 
 func report():
  if active=="" or reported:return false
  reported=true
- city.data.money+=10
- city.game.notify("CityWatch   /   Report filed. +$10 reporter credit."+("  Medics en route." if active=="accident" else ""))
+ if active!="lost_property":city.data.money+=10
+ var credit="" if active=="lost_property" else " +$10 reporter credit."
+ city.game.notify("CityWatch   /   Report filed."+credit+("  Medics en route." if active=="accident" else ""))
  report_time=time
  return true
 
@@ -265,6 +294,10 @@ func use_prompt(hero):
   "accident":
    if not aided and hero.position.distance_to(driver.position)<1.8:return "Check on the driver"
    if not freed and hero.position.distance_to(wreck.global_position)<3.2:return "Too heavy   /   suit up first" if hero.civilian else "Lift the wreck"
+  "lost_property":
+   if stage==0 and hero.position.distance_to(owner_npc.position)<2.0:return "Ask about the missing bag"
+   if stage==1 and hero.position.distance_to(lost_bag.position)<1.6:return "Pick up the bag"
+   if stage==2 and hero.position.distance_to(owner_npc.position)<2.0:return "Return the bag"
  return ""
 
 func use(hero):
@@ -299,6 +332,18 @@ func use(hero):
     wreck.rotation=Vector3(0,.6,0)
     wreck.position.y=.53
     city.game.notify("Wreck flipped upright. Passenger's free."+("" if reported else " Call medics on CityWatch."))
+
+  "lost_property":
+   match stage:
+    0:
+     stage=1
+     owner_npc.say("I was sitting near a bench. It is a brown bag.",4)
+     city.game.notify("Check the marked bench area.")
+    1:
+     stage=2
+     city.game.notify("Found it! Return the bag to the student.")
+    2:
+     finish("success","Bag returned. A small win for the neighborhood.")
 
 func hit(kind):
  if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:
