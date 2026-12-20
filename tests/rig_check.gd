@@ -1,9 +1,11 @@
 extends SceneTree
-# Pass the directory containing all three exports after -- .
+# After -- : export folder, then optional character ids (default: the three protagonists).
 func _initialize():
- var folder=OS.get_cmdline_user_args()[0]
+ var args=OS.get_cmdline_user_args()
+ var folder=args[0]
+ var ids=args.slice(1) if args.size()>1 else ["PoweredHuman","ArmoredHero","Civilian"]
  var passed=true
- for id in ["PoweredHuman","ArmoredHero","Civilian"]:
+ for id in ids:
   if not check(folder.path_join(id+".glb"),id):passed=false
  print("RESULT ", "OK" if passed else "FAILED")
  quit(0 if passed else 1)
