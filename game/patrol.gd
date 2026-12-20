@@ -79,6 +79,7 @@ func _ready():
  add_child(hero)
  hero.setup(controls)
  block.avatar(hero)
+ block.district.watcher=hero
  city=preload("res://city.gd").new()
  add_child(city)
  city.setup(self)

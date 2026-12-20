@@ -11,6 +11,9 @@ var pieces=[]
 var train=Node3D.new()
 var lights=[]
 var clock=0.0
+var watcher
+var pigeons=[]
+var papers=[]
 
 func detail(x,y,z,w,h,d,color,kind="box",yaw=0.0):
  pieces.append([Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(w,h,d)),Vector3(x,y,z)),Color(color),kind])
@@ -151,6 +154,7 @@ func finish(block):
    for k in range(12,top,3):
     detail(i*9,k,-46.9+j*5,7,.87,.3,"91b8d4")
  furnish(block)
+ clutter()
  batch(self)
  for s in [-1,1]:
   for z in [-25,-15,5,15,25]:
@@ -173,6 +177,7 @@ func finish(block):
 
 func advance(dt):
  clock=fmod(clock+dt,16.0)
+ animate_life(dt)
  train.position.x=wrapf(-12+clock*8,-64,64)
  var phase=2 if clock<9 else (1 if clock<11 else 0)
  for i in lights.size():
@@ -310,3 +315,212 @@ func tagline(at,text):
  l.outline_size=8
  l.modulate=Color(CREAM)
  l.visibility_range_end=35
+
+## Lived-in layer: window life, wear on the street, small-business frontage, wires, construction, pigeons and steam.
+func clutter():
+ var r=RandomNumberGenerator.new()
+ r.seed=11
+ for s in [-1,1]:
+  for i in 7:
+   var z=i*10-30
+   var h=9+(i*7+3*s+12)%17
+   for e in [-1,1]:detail(s*12.36,h*.5,z+e*4.86,.13,h,.13,"6c7486","cyl")
+   for floor_id in range(1,int((h-.4)/3)):
+    var y=3*floor_id+1.75
+    for j in range(-2,3):
+     var c=z+j*1.83
+     var roll=r.randi()%10
+     if roll<4:
+      var cloth=["e8d6b0","c95a5a","6f9fd8","f2c230","9ad08a","f4f1ea"][r.randi()%6]
+      for e in [-1,1]:detail(s*12.285,y+.05,c+e*.38,.02,1.66,.34,cloth)
+     if roll==4 or roll==5:
+      detail(s*12.0,y-.5,c,.5,.44,.72,"c9ced6")
+      detail(s*11.74,y-.5,c,.02,.32,.56,"8d939e")
+      detail(s*11.74,y-.82,c+.25,.02,.4,.03,"4a5160")
+     if roll==6 and not (i%3==2 and j==0):
+      detail(s*12.12,y-.8,c,.26,.2,1.1,"7a4a2e")
+      for k in 4:detail(s*12.12,y-.63,c-.42+k*.28,.22,.2,.22,["e84a6f","ffd24a","58aa54","f08a3c"][(k+i)%4],"sphere")
+    if i%3==2:
+     detail(s*11.75,y-1.02,z,1.3,.1,2.6,"8d94a3")
+     detail(s*11.12,y-.08,z,.05,.05,2.6,INK)
+     for e in [-1,1]:detail(s*11.75,y-.08,z+e*1.3,1.3,.05,.05,INK)
+     for k in range(-6,7):detail(s*11.12,y-.55,z+k*.21,.03,.92,.03,INK)
+     detail(s*11.6,y-.7,z+.8,.36,.5,.36,"8a5a3c","cyl")
+     detail(s*11.6,y-.25,z+.8,.6,.6,.6,"3f8f4f","sphere")
+   if i%3==1:
+    # Laundry strung under the top fire-escape landing.
+    var top=3*(int((h-.4)/3)-1)+1.75
+    detail(s*10.95,top-1.2,z,.02,.02,4.4,"d0d4dc")
+    for k in 7:detail(s*10.95,top-1.48,z-1.8+k*.6,.03,.5+.15*(k%2),.42,["f4f1ea","d84b4b","3a7bd5","f2c230","58aa54"][(k+i)%5])
+  # Parking meters along the bays, utility cabinets, mailbox.
+  for zm in [9.5,13.5,17.5]:
+   detail(s*9.0,.6,zm,.07,1.2,.07,"6c7486")
+   detail(s*9.0,1.3,zm,.2,.32,.16,"8d939e")
+   detail(s*(9.0-.09),1.34,zm,.02,.12,.1,"bde3ff")
+  for zu in [-14.2,25.6]:
+   detail(s*9.45,.6,zu,.5,1.2,.85,"9aa3b5")
+   detail(s*9.19,.75,zu,.02,.45,.4,["f36443","3075c2"][int(s>0)])
+  # Wear: cracks, puddles, oil stains.
+  for k in 26:
+   var x=r.randf_range(-12.2,12.2)
+   detail(x,.016,r.randf_range(-34,34),.035,.004,r.randf_range(.5,1.6),"535b6d","box",r.randf_range(0,PI))
+  for k in 5:
+   detail(s*r.randf_range(7.6,8.3),.016,r.randf_range(-30,30),r.randf_range(.9,1.6),.004,r.randf_range(.6,1.1),"7f9cc0","cyl")
+  for zo in [8.8,12.3,16,19.6]:detail(s*7.4,.017,zo+r.randf(),.9,.004,.7,"3a4050","cyl")
+  # Litter near curbs and bins.
+  for k in 22:
+   var x=s*r.randf_range(8.9,12.2)
+   var zl=r.randf_range(-33,33)
+   if r.randf()<.6:detail(x,.02,zl,.16,.01,.22,["f4f1ea","f2c230","d0d4dc","ffebbd"][r.randi()%4],"box",r.randf_range(0,PI))
+   else:detail(x,.065,zl,.07,.13,.07,["d84b4b","c9ced6","3a7bd5"][r.randi()%3],"cyl")
+ # Mailbox and street-name signs at the crossing.
+ detail(-9.3,.55,-1.6,.5,.9,.46,"2b5fb8")
+ detail(-9.3,1.02,-1.6,.5,.12,.46,"1f4a94","cyl")
+ detail(-9.06,.8,-1.6,.02,.08,.3,INK)
+ for sx in [-1,1]:
+  detail(sx*9.0,1.7,-.4,.08,3.4,.08,"6c7486")
+  detail(sx*9.0,3.25,-.4,.04,.26,1.5,"1f7a4a")
+  detail(sx*9.0,3.6,-.4,1.5,.26,.04,"1f7a4a")
+  signboard(Vector3(sx*9.0-sx*.04,3.25,-.4),-sx*PI/2,"LOOP ST",.006)
+  signboard(Vector3(sx*9.0,3.6,-.4+.04),0,"WESTBROOK AVE",.006)
+ # Harbor Coffee: A-frame board and a table out front. Parkside Market: produce crates.
+ for e in [-1,1]:detail(-10.9,.45,7.6+e*.16,.6,.9,.04,"2b2f3a","box")
+ signboard(Vector3(-10.9,.55,7.82),0,"COLD BREW\n$3",.004)
+ detail(-11.2,.72,13.2,.7,.05,.7,"e8e2d0","cyl")
+ detail(-11.2,.36,13.2,.08,.72,.08,INK,"cyl")
+ for e in [-1,1]:
+  detail(-11.2+e*.55,.42,13.2,.36,.06,.36,"8a5a3c")
+  detail(-11.2+e*.72,.68,13.2,.05,.5,.36,"8a5a3c")
+ for k in 4:
+  var zc=-3.2+k*.72
+  detail(11.55,.32,zc,.7,.36,.62,"a8743f")
+  for f in 6:detail(11.4+(f%3)*.15,.55,zc-.15+(f/3)*.3,.15,.15,.15,["f08a3c","d84b4b","9ad08a","f2c230"][k],"sphere")
+ # Overhead cables, and a street-fair banner between the lamps.
+ for zw in [-26,-12.5,3.5,27]:
+  for k in 2:detail(0,7.6+k*.45+zw*.01,zw,24.6,.025,.025,INK)
+ detail(0,6.4,-17.4,7.4,1.1,.06,"f36443")
+ for e in [-1,1]:detail(e*3.7,6.9,-17.4,.03,1.1,.03,INK)
+ signboard(Vector3(0,6.4,-17.36),0,"WESTBROOK STREET FAIR  •  SAT",.009)
+ var back=Label3D.new()
+ add_child(back)
+ back.position=Vector3(0,6.4,-17.44)
+ back.rotation.y=PI
+ back.text="WESTBROOK STREET FAIR  •  SAT"
+ back.pixel_size=.009
+ back.font_size=64
+ back.outline_size=8
+ back.modulate=Color("ffefd0")
+ back.double_sided=false
+ # Scaffolding and a cone line on the east facade at z 10.
+ for zp in [6.2,10,13.8]:
+  for xp in [10.9,11.9]:detail(xp,4.6,zp,.07,9.2,.07,"c9ced6","cyl")
+ for y in [3,6,9]:
+  detail(11.4,y,10,1.2,.07,7.8,"b08a52")
+  detail(10.9,y+1,10,.05,.05,7.8,"c9ced6")
+ detail(10.86,5.5,10,.02,6,7.4,"3f8f6f")
+ for k in 6:detail(10.35,.3,6.4+k*1.4,.34,.6,.34,"f36a2c","cone")
+ for e in [-1,1]:
+  detail(10.2,.55,10+e*4.3,.12,.55,1.6,"f2f2f2")
+  detail(10.2,.55,10+e*4.3,.13,.16,1.62,"f36a2c")
+ signboard(Vector3(10.1,.62,10+4.3),-PI/2,"SIDEWALK CLOSED",.004)
+ life()
+
+const PIGEON_HOMES=[Vector3(-9.8,0,10.5),Vector3(9.9,0,-19.4),Vector3(-10.2,0,-6)]
+func life():
+ var body=SphereMesh.new()
+ body.radial_segments=8
+ body.rings=4
+ var paint=StandardMaterial3D.new()
+ paint.albedo_color=Color("8a93a6")
+ var dark=StandardMaterial3D.new()
+ dark.albedo_color=Color("4a5266")
+ var r=RandomNumberGenerator.new()
+ r.seed=3
+ for home in PIGEON_HOMES:
+  for k in 5:
+   var bird=MeshInstance3D.new()
+   add_child(bird)
+   bird.mesh=body
+   bird.material_override=paint
+   bird.scale=Vector3(.2,.17,.3)
+   var head=MeshInstance3D.new()
+   bird.add_child(head)
+   head.mesh=body
+   head.material_override=dark
+   head.scale=Vector3(.55,.6,.45)
+   head.position=Vector3(0,.55,.5)
+   var spot=home+Vector3(r.randf_range(-1.1,1.1),.1,r.randf_range(-1.3,1.3))
+   bird.position=spot
+   bird.rotation.y=r.randf_range(0,TAU)
+   pigeons.append({"node":bird,"head":head,"home":spot,"fly":0.0,"seed":r.randf()*10,"v":Vector3.ZERO})
+ for p in [Vector3(-10.5,0.03,-10),Vector3(10.4,0.03,4)]:
+  var sheet=MeshInstance3D.new()
+  add_child(sheet)
+  sheet.mesh=BoxMesh.new()
+  sheet.mesh.size=Vector3(.28,.01,.36)
+  sheet.material_override=StandardMaterial3D.new()
+  sheet.material_override.albedo_color=Color("f4f1ea")
+  sheet.position=p
+  papers.append([sheet,p,r.randf()*5])
+ for p in [Vector3(-3.6,0,-25),Vector3(3.6,0,-17)]:
+  var steam=CPUParticles3D.new()
+  add_child(steam)
+  steam.position=p+Vector3(0,.05,0)
+  steam.amount=14
+  steam.lifetime=2.6
+  steam.direction=Vector3.UP
+  steam.spread=12
+  steam.gravity=Vector3(.15,.5,0)
+  steam.initial_velocity_min=.5
+  steam.initial_velocity_max=.9
+  steam.scale_amount_min=.6
+  steam.scale_amount_max=1.4
+  steam.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE
+  steam.emission_sphere_radius=.35
+  var puff=QuadMesh.new()
+  puff.size=Vector2(.7,.7)
+  var mat=StandardMaterial3D.new()
+  mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+  mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+  mat.albedo_color=Color(1,1,1,.22)
+  puff.material=mat
+  steam.mesh=puff
+  steam.visibility_range_end=45
+
+# Pigeons peck and shuffle, scatter when someone gets close, and drift back. Loose paper tumbles along the curb.
+func animate_life(dt):
+ var near=watcher.global_position if watcher and watcher.is_inside_tree() else Vector3(0,-99,0)
+ for b in pigeons:
+  var n=b.node
+  b.seed+=dt
+  if b.fly<=0 and Vector2(near.x-n.position.x,near.z-n.position.z).length()<3.2 and absf(near.y-n.position.y)<3:
+   var away=(n.position-near)
+   away.y=0
+   b.v=away.normalized()*3.2+Vector3(0,4.5,0)
+   b.fly=5.0
+  if b.fly>0:
+   b.fly-=dt
+   n.position+=b.v*dt
+   b.v.y=maxf(b.v.y-dt*.6,1.2)
+   n.rotation.y=atan2(b.v.x,b.v.z)
+   n.scale=Vector3(.2+.12*absf(sin(b.seed*30)),.17,.3)
+   if b.fly<=0:
+    n.position=b.home+Vector3(0,6,0)
+    b.fly=-2.0
+  elif b.fly<0:
+   # Landing glide back home.
+   b.fly=minf(b.fly+dt,0)
+   n.position=n.position.lerp(b.home,minf(1,dt*2.2))
+   n.scale=Vector3(.2,.17,.3)
+  else:
+   var peck=maxf(0,sin(b.seed*3.1))
+   b.head.position=Vector3(0,.55-peck*.5,.5+peck*.2)
+   if fmod(b.seed,4.0)<dt:
+    n.rotation.y+=randf_range(-1,1)
+    n.position=b.home+Vector3(sin(b.seed),0,cos(b.seed*.7))*.25
+ for p in papers:
+  p[2]+=dt
+  var t=p[2]
+  p[0].position=p[1]+Vector3(.3*sin(t*.7),.04+.12*maxf(0,sin(t*2.3)),fmod(t*.6,6.0)-3)
+  p[0].rotation=Vector3(sin(t*3)*.5,t*1.4,cos(t*2.2)*.4)
