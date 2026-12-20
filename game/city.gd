@@ -7,6 +7,9 @@ var game
 var block
 var hero
 var crowd=[]
+# District pedestrians: each walks one ROUTES loop, frozen and hidden when far from the camera.
+var roamers=[]
+const ROAM_NAMES=["Tess","Rafi","Bo","Lena","Cyrus","Amara","Gus","Wren","Ivo","Noor","Pia","Theo","Kai","Mira","Jules","Odette","Rex","Sol","Ada","Fin","Lou","Vik","Ola","Remy","Dot","Hugo"]
 var data={}
 var jordan
 var prompt=""
@@ -41,6 +44,17 @@ func setup(g):
   n.home=str(s)
   crowd.append(n)
   plan(n)
+ var routes=block.districts.ROUTES
+ for i in routes.size():
+  var n=NPC.new()
+  add_child(n)
+  n.setup(200+i,ROAM_NAMES[i%ROAM_NAMES.size()])
+  n.set_meta("route",i)
+  n.set_meta("leg",i%routes[i].size())
+  n.position=routes[i][n.get_meta("leg")]+Vector3(randf_range(-.3,.3),0,0)
+  n.speed=randf_range(1.1,1.6)
+  roamers.append(n)
+  roam(n)
  jordan=NPC.new()
  add_child(jordan)
  jordan.setup(7,"Jordan",0)
@@ -135,6 +149,41 @@ func arrive(n):
    n.timer=randf_range(4,9)
   _:plan(n)
 
+func roam(n):
+ var route=block.districts.ROUTES[n.get_meta("route")]
+ var leg=(int(n.get_meta("leg"))+1)%route.size()
+ n.set_meta("leg",leg)
+ var side=Vector3(randf_range(-.4,.4),0,randf_range(-.4,.4))
+ n.go([route[leg]+side])
+
+func roam_tick(dt,view,inside_now):
+ var dangers=events.danger()
+ for n in roamers:
+  var d=view.distance_to(n.global_position)
+  n.set_tier(2 if inside_now else (0 if d<22 else (1 if d<55 else 2)))
+  if n.tier>=2:continue
+  if dangers.size()>0 and n.state!="flee" and n.position.distance_to(dangers[0])<dangers[1]:
+   var away=(n.position-dangers[0]).normalized()
+   n.state="flee"
+   n.path=[n.position+away*(dangers[1]+10)]
+   n.speed=1.5
+   n.say(["Run!","Not again!","Somebody call CityWatch!"][randi()%3],2.2)
+  elif not hero.civilian and n.state=="walk" and n.position.distance_to(hero.position)<6 and Time.get_ticks_msec()-int(n.get_meta("saw_hero",-99999))>25000:
+   n.set_meta("saw_hero",Time.get_ticks_msec())
+   n.state="react"
+   n.focus=hero.position
+   n.timer=2.4
+   n.remember("hero")
+   n.say(cheer(n),2.4)
+  if n.tick(dt):
+   if n.state=="walk" and randf()<.2:
+    n.state="phone"
+    n.focus=n.position+Vector3(0,0,1)
+    n.timer=randf_range(3,7)
+   else:
+    n.speed=randf_range(1.1,1.6)
+    roam(n)
+
 func walkers():
  var out=[]
  for n in crowd:
@@ -167,6 +216,7 @@ func tick(dt,allow_events):
    if n.get_meta("next","")!="":arrive(n)
    else:plan(n)
  block.walkers=walkers()
+ roam_tick(dt,view,inside_now)
  schedule_jordan()
  jordan.set_tier(2 if inside_now or not jordan.visible else (0 if view.distance_to(jordan.global_position)<25 else 1))
  if jordan.visible:jordan.tick(dt)

@@ -148,6 +148,7 @@ func lift(hero,available):
 
 func tick(dt,alert):
  var red=district.advance(dt)
+ districts.advance(dt)
  for car in cars:
   var s=sign(car.position.x)
   var z=car.position.z
