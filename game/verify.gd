@@ -476,6 +476,25 @@ func city_checks():
  check(c.events.aided and c.events.reported and c.events.freed,"crash: first aid, CityWatch report and lift")
  for i in 120:c.events.tick(.1,true)
  check(c.events.active=="" and c.events.last_kind=="accident" and c.events.last_result=="success","medics arrive and the crash resolves")
+ check(c.events.medic_van==null and c.events.wreck==null,"completed incident clears cached node references")
+ # Repeat the accident before the previous queued nodes are freed.
+ c.events.next_kind=2
+ c.events.spawn()
+ c.events.time=20.0
+ var elapsed=c.events.time
+ check(c.events.report() and c.events.time==elapsed,"late dispatch preserves incident deadline")
+ c.events.tick(5.0,true)
+ check(c.events.medic_van==null,"dispatch delay starts at report time")
+ c.events.tick(1.1,true)
+ check(is_instance_valid(c.events.medic_van),"repeat incident creates a fresh responder")
+ c.events.freed=true
+ c.events.medic_van.position.z=c.events.CRASH_Z-5.5
+ c.events.tick(.1,true)
+ check(c.events.active=="accident","accident cannot complete before driver check")
+ c.events.aided=true
+ c.events.tick(.1,true)
+ check(c.events.active=="","repeat accident completes after all objectives")
+ c.events.cool=1e9
  # Interiors: enter, shop with a controller, leave.
  g.menu("")
  h.change_outfit(true)

@@ -10,6 +10,7 @@ var time=0.0
 var cool=50.0
 var next_kind=0
 var reported=false
+var report_time=0.0
 var last_kind=""
 var last_result=""
 var nodes=[]
@@ -34,6 +35,7 @@ func spawn():
  stage=0
  time=0.0
  reported=false
+ report_time=0.0
  aided=false
  freed=false
  call("start_"+active)
@@ -42,8 +44,16 @@ func clear():
  for n in nodes:
   if is_instance_valid(n):n.queue_free()
  nodes.clear()
+ robber=null
+ clerk=null
+ bag=null
+ worker=null
+ wreck=null
+ driver=null
+ medic_van=null
  carried=null
  city.block.hazard_z=999.0
+ city.hero.carrying=false
  active=""
 
 func keep(n):
@@ -181,10 +191,10 @@ func start_accident():
 func tick_accident(dt):
  if medic_van:
   medic_van.position.z=minf(medic_van.position.z+dt*9,CRASH_Z-5.5)
-  if medic_van.position.z>=CRASH_Z-5.6 and freed:
+  if medic_van.position.z>=CRASH_Z-5.6 and freed and aided:
    finish("success","Medics have both of them. Clean work, hero.")
    return
- if reported and not medic_van and time>6:
+ if reported and not medic_van and time-report_time>=6.0:
   medic_van=keep(city.block.box(self,Vector3(-5,.82,-30),Vector3(2.3,1.6,4),"f6ffff"))
   city.block.box(medic_van,Vector3(0,.88,0),Vector3(1.8,.2,.43),"ff3a3a")
   city.block.tag(medic_van,Vector3(0,2.2,0),"CITY MEDICS","79ffda")
@@ -240,7 +250,7 @@ func report():
  reported=true
  city.data.money+=10
  city.game.notify("CityWatch   /   Report filed. +$10 reporter credit."+("  Medics en route." if active=="accident" else ""))
- time=minf(time,6.0) if active=="accident" else time
+ report_time=time
  return true
 
 func use_prompt(hero):
@@ -251,13 +261,14 @@ func use_prompt(hero):
    if stage==1 and carried==bag and hero.position.distance_to(clerk.position)<2.0:return "Return the cash"
   "rescue":
    if stage==0 and hero.position.distance_to(worker.position)<2.4:return "Grab the worker" if not hero.civilian or hero.is_on_floor() else ""
-   if stage==1 and hero.is_on_floor():return "Set him down safely"
+   if stage==1 and hero.is_on_floor() and hero.position.y<1.0:return "Set him down safely"
   "accident":
    if not aided and hero.position.distance_to(driver.position)<1.8:return "Check on the driver"
    if not freed and hero.position.distance_to(wreck.global_position)<3.2:return "Too heavy   /   suit up first" if hero.civilian else "Lift the wreck"
  return ""
 
 func use(hero):
+ if use_prompt(hero)=="":return
  match active:
   "robbery":
    if stage==0:
@@ -283,7 +294,7 @@ func use(hero):
     aided=true
     driver.say("I'm okay... I think. Help him.",3)
     city.game.notify("Driver's conscious. Now get the passenger out"+("" if reported else " and request medics on CityWatch."))
-   elif not freed and not hero.civilian:
+   elif not freed and not hero.civilian and hero.position.distance_to(wreck.global_position)<3.2:
     freed=true
     wreck.rotation=Vector3(0,.6,0)
     wreck.position.y=.53

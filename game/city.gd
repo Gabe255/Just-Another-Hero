@@ -16,7 +16,7 @@ var fridge_time=-999.0
 var think=0.0
 var walk_light=false
 var jordan_hour=-1
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{}}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -57,6 +57,13 @@ func load_state(saved):
  data.day=int(data.day)
  data.covered=int(data.covered)
  data.bond=int(data.bond)
+ # Restore narrative context without resurrecting a completed incident.
+ events.last_kind=""
+ events.last_result=""
+ var previous=str(data.last).split(":",false)
+ if previous.size()==2 and previous[0] in events.KINDS and previous[1] in ["success","fail"]:
+  events.last_kind=previous[0]
+  events.last_result=previous[1]
 
 func hour():
  return int(data.clock/60.0)%24
@@ -257,7 +264,7 @@ func talk_line(n):
  var met=int(data.met.get(n.id,0))
  data.met[n.id]=met+1
  if not hero.civilian:
-  if met>0 and n.traits=="skeptic":return "Still don't trust the cape. But thanks for the courier thing."
+  if met>0 and n.traits=="skeptic":return "Still don't trust the suit. But thanks for the courier thing."
   return cheer(n)
  var lines={"fan":["Did you see the hero today? I swear they waved at me.","I'm starting a fan page. Want in?"],
   "nervous":["Drones over the crossing again... I take the long way now.","Do you ever feel like this block is cursed?"],
@@ -414,7 +421,7 @@ func shop_menu():
   "coffee":["What can I get you?","Hey, the usual Harbor Fog?","Your usual's already brewing."],
   "corner":["Welcome to Sunrise.","Good to see you, friend.","For you, the good noodles."]}[place][mini(2,visits/3)]
  if not hero.civilian:
-  greeting={"market":"Uh... we don't get many superheroes. Bags are five cents.","coffee":"A hero! Cape-friendly seating's by the window.","corner":"Hero! You saved my store!" if data.get("saved_corner",false) else "A hero in my store? Please don't break anything."}[place]
+  greeting={"market":"Uh... we don't get many superheroes. Bags are five cents.","coffee":"A hero! Hero-friendly seating's by the window.","corner":"Hero! You saved my store!" if data.get("saved_corner",false) else "A hero in my store? Please don't break anything."}[place]
   if visits>=3 and randf()<.5:
    greeting+="\nWeird... you sound just like one of my regulars."
    data.suspicion=minf(100.0,data.suspicion+4)
