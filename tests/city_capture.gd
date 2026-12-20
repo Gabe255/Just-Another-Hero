@@ -8,7 +8,7 @@ const VIEWS={
  "bus_stop":[Vector3(7,0,24),Vector3(.05,-.6,0),false],
  "crowd":[Vector3(0,0,6),Vector3(-.05,-.35,0),false],
  "market":[Vector3(1,0,405),Vector3(-.35,.5,0),false],
- "coffee":[Vector3(0,0,404),Vector3(-.35,0,0),false],
+ "coffee":[Vector3(0,0,401.2),Vector3(-.35,0,0),false],
  "corner":[Vector3(1,0,403),Vector3(-.35,.4,0),false],
  "apartment":[Vector3(2,0,406),Vector3(-.4,.3,0),false],
  "bedrooms":[Vector3(0,0,401.5),Vector3(-.45,0,0),false],

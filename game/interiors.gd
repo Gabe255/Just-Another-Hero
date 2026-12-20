@@ -30,6 +30,7 @@ func open(id,hero):
  var half=PLACES[id][3]
  room(half,id)
  call(id)
+ dress(id,half)
  hero.position=entry()
  hero.velocity=Vector3.ZERO
  hero.pivot.rotation=Vector3(-.3,0,0)
@@ -345,6 +346,228 @@ func corner():
  cashier=person(321,"Mr. Okafor",Vector3(-3.5,0,1.7),"wait",Vector3(-3.5,0,4))
  for p in [Vector3(-2,3.1,0),Vector3(2.5,3.1,0)]:lamp(p,"fff1dc",1.1,8)
  spot("shop",Vector3(-3.5,0,3.8),1.5,"Shop   /   Mr. Okafor's counter")
+
+# Second pass of small things, batched into two MultiMeshes per primitive (lit and glowing).
+var kit
+var lit
+func d(x,y,z,w,h,dd,color,kind="box",yaw=0.0):kit.detail(x,y,z,w,h,dd,color,kind,yaw)
+func g(x,y,z,w,h,dd,color,kind="box",yaw=0.0):lit.detail(x,y,z,w,h,dd,color,kind,yaw)
+
+func dress(id,half):
+ kit=preload("res://westbrook.gd").new()
+ lit=preload("res://westbrook.gd").new()
+ var r=RandomNumberGenerator.new()
+ r.seed=id.hash()
+ var hx=half.x
+ var hy=half.y
+ var trim="f4efe4" if id!="coffee" else "1f302d"
+ # Crown molding, window frames, door frame, switches, smoke detector, vents.
+ for s in [-1,1]:
+  d(s*(hx-.05),3.42,0,.1,.16,hy*2,trim)
+  var wx=s*(hx+1.1)/2
+  var ww=hx-2.2
+  for y in [.93,2.47]:d(wx,y,hy-.06,ww+.12,.08,.1,trim)
+  for k in [-1,0,1]:d(wx+k*ww*.5,1.7,hy-.06,.08,1.6,.1,trim)
+  d(wx,.86,hy-.2,ww+.2,.06,.3,trim)
+ d(0,3.42,-hy+.05,hx*2,.16,.1,trim)
+ for k in [-1,1]:d(k*.85,1.2,hy-.06,.1,2.4,.12,trim)
+ d(0,2.42,hy-.06,1.8,.1,.12,trim)
+ d(1.2,1.25,hy-.17,.08,.12,.02,"e8e2d0")
+ d(0,3.47,0,.25,.05,.25,"f4f6f8","cyl")
+ for k in 2:d(-hx*.5+k*hx,3.48,-hy*.5,.6,.02,.3,"c9ced6")
+ call("dress_"+id,hx,hy,r)
+ kit.batch(self)
+ var before=get_child_count()
+ lit.batch(self)
+ for i in range(before,get_child_count()):
+  var m=get_child(i).multimesh.mesh.material
+  m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ kit.free()
+ lit.free()
+
+func price_strips(x,z,length,yaw=0.0):
+ for level in 3:
+  var y=.27+level*.55
+  for side in [-1,1]:
+   if yaw==0:d(x,y,z+side*.4,length,.05,.012,"f2e04a")
+   else:d(x+side*.4,y,z,.012,.05,length,"f2e04a")
+
+func hanging_sign(p,words,color,yaw=0.0):
+ for e in [-1,1]:d(p.x+cos(yaw)*e*.8,p.y+.45,p.z-sin(yaw)*e*.8,.02,.7,.02,"6c7486")
+ d(p.x,p.y,p.z,1.9 if yaw==0 else .06,.42,.06 if yaw==0 else 1.9,color)
+ for e in [-1,1]:
+  var l=text(p+Vector3(sin(yaw),0,cos(yaw))*e*.04,yaw+(0.0 if e>0 else PI),words,"ffffff",.0042,40)
+  l.outline_size=4
+
+func dress_market(hx,hy,r):
+ price_strips(-3,-2.5,6)
+ price_strips(-3,1,6)
+ price_strips(3.5,-2.5,5)
+ hanging_sign(Vector3(-3,2.75,-.75),"AISLE 1  •  SNACKS & SODA","c94f4f")
+ hanging_sign(Vector3(3.5,2.75,-.75),"AISLE 2  •  PANTRY","3f6fd0")
+ hanging_sign(Vector3(-3,2.75,2.6),"AISLE 3  •  HOUSEHOLD","3fa36b")
+ for lx in [-5,0,5]:
+  for lz in [-4,-.75,2.6]:
+   d(lx,3.46,lz,2.4,.06,.32,"c9ced6")
+   g(lx,3.42,lz,2.2,.02,.2,"f4fbff")
+ # Endcap pyramid of soda cases, basket stack, wet floor sign, door mat.
+ for row in 3:
+  for k in 3-row:d(.45,.16+row*.3,-2.5-.35+k*.36+row*.18,.4,.28,.34,["c94f4f","3f6fd0","f2b33d"][row])
+ for k in 5:d(-1.9,.12+k*.07,5.5,.55,.14,.4,"d84b4b")
+ d(-1.9,.6,5.5,.04,.25,.42,"c9ced6")
+ for e in [-1,1]:d(1.4,.32,3.2+e*.12,.42,.64,.03,"f2d230","box",e*.25)
+ text(Vector3(1.4,.36,3.34),0,"CAUTION\nWET FLOOR","1a1a1a",.0028,40).outline_size=0
+ d(0,.01,5.7,1.6,.01,.9,"4a3a2e")
+ # Chest freezer, checkout extras, mirror, camera, clock, staff TV.
+ b(Vector3(3.2,.45,4.9),Vector3(2.2,.9,1),"e9eef2",true)
+ g(3.2,.91,4.9,2,.02,.8,"bfe8ff")
+ for k in 8:d(2.4+k*.23,.93,4.75+(k%2)*.3,.18,.04,.22,["e84a6f","f2b33d","8fd8ff"][k%3])
+ text(Vector3(3.2,.6,4.38),PI,"ICE CREAM","3f6fd0",.004)
+ for k in 12:d(-6.9+(k%4)*.14,.75+(k/4)*.2,4.76,.12,.16,.06,["e84a6f","63ff9b","f2b33d","8357be"][k%4])
+ d(-6.9,.72,4.78,.62,.66,.04,"6c7486")
+ d(-4.3,1.2,4.2,.25,.12,.25,"c9ced6","cyl")
+ g(-6.3,1.2,4.42,.2,.12,.02,"63ff9b")
+ d(-5.5,2.55,hy-1.6,.9,.55,.08,"15171d")
+ g(-5.5,2.55,hy-1.65,.8,.45,.01,"4f7fd5")
+ d(hx-.25,3.0,-hy+.25,.4,.4,.2,"c9ced6","sphere")
+ d(-hx+.2,3.2,hy-.4,.18,.18,.18,"15171d","sphere")
+ g(hx-.02,2.8,2.8,.02,.42,.42,"f4f6f8")
+ text(Vector3(hx-.04,2.8,2.8),-PI/2,"3:00","15171d",.004).outline_size=0
+ poster(Vector3(-hx+.01,1.9,2.4),PI/2,"WE ♥\nWESTBROOK","ffffff","c94f4f")
+
+func dress_coffee(hx,hy,r):
+ # Espresso machine, grinder, cups, tablet register, tip jar, pastries.
+ for k in 2:
+  d(-2.55+k*.7,1.32,-3.26,.14,.12,.14,"c9ced6","cyl")
+  d(-2.55+k*.7,1.24,-3.12,.06,.04,.3,"15171d")
+ d(-1.62,1.5,-3.3,.03,.4,.03,"c9ced6")
+ for k in 5:d(-2.6+k*.24,1.9,-3.6,.12,.12,.12,"f4f1ea","cyl")
+ d(-3.3,1.45,-3.6,.36,.6,.36,"2a2f45")
+ d(-3.3,1.92,-3.6,.32,.34,.32,"6b4430","cone")
+ for k in 3:
+  for j in 4:d(2.7+k*.22,1.2+j*.1,-3.6,.16,.1,.16,"f4f1ea","cyl")
+ g(-.6,1.26,-3.05,.32,.22,.02,"8fd8ff")
+ d(.3,1.25,-2.95,.18,.24,.18,"cfeaff","cyl")
+ text(Vector3(.3,1.25,-2.84),0,"TIPS","3a2a20",.0025).outline_size=0
+ for k in 10:d(.75+(k%5)*.3,1.33+(k/5)*.16,-2.84,.18,.08,.1,"d9a05b","sphere")
+ # Back bar shelves: beans, mugs, a plant. Brick on the back wall.
+ for y in range(1,14):d(0,y*.25,-hy+.02,hx*2,.025,.01,"25403c")
+ for sx in [-1,1]:
+  for y in [1.6,2.2]:
+   d(sx*4.6,y,-hy+.2,2.4,.05,.35,"6b4430")
+   for k in 5:
+    if (k+int(y*10))%3==0:d(sx*4.6-.9+k*.45,y+.12,-hy+.2,.14,.2,.14,["c94f4f","f2d38a","3f8f6f"][k%3],"cyl")
+    else:d(sx*4.6-.9+k*.45,y+.16,-hy+.2,.24,.3,.14,"c9a46a")
+ d(4.2,2.55,-hy+.2,.3,.3,.3,"3f8f4f","sphere")
+ for p in [Vector3(-3,3.1,1),Vector3(0,3.1,-2),Vector3(3,3.1,1.5)]:d(p.x,3.36,p.z,.02,.3,.02,"15171d")
+ # Window bar with stools, table clutter, a bookshelf, the wifi joke.
+ for sx in [-1,1]:
+  d(sx*4.3,1.05,hy-.45,5,.06,.45,"8a5a3c")
+  for k in 5:
+   var x=sx*4.3-2+k
+   d(x,.72,hy-.85,.36,.06,.36,"2a2f45","cyl")
+   d(x,.36,hy-.85,.05,.72,.05,"15171d","cyl")
+ for t in [Vector3(-4.5,0,1),Vector3(-1.5,0,1.6),Vector3(2,0,1),Vector3(4.8,0,2.6)]:
+  d(t.x+.15,.82,t.z,.1,.1,.1,"f4f1ea","cyl")
+  d(t.x-.2,.78,t.z+.1,.22,.02,.22,"f4f1ea","cyl")
+ d(-1.6,.8,1.55,.36,.02,.26,"c9ced6")
+ g(-1.6,.92,1.45,.34,.22,.01,"8fd8ff")
+ d(hx-.3,1.1,3.6,.5,2.2,1.4,"6b4430")
+ for y in [.5,1.1,1.7]:
+  for k in 8:d(hx-.3,y+.14,3.0+k*.16,.3,.26+r.randf()*.08,.1,["c94f4f","3f6fd0","f2d38a","3f8f6f","efe6d6"][r.randi()%5])
+ poster(Vector3(-hx+.01,1.8,-2.6),PI/2,"WIFI: harborfog\npw: decaf_is_a_lie","efe6d6")
+ d(0,.01,-1.6,5,.01,1.6,"6b3a34")
+
+func dress_apartment(hx,hy,r):
+ # Entry: mat, shoes, hooks with jackets.
+ d(-1.6,.01,6.3,1.2,.01,.7,"4a3a2e")
+ for k in 4:d(-2+k*.26,.06,6.2+(k%2)*.2,.12,.1,.28,["1c1c22","f4f1ea","c94f4f","3f6fd0"][k])
+ for k in 3:
+  d(-3.2+k*.45,1.85,hy-.08,.06,.06,.12,"6c7486")
+  d(-3.2+k*.45,1.45,hy-.15,.36,.75,.12,["3f6f8c","c94f4f","2c2f3a"][k])
+ # Blinds on the street windows.
+ for sx in [-1,1]:
+  for k in 12:d(sx*(hx+1.1)/2,2.42-k*.12,hy-.1,hx-2.2,.025,.03,"f4efe4")
+ # Living room: lamp, plant, pillows, blanket, controllers, pizza, cans, frames, clock.
+ d(-.4,.8,4.9,.06,1.6,.06,"2a2f45","cyl")
+ d(-.4,1.65,4.9,.4,.3,.4,"f2d38a","cone")
+ g(-.4,1.55,4.9,.22,.05,.22,"ffe2b8","cyl")
+ d(3.9,.3,5.3,.4,.6,.4,"c46a3c","cyl")
+ d(3.9,.95,5.3,.7,.8,.7,"3f8f4f","sphere")
+ for k in 3:d(.4+k*1.1,.82,4.82,.45,.32,.14,["f2b33d","c94f4f","f4f1ea"][k],"box",.2*(k-1))
+ d(2.6,.7,4.5,1,.06,.9,"8357be","box",.15)
+ for k in 2:d(1.1+k*.25,.53,2.45,.16,.05,.1,"1c1c22")
+ d(2.05,.52,2.7,.5,.04,.5,"c9a46a")
+ for k in 3:d(.9+k*.12,.6,2.85,.07,.13,.07,["c94f4f","63ff9b","c9ced6"][k],"cyl")
+ for k in 3:
+  d(-5.8-k*.9,1.95,-1.38,.6,.45,.03,"3a3226")
+  d(-5.8-k*.9,1.95,-1.36,.5,.35,.02,["8fd8ff","f2d38a","c94f4f"][k])
+ g(2.8,2.7,-1.38,.36,.36,.02,"f4f6f8")
+ # Kitchen: upper cabinets, hood, microwave, kettle, toaster, dish rack, faucet, fruit, fridge notes.
+ for k in 4:d(-8.6,2.4,.9+k*.95,.6,.8,.9,"e9eef2")
+ for k in 4:d(-8.29,2.4,.9+k*.95+.3,.02,.1,.03,"6c7486")
+ d(-7.5,2.25,1.45,.8,.3,1,"c9ced6")
+ d(-7.5,1.25,4.3,.55,.35,.45,"2a2f45")
+ g(-7.22,1.25,4.25,.02,.22,.28,"0e2a4a")
+ d(-7.3,1.15,2.3,.18,.2,.18,"c94f4f","cyl")
+ d(-7.4,1.12,4.9,.3,.15,.2,"c9ced6")
+ d(-7.6,1.25,3.2,.04,.4,.04,"c9ced6")
+ d(-7.0,1.12,3.75,.45,.12,.35,"6c7486")
+ for k in 4:d(-7.0,1.25,3.62+k*.09,.02,.18,.16,"f4f1ea")
+ d(-4.2,.45,3,.5,.08,.5,"f4f1ea","cyl")
+ for k in 4:d(-4.3+(k%2)*.18,.53,2.9+(k/2)*.18,.14,.14,.14,["e0523f","f2b33d","8fc93a","f08a3c"][k],"sphere")
+ for k in 6:d(-6.79,1.0+(k/3)*.35,5.2+(k%3)*.22,.01,.16,.16,["f2d38a","8fd8ff","e84a6f","63ff9b"][k%4])
+ d(-8.0,.3,5.0,.4,.6,.4,"2a2f45","cyl")
+ # My room: nightstand + lamp, chair, laundry, backpack, rug.
+ d(-5.4,.3,-6.4,.5,.6,.45,"6b4430")
+ g(-5.4,.75,-6.4,.22,.3,.22,"ffe2b8","cone")
+ d(-3,.45,-5.9,.5,.07,.5,"2a2f45")
+ d(-3,.75,-5.65,.5,.55,.06,"2a2f45")
+ d(-3,.22,-5.9,.06,.44,.06,"6c7486","cyl")
+ for k in 5:d(-4.2+r.randf()*.4,.06+k*.05,-3.2+r.randf()*.3,.5,.06,.4,["3f6fd0","1c1c22","f4f1ea","c94f4f"][k%4],"box",r.randf()*PI)
+ d(-2.3,.25,-6.5,.35,.5,.2,"3f6fd0")
+ d(-5.5,.01,-4.2,2.4,.01,1.6,"5b6cc9")
+ # Jordan's room: speakers, keyboard on a stand, album sleeves, sneakers on the shelves, beanbag.
+ for sx in [-1,1]:d(3+sx*1.2,1.0,-6.7,.3,.45,.3,"1c1c22")
+ for sx in [-1,1]:d(3+sx*1.2,1.0,-6.54,.16,.16,.02,"6c7486","sphere")
+ for sx in [-1,1]:d(5.6+sx*.4,.4,-5.7,.05,.8,.05,"6c7486","box",sx*.4)
+ d(5.6,.82,-5.7,1.3,.08,.35,"1c1c22")
+ for k in 10:d(5.0+k*.13,.87,-5.62,.1,.02,.2,"f4f1ea")
+ for k in 6:d(hx-.02,2.6-(k/3)*.55,-6.2+(k%3)*.55,.02,.45,.45,["ef7b45","1c1c22","5b6cc9","f2b33d","c94f4f","3f8f6f"][k])
+ for i in 6:
+  for k in 3:d(8.5,.36+i*.32,-2.8+k*.38,.3,.12,.32,["f4f1ea","c94f4f","1c1c22","f2b33d"][(i+k)%4])
+ d(6.6,.3,-2.6,.9,.6,.9,"c46a3c","sphere")
+
+func dress_corner(hx,hy,r):
+ price_strips(-1.5,-1,4)
+ price_strips(2.5,-1,3)
+ # Chip clips on the side walls, a magazine rack, ice freezer, coffee station, hot dog roller.
+ for sx in [-1,1]:
+  d(sx*(hx-.06),1.4,-.5,.03,2.2,.06,"c9ced6")
+  for k in 8:d(sx*(hx-.12),.6+k*.25,-.5,.08,.2,.3,["f2b33d","c94f4f","3f6fd0","3fa36b"][(k+int(sx>0))%4])
+ d(4.6,.7,2.6,.8,1.4,.5,"6c7486")
+ for y in [.5,.9,1.3]:
+  for k in 4:d(4.3+k*.2,y,2.42,.16,.32,.02,["c94f4f","3f6fd0","f2d38a","8357be","3fa36b"][(k+int(y*10))%5])
+ b(Vector3(4.6,.55,-.4),Vector3(1.4,1.1,.8),"e9eef2",true)
+ text(Vector3(4.6,.7,.01),0,"ICE","3f6fd0",.008)
+ d(hx-.3,.95,-2.6,.6,.06,1.2,"8a5a3c")
+ for k in 2:
+  d(hx-.3,1.12,-3.0+k*.3,.16,.22,.16,"2a2f45","cyl")
+  g(hx-.3,1.0,-3.0+k*.3,.16,.04,.16,"ff6a3a","cyl")
+ for k in 4:d(hx-.3,1.08,-2.3+k*.1,.08,.1,.08,"f4f1ea","cyl")
+ d(-2.6,1.25,2.6,.6,.15,.4,"c9ced6")
+ for k in 5:d(-2.6,1.34,2.45+k*.07,.5,.04,.04,"c96a3a","cyl")
+ g(-2.6,1.2,2.6,.56,.02,.36,"ff9a3c")
+ # Candy display, register, signs, and the store cat asleep on the counter.
+ for k in 12:d(-4.4+(k%6)*.15,.5+(k/6)*.25,3.12,.13,.18,.04,["e84a6f","f2b33d","63ff9b","8357be"][k%4])
+ d(-3.9,1.3,2.6,.45,.35,.4,"2a2f45")
+ g(-3.9,1.42,2.81,.3,.12,.01,"63ff9b")
+ d(-4.6,1.24,2.6,.42,.2,.28,"e8742f","sphere")
+ d(-4.38,1.32,2.62,.18,.16,.17,"e8742f","sphere")
+ for e in [-1,1]:d(-4.34,1.42,2.62+e*.05,.03,.06,.03,"e8742f","cone")
+ d(-4.86,1.17,2.5,.2,.04,.06,"e8742f","box",.6)
+ text(Vector3(-3.5,2.4,-hy+.02),0,"NO CREDIT UNDER $5  •  THE CAT IS NOT FOR SALE","c94f4f",.0035)
+ d(-hx+.2,3.1,hy-.3,.4,.4,.2,"c9ced6","sphere")
 
 func tick(dt):
  for n in people:

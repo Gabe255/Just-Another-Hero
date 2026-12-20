@@ -155,6 +155,7 @@ func finish(block):
     detail(i*9,k,-46.9+j*5,7,.87,.3,"91b8d4")
  furnish(block)
  clutter()
+ architecture()
  batch(self)
  for s in [-1,1]:
   for z in [-25,-15,5,15,25]:
@@ -524,3 +525,100 @@ func animate_life(dt):
   var t=p[2]
   p[0].position=p[1]+Vector3(.3*sin(t*.7),.04+.12*maxf(0,sin(t*2.3)),fmod(t*.6,6.0)-3)
   p[0].rotation=Vector3(sin(t*3)*.5,t*1.4,cos(t*2.2)*.4)
+
+const BODY=["42628e","ba6372","635b92","277989"]
+const BLADES={"-1:2":["BOOKS","2f5d9a"],"-1:6":["WASH","1aa39a"],"1:2":["Rx","2f9a5a"],"1:5":["NOODLE","cb3a4a"]}
+const GHOSTS=["NOVA COLA • 5¢","BENNETT & SONS\nFURNITURE","WESTBROOK\nSAVINGS BANK","HARBOR LINE\nFERRIES","LUCKY STAR\nCIGARS"]
+## Facade architecture: cornices, belt courses, pilasters, lintels, shutters, brick courses, storefront bases,
+## open signs, blade signs, and painted ghost signs on side walls left bare by a shorter neighbour.
+func architecture():
+ for s in [-1,1]:
+  var hs=[]
+  for i in 7:hs.append(9+(i*7+3*s+12)%17)
+  for i in 7:
+   var z=i*10-30
+   var h=hs[i]
+   var body=Color(BODY[i%4])
+   var trim=body.lightened(.35).to_html(false)
+   var shade=body.darkened(.3).to_html(false)
+   var style=(i+int(s>0)*2)%3
+   # Cornice with brackets, belt courses, corner pilasters.
+   detail(s*12.32,h-.22,z,.36,.3,9.9,trim)
+   detail(s*12.4,h-.48,z,.2,.16,9.9,shade)
+   for k in 12:detail(s*12.34,h-.68,z-4.4+k*.8,.24,.26,.16,trim)
+   for e in [-1,1]:detail(s*12.38,h*.5,z+e*4.62,.2,h,.42,trim if style!=1 else shade)
+   detail(s*12.3,3.05,z,.3,.24,9.9,trim)
+   for floor_id in range(1,int((h-.4)/3)):
+    var y=3*floor_id+1.75
+    if floor_id>1:detail(s*12.4,y-1.45,z,.14,.12,9.3,shade)
+    for j in range(-2,3):
+     var c=z+j*1.83
+     detail(s*12.3,y+1.1,c,.22,.16,1.5,trim)
+     if style==0:detail(s*12.26,y+1.1,c,.24,.24,.22,trim)
+     if style==2 and (j+floor_id)%2==0:
+      for e in [-1,1]:detail(s*12.38,y,c+e*.78,.08,1.9,.34,["2f5d4a","7a3a2e","2f3f6a"][i%3])
+   if i%4==1:
+    for y in range(4,int(h*2.5)):detail(s*12.49,y*.4,z,.02,.035,9.4,shade)
+   # Storefront base, door hardware, transom and an OPEN sign in some windows.
+   for j in [-1,1]:detail(s*12.24,.18,z+2.62*j,.22,.36,3.4,"2a2f45")
+   detail(s*12.08,1.2,z+.2,.06,.06,.18,"d8b050")
+   detail(s*12.2,2.66,z,.12,.3,.86,"ffe6a8")
+   if (i+int(s>0))%2==0:
+    var open=Label3D.new()
+    add_child(open)
+    open.position=Vector3(s*12.16,2.0,z+2.6)
+    open.rotation.y=-s*PI/2
+    open.text="OPEN"
+    open.pixel_size=.006
+    open.font_size=48
+    open.modulate=Color("ff5fa2")
+    open.outline_size=10
+    open.outline_modulate=Color("3a0a22")
+    open.shaded=false
+    open.visibility_range_end=40
+   # Blade sign projecting over the sidewalk.
+   var key="%d:%d"%[s,i]
+   if BLADES.has(key):
+    var bz=z-3.9
+    detail(s*11.7,6.4,bz,1.5,.08,.08,INK)
+    detail(s*11.2,5.2,bz,.95,3.1,.14,BLADES[key][1])
+    detail(s*11.2,5.2,bz,1.05,3.2,.1,CREAM)
+    for e in [-1,1]:
+     var l=Label3D.new()
+     add_child(l)
+     l.position=Vector3(s*11.2,5.2,bz+e*.08)
+     l.rotation.y=0.0 if e>0 else PI
+     var word=BLADES[key][0]
+     l.text=""
+     for ch in word.length():l.text+=word[ch]+("\n" if ch<word.length()-1 else "")
+     l.pixel_size=.011 if BLADES[key][0].length()>3 else .016
+     l.font_size=48
+     l.line_spacing=-8
+     l.modulate=Color("fff1c4")
+     l.outline_size=10
+     l.outline_modulate=Color(BLADES[key][1]).darkened(.5)
+     l.shaded=false
+     l.visibility_range_end=55
+   # Exposed side walls above a shorter neighbour: a fading painted ad, or a few small windows.
+   for e in [-1,1]:
+    var n=i+e
+    var low=hs[n] if n>=0 and n<7 else 0.0
+    if n<0 or n>6 or h-low<4:continue
+    var wz=z+e*4.92
+    var mid=(h+low)*.5
+    if (i+n+int(s>0))%2==0:
+     detail(s*19,mid,wz,10,h-low-1.6,.02,["d8c9a0","b84a3c","2f4a6a"][i%3])
+     var ad=Label3D.new()
+     add_child(ad)
+     ad.position=Vector3(s*19,mid,wz+e*.02)
+     ad.rotation.y=0.0 if e>0 else PI
+     ad.text=GHOSTS[(i*3+int(s>0))%GHOSTS.size()]
+     ad.pixel_size=.02
+     ad.font_size=64
+     ad.modulate=Color("fff4dc",.85)
+     ad.outline_size=0
+     ad.double_sided=false
+     ad.visibility_range_end=90
+    else:
+     for y in range(int(low)+2,int(h)-1,3):
+      for k in 3:detail(s*(15.5+k*3.2),y,wz,1,1.4,.06,GLASS)
