@@ -1,0 +1,27 @@
+SOURCE PoweredHuman 19086 vertices 17010 faces 36772 triangles. UV, manifold edge and weight sum checks passed.
+Blender 4.3.2
+Read blend: "blender/pair/PoweredHuman.blend"
+
+Blender quit
+SOURCE ArmoredHero 25356 vertices 22283 faces 48328 triangles. UV, manifold edge and weight sum checks passed.
+Blender 4.3.2
+Read blend: "blender/pair/ArmoredHero.blend"
+
+Blender quit
+SOURCE Civilian 14093 vertices 12302 faces 27326 triangles. UV, manifold edge and weight sum checks passed.
+Blender 4.3.2
+Read blend: "blender/pair/Civilian.blend"
+
+Blender quit
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PoweredHuman / bones 52 / skin 52 / triangles 36772 / clips ["Idle"]
+  Idle 3.0 s, pose OK
+ArmoredHero / bones 64 / skin 64 / triangles 48328 / clips ["Idle", "Unseal", "Wings"]
+  initial wing scale (0.001, 0.001, 0.001)
+  Idle 3.0 s, pose OK
+  Wings 1.0 s, pose OK
+  Unseal 1.0 s, pose OK
+Civilian / bones 52 / skin 52 / triangles 27326 / clips ["Idle"]
+  Idle 3.0 s, pose OK
+RESULT OK
