@@ -8,6 +8,7 @@ const MODELS = [
 const COMIC = preload("res://assets/art/comic_apply.gd")
 const CIVILIAN = 2
 const ARMORED = 1
+const NPC_OUTFIT = 3
 
 var model: Node3D
 var rig: Skeleton3D
@@ -25,11 +26,36 @@ var stride := 0.0
 
 func equip(which: int):
  if which == outfit: return
+ _mount(MODELS[which].instantiate(), which)
+
+# Optional NPC assets do not become mandatory imports or alter hero selection.
+func equip_npc(path: String) -> bool:
+ if path.is_empty() or not ResourceLoader.exists(path, "PackedScene"):return false
+ var packed=load(path) as PackedScene
+ if packed==null:return false
+ var candidate=packed.instantiate() as Node3D
+ if candidate==null:return false
+ var rigs=candidate.find_children("*", "Skeleton3D", true, false)
+ var players=candidate.find_children("*", "AnimationPlayer", true, false)
+ if rigs.is_empty() or players.is_empty():
+  candidate.free()
+  return false
+ if not players[0].has_animation("Idle"):
+  candidate.free()
+  return false
+ for bone in ["Spine","UpLeg.L","UpLeg.R","Leg.L","Leg.R","Foot.L","Foot.R","UpperArm.L","UpperArm.R","ForeArm.L","ForeArm.R"]:
+  if rigs[0].find_bone(bone)<0:
+   candidate.free()
+   return false
+ _mount(candidate,NPC_OUTFIT)
+ return true
+
+func _mount(next_model: Node3D, which: int):
  if model:
   remove_child(model)
   model.queue_free()
  outfit = which
- model = MODELS[which].instantiate()
+ model = next_model
  model.position.y = -0.9
  model.rotation.y = PI
  add_child(model)

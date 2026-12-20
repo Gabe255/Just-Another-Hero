@@ -101,8 +101,9 @@ func finish(result,line):
 
 # ---------- robbery ----------
 func start_robbery():
- robber=person(901,"Robber",Vector3(-11.4,0,0),1)
- robber.speed=4.3
+ robber=person(901+next_kind,"Robber",Vector3(-11.4,0,0),1)
+ # NPC flee state multiplies walking speed by 2.6.
+ robber.speed=1.65
  robber.go([Vector3(-10.9,0,2),Vector3(-10.9,0,29)])
  robber.state="flee"
  robber.say("OUT OF MY WAY!",2.5)
@@ -116,7 +117,7 @@ func start_robbery():
 func tick_robbery(dt):
  match stage:
   0:
-   robber.speed=4.3
+   robber.speed=1.65
    if robber.path.is_empty() or robber.position.z>28.5:
     finish("fail","The robber got away down the avenue."+("  CityWatch has a description." if reported else ""))
     return
@@ -243,6 +244,10 @@ func tick(dt,allowed):
    if cool<=0:spawn()
   return
  time+=dt
+ # Event actors are not part of the regular crowd loop.
+ for actor in nodes:
+  if is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.get_script()==NPC:
+   actor.tick(dt)
  call("tick_"+active,dt)
 
 func accept_hero_help(hero_name):

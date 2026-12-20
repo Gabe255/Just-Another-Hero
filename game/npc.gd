@@ -7,6 +7,7 @@ const SKIN=["5a3a2a","8d5a3b","c68a5e","e8b48c","3f2a20","b07450"]
 const HAIR=["120c0a","2b1a12","5a3a1e","b88a4a","1a1a22","7a2e1e"]
 const TOPS=["c94f4f","e0a33a","3f8f6f","5b6cc9","2c2f3a","d9d3c4","8a4fa8","2f7fa3","ef7b45"]
 const PANTS=["2a2f45","4a4f5a","1f2433","6b5a44","38425e","2b2b2b"]
+const STREET_MODELS=["RobberStreet","RobberBomber","RobberTrack"]
 var visual
 var id=""
 var traits=""
@@ -24,7 +25,7 @@ var tier=0
 var skip=0
 var home=""
 
-func setup(seed_id:int, name_id:String, look:=-1):
+func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  id=name_id
  var r=RandomNumberGenerator.new()
  r.seed=seed_id
@@ -32,13 +33,16 @@ func setup(seed_id:int, name_id:String, look:=-1):
  speed=r.randf_range(1.15,1.6)*(1.25 if traits=="busy" else 1.0)
  visual=AVATAR.new()
  add_child(visual)
- visual.equip(AVATAR.CIVILIAN)
+ if asset_path=="" and look==1:
+  asset_path="res://assets/street_npcs/%s.glb"%STREET_MODELS[posmod(seed_id,STREET_MODELS.size())]
+ var custom=visual.equip_npc(asset_path)
+ if not custom:visual.equip(AVATAR.CIVILIAN)
  var colors={"Navy_Fabric":TOPS[r.randi()%TOPS.size()],"Cloth_Fabric":TOPS[r.randi()%TOPS.size()],
   "Denim_Fabric":PANTS[r.randi()%PANTS.size()],"Hair_Fabric":HAIR[r.randi()%HAIR.size()]}
  var skin=SKIN[r.randi()%SKIN.size()]
  for k in ["Skin_Skin","Skin2_Skin","Lip_Skin"]:colors[k]=skin
  if look>=0:colors=look_for(look)
- tint(colors)
+ if not custom:tint(colors)
  visual.scale=Vector3.ONE*r.randf_range(.92,1.05)
  bubble=Label3D.new()
  add_child(bubble)
@@ -55,7 +59,7 @@ func setup(seed_id:int, name_id:String, look:=-1):
 func look_for(which):
  match which:
   0:return {"Navy_Fabric":"e8742f","Cloth_Fabric":"f4e4c1","Denim_Fabric":"3a5a3a","Hair_Fabric":"0e0a08","Skin_Skin":"6b4430","Skin2_Skin":"6b4430","Lip_Skin":"6b4430"}
-  1:return {"Navy_Fabric":"1c1c22","Cloth_Fabric":"b3242f","Denim_Fabric":"18181c","Hair_Fabric":"b3242f","Skin_Skin":"b3242f","Skin2_Skin":"9e8a7a","Lip_Skin":"b3242f"}
+  1:return {"Navy_Fabric":"1c1c22","Cloth_Fabric":"b3242f","Denim_Fabric":"18181c","Hair_Fabric":"2b1d19","Skin_Skin":"9e7255","Skin2_Skin":"784c39","Lip_Skin":"805047"}
   2:return {"Navy_Fabric":"f2f6f8","Cloth_Fabric":"2a8a6a","Denim_Fabric":"2a3a5a","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
  return {}
 

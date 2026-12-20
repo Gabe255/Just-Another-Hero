@@ -15,7 +15,7 @@ static func apply(root: Node, outline_width := 2.2) -> void:
 			var src := m.mesh.surface_get_material(i)
 			if src == null:
 				continue
-			var key := "%s|%s" % [src.resource_name, outline_width]
+			var key := "%s|%s" % [src.get_instance_id(), outline_width]
 			if not _cache.has(key):
 				_cache[key] = _convert(src, outline_width)
 			m.set_surface_override_material(i, _cache[key])
