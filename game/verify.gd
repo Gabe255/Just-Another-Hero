@@ -549,3 +549,9 @@ func city_checks():
  check(g.index==1,"keyboard S moves the menu cursor")
  g.menu("")
  c.events.cool=60.0
+ g.combo_time=0
+ g.landed(h.position+Vector3(0,1,-2),"Jab")
+ g.landed(h.position+Vector3(0,1,-2),"Cross")
+ check(g.combo==2 and g.combo_label.visible and g.combo_label.text=="2" and g.comic.pops.size()>=2,"hits pop comic words and count the combo")
+ for i in 200:await frames(1)
+ check(g.combo==0 and not g.combo_label.visible and g.comic.pops.is_empty(),"combo and words time out")

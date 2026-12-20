@@ -93,3 +93,6 @@ First Patrol still uses one block. Block owns building collisions, cars and pede
 Both lanes now queue at the crossing at z = −3 m and move again on green. Traffic slows near the incident and the west lane curves outward for the medics. This is a fixed route with spacing checks. Vehicles do not yet detect players, parked cars or pedestrians. Signal phase resets on scene creation.
 
 [Native evidence](../tests/westbrook) includes 64 touch-overlay checks and 62 standard checks in Godot 4.7.2, plus staged Linux software OpenGL screenshots. Run the 0.4 verification commands and substitute `tests/street_capture.gd` for the motion capture script. No device performance claims.
+
+## Living city · 0.6 (dev/living-city)
+Swinging has been removed from the ability roster. The swing notes above are historical. A crowd, interiors, Jordan, three emergencies, comic hit words with a combo counter, and a decluttered HUD and touch layout were added. See `docs/LIVING_CITY_HANDOFF.md`.

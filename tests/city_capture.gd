@@ -15,6 +15,8 @@ const VIEWS={
  "robbery":[Vector3(-6,0,-6),Vector3(-.1,2.6,0),false],
  "rescue":[Vector3(4,8,-14),Vector3(-.05,-.7,0),true],
  "accident":[Vector3(-1,0,12),Vector3(-.1,0,0),false],
+ "idle":[Vector3(0,0,22),Vector3(.02,0,0),false],
+ "combat":[Vector3(1.5,0,-9.5),Vector3(-.05,.25,0),false],
 }
 const PLACE={"market":"market","coffee":"coffee","corner":"corner","apartment":"apartment","bedrooms":"apartment"}
 
@@ -36,6 +38,7 @@ func capture():
    city.street(true)
   city.events.clear()
   game.hero.collision_mask=1
+  game.hero.bounds=Vector3.ZERO
   city.data.clock=19*60.0 if view=="apartment" else 15*60.0
   if PLACE.has(view):
    city.inside.open(PLACE[view],game.hero)
@@ -48,6 +51,13 @@ func capture():
   game.hero.flying=v[2]
   game.hero.pivot.rotation=v[1]
   for i in 12:await physics_frame
+  if view=="idle":
+   for i in 540:await physics_frame
+  if view=="combat":
+   var d=game.incident.drones[0].position
+   for m in ["Jab","Cross","Launcher"]:
+    game.landed(d+Vector3(randf_range(-.6,.6),randf_range(-.2,.4),0),m)
+    for i in 5:await physics_frame
   await RenderingServer.frame_post_draw
   var path=OS.get_environment("PATROL_CAPTURE").path_join(view+".png")
   if root.get_texture().get_image().save_png(path)!=OK:

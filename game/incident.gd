@@ -1,4 +1,5 @@
 extends Node3D
+signal landed(at,move)
 signal notice(text)
 signal checkpoint
 var info={"hp":[4,4],"rescued":false,"reported":false,"closed":false}
@@ -64,6 +65,7 @@ func hit(kind):
  if kind=="blast":hero.fx.bolt(start,end,hero.origin==0)
  if i<0:return
  var finish=hero.combat.move=="Launcher"
+ landed.emit(end,"Blast" if kind=="blast" else hero.combat.move)
  if kind=="strike":
   stun[i]=.56 if finish else .14
   if finish:

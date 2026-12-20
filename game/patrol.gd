@@ -47,6 +47,19 @@ var pill_text
 var sel_bar
 var footer
 var touch_buttons={}
+var comic=preload("res://comic_fx.gd").new()
+var combo=0
+var combo_time=0.0
+var combo_label
+var combo_sub
+var last_hp=100
+var card
+var seen_hud=""
+var seen_goal=""
+var hud_time=6.0
+var goal_time=8.0
+var hint_time=12.0
+var last_pad=-2
 var city
 var alert_text=""
 var dialog_cb
@@ -77,7 +90,7 @@ func _ready():
  add_child(hud)
  hud.add_child(hud_layer)
  hud_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var card=plate(hud_layer,Vector2(16,14),Vector2(372,84),"0b1430dd","55edff")
+ card=plate(hud_layer,Vector2(16,14),Vector2(372,84),"0b1430dd","55edff")
  status=label(card,Vector2(18,8),17,"e8f6ff")
  plate(card,Vector2(18,36),Vector2(240,14),"05081a","05081a",0,4)
  hp_fill=plate(card,Vector2(20,38),Vector2(236,10),"59e9ff","59e9ff",0,3)
@@ -98,6 +111,19 @@ func _ready():
  pill_glyph.add_theme_constant_override("outline_size",0)
  pill_text=label(pill,Vector2(72,11),17)
  hints=label(hud_layer,Vector2(18,618),13,"bcd0ee")
+ combo_label=label(hud_layer,Vector2(880,150),54,"ffe14a")
+ combo_label.custom_minimum_size=Vector2(250,64)
+ combo_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ combo_label.pivot_offset=Vector2(200,32)
+ combo_label.add_theme_constant_override("outline_size",14)
+ combo_label.add_theme_color_override("font_outline_color",Color("101018"))
+ combo_sub=label(hud_layer,Vector2(880,214),17,"ffffff")
+ combo_sub.custom_minimum_size.x=250
+ combo_sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ combo_sub.text="HIT COMBO"
+ combo_label.hide()
+ combo_sub.hide()
+ add_child(comic)
  marker=label(hud,Vector2.ZERO,19,"ffe072")
  hud.add_child(touch_ui)
  hud.add_child(panel)
@@ -144,6 +170,30 @@ func label(parent,p,size,color="ffffff"):
  l.add_theme_constant_override("outline_size",5)
  return l
 
+func landed(at,move):
+ combo=combo+1 if combo_time>0 else 1
+ combo_time=2.4
+ comic.pop(at,move,combo)
+ controls.vibrate()
+ if combo>=2:
+  combo_label.text="%d"%combo
+  combo_label.scale=Vector2.ONE*1.45
+  combo_label.show()
+  combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
+  combo_sub.show()
+
+func tick_combo(dt):
+ combo_time-=dt
+ if hero.hp<last_hp:combo_time=0
+ last_hp=hero.hp
+ combo_label.scale=combo_label.scale.lerp(Vector2.ONE,1-exp(-dt*14))
+ combo_label.modulate.a=clampf(combo_time/.4,0,1)
+ combo_sub.modulate.a=combo_label.modulate.a
+ if combo_time<=0:
+  combo=0
+  combo_label.hide()
+  combo_sub.hide()
+
 func plate(parent,p,size,bg,edge,edge_width=2,radius=10):
  var n=Panel.new()
  parent.add_child(n)
@@ -160,6 +210,27 @@ func plate(parent,p,size,bg,edge,edge_width=2,radius=10):
  return n
 
 func update_hud(goal,prompt):
+ var dt=get_physics_process_delta_time()
+ # Cards fade when nothing changes; they return on damage, money, outfit or a new objective.
+ var key="%d|%d|%s|%d"%[hero.hp,city.data.money,hero.civilian,profile.data.rep]
+ if key!=seen_hud:
+  seen_hud=key
+  hud_time=5.0
+ if goal!=seen_goal:
+  seen_goal=goal
+  goal_time=8.0
+ hud_time-=dt
+ goal_time-=dt
+ hint_time-=dt
+ if controls.pad!=last_pad:
+  last_pad=controls.pad
+  hint_time=10.0
+ card.modulate.a=move_toward(card.modulate.a,1.0 if hud_time>0 or hero.hp<60 else 0.0,dt*3)
+ goal_card.modulate.a=move_toward(goal_card.modulate.a,1.0 if goal_time>0 else 0.0,dt*3)
+ hints.modulate.a=move_toward(hints.modulate.a,1.0 if hint_time>0 else 0.0,dt*2)
+ if touch_buttons.has("descend"):
+  touch_buttons.descend.visible=hero.flying and not hero.civilian
+  touch_buttons.use.visible=prompt!=""
  status.text=("CIVILIAN" if hero.civilian else ["POWERED HUMAN","ARMORED HERO"][hero.origin])+"   •   "+hero.state.to_upper()
  hp_fill.size.x=236.0*clampf(hero.hp/100.0,0,1)
  hp_fill.get_theme_stylebox("panel").bg_color=Color("59e9ff" if hero.hp>50 else ("ffd24a" if hero.hp>25 else "ff4a5a"))
@@ -169,8 +240,8 @@ func update_hud(goal,prompt):
  goal_text.text=goal
  goal_card.size.y=34+goal_text.get_line_count()*22
  toast.visible=message.text!=""
- toast.size.x=minf(720,message.get_minimum_size().x+34)
- toast.position.x=576-toast.size.x/2
+ toast.size.x=minf(600,message.get_minimum_size().x+34)
+ toast.position.x=clampf(576-toast.size.x/2,400,1004-toast.size.x)
  pill.visible=prompt!=""
  pill_text.text=prompt
  pill_glyph.text="USE" if touch_ui.get_child_count()>0 and controls.pad<0 else controls.hint("use")
@@ -179,11 +250,11 @@ func update_hud(goal,prompt):
  if touch_buttons.has("use"):touch_buttons.use.set_lit(prompt!="")
 
 # action: [caption, position, radius, accent]. Thumb arc around JUMP; system buttons top right.
-const TOUCH={"jump":["JUMP",Vector2(1068,556),50,"59e9ff"],"strike":["STRIKE",Vector2(952,590),40,"ffd24a"],
- "blast":["BLAST",Vector2(956,478),36,"59e9ff"],"dash":["DODGE",Vector2(1074,438),32,"b9c8e6"],
- "guard":["GUARD",Vector2(848,598),32,"b9c8e6"],"fly":["FLY",Vector2(1088,334),30,"59e9ff"],
- "descend":["DOWN",Vector2(996,368),28,"b9c8e6"],"boost":["BOOST",Vector2(850,494),30,"ff8a3d"],
- "use":["USE",Vector2(888,392),32,"63ff9b"],"phone":["PHONE",Vector2(1040,42),26,"b9c8e6"],"pause":["II",Vector2(1106,42),26,"b9c8e6"]}
+const TOUCH={"jump":["JUMP",Vector2(1070,560),46,"59e9ff"],"strike":["STRIKE",Vector2(960,592),36,"ffd24a"],
+ "blast":["BLAST",Vector2(966,490),32,"59e9ff"],"dash":["DODGE",Vector2(1078,452),29,"b9c8e6"],
+ "guard":["GUARD",Vector2(864,604),28,"b9c8e6"],"fly":["FLY",Vector2(1090,356),27,"59e9ff"],
+ "descend":["DOWN",Vector2(1004,394),25,"b9c8e6"],"boost":["BOOST",Vector2(870,512),27,"ff8a3d"],
+ "use":["USE",Vector2(900,412),32,"63ff9b"],"phone":["PHONE",Vector2(1048,40),23,"b9c8e6"],"pause":["II",Vector2(1108,40),23,"b9c8e6"]}
 func make_touch():
  stick_ui=preload("res://touch_stick.gd").new()
  touch_ui.add_child(stick_ui)
@@ -251,6 +322,12 @@ func start(origin,resume=false):
  add_child(incident)
  incident.setup(block,hero,profile.data.incident if resume else {})
  incident.notice.connect(notify)
+ incident.landed.connect(landed)
+ combo=0
+ comic.clear()
+ hud_time=6.0
+ goal_time=8.0
+ hint_time=12.0
  incident.checkpoint.connect(save)
  wallet=int(incident.info.closed)
  menu("")
@@ -534,6 +611,7 @@ func _physics_process(dt):
    rise_label.queue_redraw()
    flight_label.queue_redraw()
  city.tick(dt,incident.info.closed)
+ tick_combo(dt)
  var city_used=city.prompt!="" and Input.is_action_just_pressed("use") and city.use()
  if page!="":return
  if not city_used and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()

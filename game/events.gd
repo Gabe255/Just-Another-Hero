@@ -260,7 +260,9 @@ func use_prompt(hero):
 func use(hero):
  match active:
   "robbery":
-   if stage==0:robbery_down()
+   if stage==0:
+    city.game.landed(robber.position+Vector3.UP*1.2,"tackle")
+    robbery_down()
    elif carried==null:carried=bag
    else:
     clerk.say("You brought it back! Free noodles. Forever.",4)
@@ -288,4 +290,6 @@ func use(hero):
     city.game.notify("Wreck flipped upright. Passenger's free."+("" if reported else " Call medics on CityWatch."))
 
 func hit(kind):
- if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:robbery_down()
+ if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:
+  city.game.landed(robber.position+Vector3.UP*1.2,"Blast" if kind=="blast" else city.hero.combat.move)
+  robbery_down()
