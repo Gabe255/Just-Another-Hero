@@ -233,7 +233,7 @@ func step(dt):
  if landing>0 and is_on_floor():
   state="Landing"
   if dir.length()>.1:landing=maxf(0,landing-dt*3)
- if position.y< -8 or (position-bounds).length()>75:
+ if position.y< -8 or (position-bounds).length()>(75 if bounds!=Vector3.ZERO else 230):
   reset()
   recovered.emit()
  if dash_time>0: state="Dash"

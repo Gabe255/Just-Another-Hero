@@ -360,6 +360,16 @@ func city_checks():
  g.start(0)
  await frames(4)
  c.events.cool=1e9
+ var dz=g.block.districts
+ check(dz.zone(Vector3(0,0,0))=="WESTBROOK" and dz.zone(Vector3(-20,0,-80))=="CENTRAL DISTRICT" and dz.zone(Vector3(80,0,-80))=="THE STRIP" and dz.zone(Vector3(90,0,0))=="IRON HARBOR" and dz.zone(Vector3(90,0,90))=="BAYVIEW" and dz.zone(Vector3(0,0,90))=="EVERGREEN PARK" and dz.zone(Vector3(-80,0,40))=="UNIVERSITY DISTRICT","seven districts are mapped")
+ var probe=PhysicsRayQueryParameters3D.create(Vector3(-82,30,82),Vector3(-82,-5,82))
+ var hit=h.get_world_3d().direct_space_state.intersect_ray(probe)
+ check(not hit.is_empty() and hit.position.y>-.1,"far districts have solid ground")
+ h.position=Vector3(0,1,90)
+ await frames(3)
+ check(g.zone_name=="EVERGREEN PARK" and g.info.text.begins_with("EVERGREEN PARK"),"HUD names the district")
+ h.position=Vector3(0,1,22)
+ await frames(3)
  check(c.crowd.size()>=16 and g.block.people.is_empty() and c.crowd[0].visual.model.scene_file_path.ends_with("Civilian.glb"),"box pedestrians replaced by Civilian-rig humanoids")
  var traits={}
  var looks={}

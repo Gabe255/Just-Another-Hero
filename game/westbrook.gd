@@ -16,7 +16,10 @@ var pigeons=[]
 var papers=[]
 
 func detail(x,y,z,w,h,d,color,kind="box",yaw=0.0):
- pieces.append([Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(w,h,d)),Vector3(x,y,z)),Color(color),kind])
+ pieces.append([Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(w,h,d)),Vector3(x,y,z)),Color(color).srgb_to_linear() if srgb else Color(color),kind])
+
+## true: colours are authored sRGB (instance colours are read as linear by the renderer).
+var srgb=false
 
 func shape(kind):
  match kind:
@@ -147,12 +150,6 @@ func finish(block):
   detail(i*1.23,8.28,-30,1.03,2.29,.28,GLASS)
  detail(0,9.52,-32,61,.8,5,INK)
  detail(0,9.55,-29.43,61,.19,.18,"ef9c32")
- for i in range(-4,5):
-  for j in [-1,1]:
-   var top=18+(i*13+j*7+100)%29
-   detail(i*9,top*.5,-51+j*5,8.7,top,8,["506da0","708cba","495d86"][(i+j+6)%3])
-   for k in range(12,top,3):
-    detail(i*9,k,-46.9+j*5,7,.87,.3,"91b8d4")
  furnish(block)
  clutter()
  architecture()

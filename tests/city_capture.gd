@@ -2,6 +2,13 @@ extends SceneTree
 ## Staged screenshots for review. PATROL_CAPTURE = output dir, CAPTURE_VIEWS = comma list (default all).
 const VIEWS={
  "street":[Vector3(0,0,22),Vector3(.02,0,0),false],
+ "central":[Vector3(-20,0,-48),Vector3(-.12,0,0),false],
+ "strip":[Vector3(80,0,-46),Vector3(-.05,0,0),false],
+ "harbor":[Vector3(100,0,-38),Vector3(-.08,PI-.25,0),false],
+ "bayview":[Vector3(82,0,52),Vector3(-.08,PI,0),false],
+ "park":[Vector3(9,0,66),Vector3(-.1,PI+.5,0),false],
+ "university":[Vector3(-36,0,82),Vector3(-.06,1.57,0),false],
+ "skyline":[Vector3(0,40,30),Vector3(-.35,0,0),true],
  "shops_east":[Vector3(3,0,2),Vector3(.05,-1.5,0),false],
  "shops_west":[Vector3(-3,0,14),Vector3(.05,1.5,0),false],
  "rooftops":[Vector3(-4,24,12),Vector3(-.5,-2.4,0),true],

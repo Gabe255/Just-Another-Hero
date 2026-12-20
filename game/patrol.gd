@@ -237,7 +237,11 @@ func update_hud(goal,prompt):
  hp_fill.size.x=236.0*clampf(hero.hp/100.0,0,1)
  hp_fill.get_theme_stylebox("panel").bg_color=Color("59e9ff" if hero.hp>50 else ("ffd24a" if hero.hp>25 else "ff4a5a"))
  hp_text.text=str(hero.hp)
- info.text="REP %d   •   %s   •   $%d"%[profile.data.rep,city.time_text(),city.data.money]
+ var area=city.inside.PLACES[city.inside.place][0] if city.inside.place!="" else block.districts.zone(hero.position)
+ if area!=zone_name:
+  if zone_name!="" and city.inside.place=="":notify("Entering   "+area)
+  zone_name=area
+ info.text="%s   •   REP %d   •   %s   •   $%d"%[area,profile.data.rep,city.time_text(),city.data.money]
  goal_card.visible=goal!=""
  goal_text.text=goal
  goal_card.size.y=34+goal_text.get_line_count()*22
@@ -527,6 +531,7 @@ func dialog(t,lines,opts,cb):
  draw_menu()
 
 var dialog_opts=[]
+var zone_name=""
 func change_outfit(private=false):
  set_touch_boost(false)
  hero.change_outfit(not hero.civilian)

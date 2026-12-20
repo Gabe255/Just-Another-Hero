@@ -1,6 +1,7 @@
 extends Node3D
 # Prototype collision and street simulation.
 var district=preload("res://westbrook.gd").new()
+var districts=preload("res://districts.gd").new()
 const NAVY="172343"
 const ICE="78ebff"
 var people=[]
@@ -95,6 +96,10 @@ func build():
  sky.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  sky.environment.ambient_light_color=Color("d1ddfa")
  sky.environment.ambient_light_energy=0.58
+ sky.environment.fog_enabled=true
+ sky.environment.fog_light_color=Color("c8d6f2")
+ sky.environment.fog_density=.0035
+ sky.environment.fog_sky_affect=0.0
  add_child(sky)
  box(self,Vector3(0,-.52,0),Vector3(72,1,72),"8996ac",true)
  box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561")
@@ -119,6 +124,8 @@ func build():
   box(self,Vector3(0,.83 if i==1 else 1.31,8*i),Vector3(4,.08,.5),"ffdf75")
  box(self,Vector3(0,5,-33),Vector3(22,10,6),"435681",true)
  district.finish(self)
+ districts.build(self)
+ add_child(districts)
 
 func lift(hero,available):
  if carried:
