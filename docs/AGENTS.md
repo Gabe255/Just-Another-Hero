@@ -7,7 +7,8 @@
 - Placeholders are labelled `placeholder` in file names or comments until replaced.
 
 ## In progress
-- Claude: Phase 1 docs + `tools/verify_env/` (this branch: `claude/phase1-foundation`).
+- Claude: Phase 1 docs + `tools/verify_env/` (`claude/phase1-foundation`).
+- Claude: Armored Hero model v1 in `blender/armored_hero/`, `assets/characters/armored_hero/` (`claude/armored-hero-model`).
 
 ## Handoff log
 - 2026-12-20 Claude: verified Blender + Godot pipeline (see ENVIRONMENT.md), proposed architecture and Milestone 1.

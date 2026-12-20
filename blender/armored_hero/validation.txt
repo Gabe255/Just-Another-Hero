@@ -1,0 +1,18 @@
+VALID mesh verts=15490 faces=14776 tris=30504 materials=['Armor_Silver', 'Armor_Graphite', 'Energy_Blue', 'Armor_Black']
+VALID weights unweighted_verts=0 stray_groups=[]
+VALID topology polys>8_sides=0 uv_layers=1
+VALID rig bones=24 humanoid=True
+VALID action name=Idle frames=(1.0, 60.0) first_equals_last=True
+VALID pose UpperArm.L moved_verts=616
+VALID pose ForeArm.L moved_verts=496
+VALID pose Hand.L moved_verts=920
+VALID pose UpLeg.R moved_verts=496
+VALID pose Leg.R moved_verts=632
+VALID pose Foot.R moved_verts=496
+VALID pose Head moved_verts=2120
+VALID pose Wing.L moved_verts=854
+VALID glb mesh_names=['ArmoredHero']
+VALID glb armatures=1 bones=24 meshes=1 skinned=True actions=['Idle', 'Idle_ArmoredHero_Rig']
+VALID RESULT PASS
+GODOT err=0 bones=24 anims=["Idle"] surfaces=4 skin=true
+GODOT idle_moves_head=true delta=0.0215
