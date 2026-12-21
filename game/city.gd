@@ -487,6 +487,7 @@ func street(show):
  for n in crowd:n.visible=show and n.state!="inside"
  if game.incident:game.incident.visible=show
  events.visible=show
+ hero_network.visible=show
 
 func shop_menu():
  var place=inside.place

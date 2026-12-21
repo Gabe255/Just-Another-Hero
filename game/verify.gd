@@ -547,13 +547,23 @@ func city_checks():
  c.events.next_kind=2
  c.events.spawn()
  var assistance_before=int(c.data.hero_network.get("Overkill",0))
+ check(c.hero_network.partners.size()==3,"three physical hero patrol actors")
+ var partner=c.hero_network.partners["Overkill"]
+ var patrol_start=partner.actor.position
+ c.hero_network.tick(.2,true)
+ check(partner.actor.position.distance_to(patrol_start)>.01,"partner moves independently on patrol")
  c.hero_network.request()
  check(c.hero_network.assigned=="Overkill","HeroLink assigns matching responder")
- c.hero_network.tick(19.0,true)
+ check(not c.events.aided,"assistance waits for physical arrival")
+ for _step in range(300):
+  if c.hero_network.assigned=="":break
+  c.hero_network.tick(.1,true)
+ check(partner.state=="assisting" and partner.actor.position.distance_to(c.events.driver.position)<4.0,"partner physically arrives at incident")
  check(c.events.aided and c.events.reported and c.events.active=="accident","partner assists without completing player objectives")
  check(int(c.data.hero_network.get("Overkill",0))==assistance_before+1,"partner assistance persists")
  c.events.clear()
  c.hero_network.tick(.1,true)
+ check(partner.state=="patrol","partner resumes patrol after incident closes")
  c.hero_network.reset_dispatch()
  g.menu("phone")
  check(g.options.has("HeroLink"),"phone exposes HeroLink")
