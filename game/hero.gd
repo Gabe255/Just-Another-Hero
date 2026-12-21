@@ -250,6 +250,8 @@ func step(dt):
   else:
    landing=.38
    if not civilian:fx.impact(position,1.65)
+ elif is_on_floor() and not grounded and fall < -3.5:
+  visual.dip=.2 # soft landing: quick knee bend
  if landing>0 and is_on_floor():
   state="Landing"
   if dir.length()>.1:landing=maxf(0,landing-dt*3)

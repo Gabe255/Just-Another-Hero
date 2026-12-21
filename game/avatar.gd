@@ -150,6 +150,7 @@ var flight_mix:=0.0
 var brace:=0.0
 var gait:="Idle"
 var fight_mix:=0.0
+var dip:=0.0
 var last_yaw:=0.0
 var turn_lean:=0.0
 var look_yaw:=0.0
@@ -220,7 +221,9 @@ func animate(h,dt,boost,carrying):
   want=clampf(wrapf(atan2(-to.x,-to.z)-rotation.y,-PI,PI),-.8,.8)*fight_mix
  look_yaw=lerpf(look_yaw,want,1-exp(-dt*10))
  var breath=sin(h.clock*1.7)*(1-stride)*(1-air_mix)
- position.y=.9-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
+ dip=maxf(0,dip-dt)
+ var soft=sin(PI*dip/.2) if dip>0 else 0.0
+ position.y=.9-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
  var trunk=-.3*run*stride-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch
@@ -263,6 +266,8 @@ func animate(h,dt,boost,carrying):
    shoulder=-.98
    elbow=-1.35
   # Dodge: legs split wide in a quick side-step.
+  thigh-=soft*.38
+  knee+=soft*.62
   thigh-=dash*(.42+s*.38)
   knee+=dash*.55
   spread+=dash*.35
