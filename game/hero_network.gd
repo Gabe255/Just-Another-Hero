@@ -7,7 +7,7 @@ const ROSTER=[
  {"name":"Overkill","specialty":"accident","speed":3.8,"lane":-10.55,"height":0.0,"start":13.0,"color":"ef8a42"},
  {"name":"Flashpoint","specialty":"","speed":3.2,"lane":0.0,"height":0.0,"start":0.0,"color":"65d8ff","district_route":2},
  {"name":"Frostbite","specialty":"","speed":3.4,"lane":0.0,"height":0.0,"start":0.0,"color":"b9eaff","district_route":6},
- {"name":"Astra","specialty":"","speed":4.5,"lane":0.0,"height":3.5,"start":0.0,"color":"bd91ff","district_route":8},
+ {"name":"Astra","specialty":"","speed":4.5,"lane":0.0,"height":6.5,"start":0.0,"color":"bd91ff","district_route":8},
  {"name":"Gold Standard","specialty":"","speed":2.1,"lane":0.0,"height":0.0,"start":0.0,"color":"ffe080","district_route":0},
  {"name":"Rubberband","specialty":"","speed":4.0,"lane":0.0,"height":0.0,"start":0.0,"color":"a7ec63","district_route":10}
 ]
@@ -63,7 +63,7 @@ func setup(c):
   var entry=ROSTER[i]
   var actor=NPC.new()
   add_child(actor)
-  actor.setup(600+i,entry.name,-1,"res://assets/supporting/%s.glb"%entry.name)
+  actor.setup(600+i,entry.name,-1,"res://assets/supporting/%s.glb"%entry.name.replace(" ",""))
   actor.position=Vector3(entry.lane,entry.height,entry.start)
   actor.state="wait"
   actor.timer=1e9
@@ -154,8 +154,13 @@ func move_partner(p,dt,speed):
   actor.face(actor.position+delta,dt)
  var view=city.hero.camera.global_position.distance_to(actor.global_position)
  actor.set_tier(0 if view<24 else (1 if view<50 else 2))
- # NPC animation is reused for walkers; Daybreak's aerial pose is provisional.
- if actor.tier<2:actor.animate(dt,0.0 if actor.position.y>.5 else delta.length()/maxf(dt,.001))
+ if actor.tier<2:
+  var v=delta.length()/maxf(dt,.001)
+  var clip="Idle" if actor.position.y<=.5 else ("Hover" if v<.5 else ("FlyForward" if v>5.0 else "Fly"))
+  var player=actor.visual.player
+  if player.current_animation!=clip and player.has_animation(clip):player.play(clip,.35)
+  if clip=="Idle":actor.animate(dt,v)
+  else:actor.visual.idle(dt)
 
 func tick(dt,enabled):
  if assigned!="" and (city.events.active!=assigned_kind or city.events.next_kind!=assigned_serial):
