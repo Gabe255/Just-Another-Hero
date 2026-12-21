@@ -86,7 +86,7 @@ func finish(result,line,resolver="player"):
   if assistant_name!="":city.hero_network.record_teamup(assistant_name)
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
- city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver})
+ city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver,"invited_teamup":result=="success" and resolver=="player" and city.hero_network.accepted_teamup(assistant_name)})
  if city.data.event_history.size()>12:city.data.event_history.pop_back()
  city.game.notify(line)
  for n in city.crowd:

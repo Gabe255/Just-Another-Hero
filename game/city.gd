@@ -536,17 +536,27 @@ func shop_menu():
 
 func hero_link(page=0):
  var lines=hero_network.status_lines()
- var page_count=maxi(1,ceili(float(lines.size())/4.0))
+ var page_count=maxi(1,ceili(float(lines.size())/3.0))
  var current=posmod(page,page_count)
- var options=["Request backup","Next page","Relationships","Group chat","Back to CityWatch"]
- game.dialog("HEROLINK",lines.slice(current*4,current*4+4),options,func(_i,a):
+ var options=["Request backup","Next page","Relationships","Group chat","Invitations (%d)"%hero_network.invitation_count(),"Back to CityWatch"]
+ game.dialog("HEROLINK",lines.slice(current*3,current*3+3),options,func(_i,a):
   if a=="Request backup":
    game.notify(hero_network.request())
    hero_link(current)
   elif a=="Next page":hero_link(current+1)
   elif a=="Relationships":hero_contacts()
   elif a=="Group chat":hero_chat()
+  elif a.begins_with("Invitations"):hero_invitations()
   else:game.menu("phone"))
+
+func hero_invitations():
+ var options=["Back to HeroLink"]
+ if hero_network.invitation_available():options=["Accept team-up","Decline","Back to HeroLink"]
+ game.dialog("HEROLINK INVITATIONS",hero_network.invitation_lines(),options,func(_i,a):
+  if a=="Back to HeroLink":hero_link()
+  else:
+   game.notify(hero_network.answer_invitation(a=="Accept team-up"))
+   hero_invitations())
 
 func hero_contacts(page=0):
  var lines=hero_network.relationship_lines()
