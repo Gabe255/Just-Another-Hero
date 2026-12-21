@@ -39,6 +39,7 @@ var foes=func():return []
 var lunge_to=Vector3.ZERO
 var lunge_time=0.0
 var shake=0.0
+var hurt=0.0
 const TUNING=[{"speed":26,"flight":17,"damage":2},{"speed":21,"flight":20,"damage":3}]
 
 func setup(input):
@@ -107,6 +108,7 @@ func ray(a,b):
 func hit(damage):
  if invulnerable>0 or guard: return
  hp-=damage
+ hurt=.34
  controls.vibrate()
  invulnerable=0.55
  if hp<=0:
@@ -115,6 +117,7 @@ func hit(damage):
 
 func step(dt):
  clock+=dt
+ hurt=maxf(0,hurt-dt)
  var cfg=controls.cfg
  var assists=cfg.assists
  # Consume drag displacement once, keeping the residual across physics ticks.

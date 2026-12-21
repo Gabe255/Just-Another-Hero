@@ -37,6 +37,11 @@ func extension() -> float:
  var finish: float = MOVES[move][1]
  return smoothstep(0,hit,elapsed)*(1.0-smoothstep(hit+.055,finish,elapsed))
 
+# 0..1 pull-back before the fist flies; peaks halfway to contact.
+func windup() -> float:
+ if move=="" or contacted: return 0.0
+ return sin(PI*clampf(elapsed/MOVES[move][0],0,1))*.9+(.1 if hold>0 else 0.0)
+
 func step(dt: float, request: String, cancel: bool) -> bool:
  if cancel:
   clear()
