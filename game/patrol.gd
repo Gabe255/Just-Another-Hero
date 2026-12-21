@@ -336,6 +336,7 @@ func save():
 
 func start(origin,resume=false):
  if chapter.active:chapter.cleanup()
+ story.ink.hide()
  chapter.practice_pending=false
  if city.inside.place!="":
   city.inside.close()
@@ -718,7 +719,7 @@ func _physics_process(dt):
   target=city.events.marker()
   marker.visible=true
  if incident.info.closed and city.events.active=="" and story.tracking():
-  target=story.CLUE+Vector3.UP
+  target=story.target()+Vector3.UP
   marker.visible=true
  if city.inside.place!="":marker.visible=false
  if incident.info.rescued and incident.info.hp.max()>0:

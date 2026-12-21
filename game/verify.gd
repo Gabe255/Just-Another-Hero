@@ -788,3 +788,15 @@ func intro_checks():
   g._input(press)
   await frames(3)
   check(g.page=="" and g.incident and not g.cutscene.layer.visible and g.city.inside.place=="" and g.hero.visible and g.get_viewport().get_camera_3d()==g.hero.camera and g.hero.origin==which,"second press skips into gameplay (origin %d)"%which)
+ # Isolated story progression assertions on the test profile.
+ g.incident.info.closed=true
+ g.city.events.clear()
+ g.hero.change_outfit(false)
+ g.city.data.story={"ink_case":4,"ink_cues":0}
+ for i in 2:
+  g.hero.position=g.story.target()
+  check(g.story.inspect() and g.story.cue_index()==i+1,"rehearsal cue advances once")
+ g.hero.position=g.story.target()
+ check(g.story.inspect() and g.story.scene_playing,"final cue opens reveal cinematic")
+ for i in 3:g.story.advance()
+ check(g.story.stage()==5 and g.page=="" and not g.story.scene_playing,"reveal restores gameplay and saves completion")

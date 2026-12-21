@@ -29,6 +29,7 @@ func begin(which):
  var h=game.hero
  game.city.events.clear()
  game.city.hero_network.reset_dispatch()
+ game.story.ink.hide()
  h.origin=which
  h.change_outfit(true)
  h.reset()
@@ -148,7 +149,9 @@ func tick(dt):
   for n in game.city.crowd:
    var d=h.camera.global_position.distance_to(n.global_position)
    n.set_tier(0 if d<20 else (1 if d<42 else 2))
-   if n.tick(dt):game.city.plan(n)
+   if n.tick(dt):
+    if n.get_meta("next","")!="":game.city.arrive(n)
+    else:game.city.plan(n)
   if is_instance_valid(professor):
    professor.set_tier(0 if h.position.distance_to(professor.position)<30 else 2)
    professor.tick(dt)
