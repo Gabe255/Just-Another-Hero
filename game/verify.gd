@@ -48,7 +48,7 @@ func run(game):
  await frames(18)
  check(h.velocity.z < -15,"boost in flight")
  var v=h.visual
- check(v.outfit==1 and v.rig.get_bone_count()==64 and v.rig.get_bone_pose_scale(v.ids["Wing.L"]).x>.9,"armored rig deploys wings")
+ check(v.outfit==1 and v.rig.get_bone_count()==68 and v.ids.has("FaceMouth") and v.rig.get_bone_pose_scale(v.ids["Wing.L"]).x>.9,"armored rig deploys wings")
  g.menu("pause")
  g.index=3
  g.choose()
@@ -155,7 +155,7 @@ func run(game):
  h.reset()
  h.position=Vector3(-1.4,.05,15)
  await frames(7)
- check(h.visual.outfit==0 and h.visual.rig.get_bone_count()==52,"powered rig")
+ check(h.visual.outfit==0 and h.visual.rig.get_bone_count()==53 and h.visual.ids.has("MaskLenses"),"powered rig")
  await tap("use")
  check(h.civilian and h.visual.outfit==2 and h.visual.model.scene_file_path.ends_with("Civilian.glb"),"booth switches to civilian rig")
  await tap("fly")
@@ -189,6 +189,7 @@ func run(game):
  await motion_checks()
  await city_checks()
  await intro_checks()
+ await pose_checks()
  await hud_checks()
  var t=Time.get_ticks_usec()
  await frames(300)
@@ -723,6 +724,67 @@ func intro_checks():
   g._input(press)
   await frames(3)
   check(g.page=="" and g.incident and not g.cutscene.layer.visible and g.city.inside.place=="" and g.hero.visible and g.get_viewport().get_camera_3d()==g.hero.camera and g.hero.origin==which,"second press skips into gameplay (origin %d)"%which)
+
+func pose_checks():
+ g.start(0)
+ await frames(7)
+ var h=g.hero
+ var v=h.visual
+ var contacts=[]
+ var foot_heights=[]
+ var sample=func(_kind):
+  contacts.append(v.hand(h.combat.hand())-h.position)
+  foot_heights.append(v.joint("Toes.L").y-h.position.y)
+  print("CONTACT ",h.combat.move," ",contacts.back())
+ h.attack.connect(sample)
+ await tap("strike")
+ check(v.rig.get_bone_pose_scale(v.ids.MaskLenses).y<.8,"mask focuses during jab")
+ await frames(7)
+ await tap("strike")
+ await frames(12)
+ await tap("strike")
+ await frames(33)
+ h.attack.disconnect(sample)
+ check(contacts.size()==3 and contacts[0].z<-.5 and contacts[1].z<-.5 and absf(contacts[0].x)<.08 and absf(contacts[1].x)<.08 and contacts[2].y>contacts[0].y+.19,"jab and cross reach forward and launcher rises on contact ticks")
+ check(foot_heights.size()==3 and foot_heights.min()>.005 and foot_heights.max()<.09,"lead foot stays grounded through the combo")
+ check(is_equal_approx(v.rig.get_bone_pose_scale(v.ids.MaskLenses).y,1),"lenses relax after combo")
+ h.position=Vector3(0,.05,27)
+ await tap("fly")
+ check(v.flight_mix>0 and v.flight_mix<1 and v.lift_time>0,"takeoff blends into flight")
+ Input.action_press("forward")
+ await frames(30)
+ Input.action_release("forward")
+ check(v.hand("L").z<v.hand("R").z-.55,"powered flight leads with one fist")
+ h.reset()
+ check(v.flight_mix==0 and v.lift_time==0 and v.smooth.is_empty(),"reset clears flight and joint smoothing")
+ var actor=preload("res://npc.gd").new()
+ g.add_child(actor)
+ actor.setup(7,"Jordan",0)
+ actor.state="sit"
+ actor.timer=5
+ actor.focus=Vector3(2,0,1)
+ var face=actor.visual
+ face.face_clock=.075
+ face.update_face(0)
+ check(face.rig.get_bone_pose_scale(face.ids.FaceEyes).y<.2,"blink closes eyes")
+ actor.say("You’re floating again.",.85)
+ var mouth=1.0
+ var lift=0.0
+ for i in 60:
+  actor.tick(1.0/60)
+  mouth=maxf(mouth,face.rig.get_bone_pose_scale(face.ids.FaceMouth).y)
+  var b=face.ids.FaceBrowL
+  lift=maxf(lift,face.rig.get_bone_pose_position(b).y-face.rig.get_bone_rest(b).origin.y)
+ check(mouth>1.6 and lift>.005,"Jordan moves mouth and brows during dialogue")
+ check(face.voice==0 and face.rig.get_bone_pose_scale(face.ids.FaceMouth).is_equal_approx(Vector3.ONE),"mouth relaxes at line end")
+ check(face.position.y<.5 and (-actor.basis.z).dot(actor.focus.normalized())>.99,"seated speaker faces conversation partner")
+ actor.free()
+ for who in ["PedStudent","PedJogger","PedElder","PedCommuter"]:
+  var adult=preload("res://avatar.gd").new()
+  g.add_child(adult)
+  var ok=adult.equip_npc("res://assets/street_npcs/"+who+".glb")
+  check(ok and adult.ids.has_all(["FaceBrowL","FaceBrowR","FaceEyes","FaceMouth"]),"facial controls on "+who)
+  adult.free()
 
 func hud_checks():
  g.start(0)

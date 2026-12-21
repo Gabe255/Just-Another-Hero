@@ -113,3 +113,21 @@ godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fix
 ```
 
 The script uses an isolated checkpoint, places the hero and adjusts encounter timing. These are native captures with software OpenGL and touch UI enabled. No physical iPad, gamepad or device performance measurement was available.
+
+## Character motion · dev/character-motion
+
+Based on gameplay UI 22f63aa. [Watch the 12-second native review](../tests/animation/motion.mp4) or [see six poses](../tests/animation/poses.jpg). These are staged shots of the controller and Jordan on a test floor. The camera follows the actor directly and interpolation is disabled in the recording rig. The game keeps its normal camera and physics interpolation.
+
+- `avatar.gd` layers procedural poses over the existing idle and mechanical tracks. It shares the walk and run cycle with pedestrians. The arm and stance curves sample the existing combat clock before the attack signal. Flight uses a raised fist for Powered Human and trailing arms for Armored Hero. The landing pose compresses and releases within the existing cancel window.
+- `assets/face_import.gd` adds controls to the Godot import only. Keep the seven GLB import settings with the script. Run `godot --headless --path game --import` on checkout. If using a stale editor cache, select the affected models and reimport. Existing Blender sources, GLBs and animation track names are unchanged.
+- PoweredHuman uses MaskLenses (53 bones total). ArmoredHero (68), Civilian (56) and the four adult Ped rigs (56 each) use FaceEyes, FaceBrowL, FaceBrowR and FaceMouth. The importer assumes the current separate facial pieces, named head bind, material names and proportions. Recheck face weights when replacing meshes. PedKid and masked robber imports retain their existing controls.
+- `visual.say(seconds)` drives timed brow, mouth and gesture motion. Cutscenes estimate duration from subtitle length. There is no phoneme matching. NPC focus positions belong in the parent's local space, including in interiors.
+- [Standard](../tests/animation/standard.txt) and [touch overlay](../tests/animation/touch.txt) passed 219 and 222 checks respectively on Linux Godot 4.7.2. Run the two verification commands above. The new checks sample wrist and lead toe positions on stationary contact ticks, along with takeoff, flight, reset, dialogue, gaze and facial controls. They do not measure device performance or guarantee foot placement on uneven terrain. No physical iPad or controller was tested.
+
+To record the reel from the repository root on a graphical host with FFmpeg installed, use an empty capture folder.
+
+```sh
+export PATROL_CAPTURE="$(mktemp -d)"
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --resolution 832x468 --script "$PWD/tests/performance_reel.gd"
+ffmpeg -framerate 30 -i "$PATROL_CAPTURE/%04d.png" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$PATROL_CAPTURE/motion.mp4"
+```

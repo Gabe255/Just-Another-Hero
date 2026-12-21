@@ -127,8 +127,8 @@ func person(seed_id,name_id,p,state,focus,look=-1):
  n.position=p
  n.state=state
  n.timer=1e9
- n.focus=ORIGIN+focus
- n.rotation.y=atan2(focus.x-p.x,focus.z-p.z)
+ n.focus=focus
+ n.rotation.y=atan2(p.x-focus.x,p.z-focus.z)
  people.append(n)
  return n
 

@@ -97,6 +97,16 @@ func _mount(next_model: Node3D, which: int):
 
 func reset_pose():
  phase = 0
+ turn_lean=0
+ last_yaw=0
+ look_yaw=0
+ dip=0
+ lift_time=0
+ was_flying=false
+ face_clock=.32
+ speech=0
+ voice=0
+ expression=0
  air_mix=0
  flight_mix=0
  brace=0
@@ -131,6 +141,49 @@ func idle(dt):
  if player.current_animation_position+dt >= player.current_animation_length and player.get_queue().is_empty():
   player.seek(0.0,true)
  player.advance(dt)
+ update_face(dt)
+
+var lift_time:=0.0
+var was_flying:=false
+var face_clock:=0.0
+var speech:=0.0
+var voice:=0.0
+var expression:=0.0
+
+func say(duration:float):
+ speech=duration
+ voice=0
+
+func update_face(dt):
+ face_clock+=dt
+ if not ids.has("FaceEyes"):return
+ speech=maxf(0,speech-dt)
+ voice=move_toward(voice,1.0 if speech>0 else 0.0,dt*12)
+ var beat=fposmod(face_clock,3.73)
+ var blink=smoothstep(0,.065,beat)*(1.0-smoothstep(.068,.156,beat))
+ var lid=1.0-.91*blink
+ rig.set_bone_pose_scale(ids.FaceEyes,Vector3(1,lid,1))
+ var syllable=voice*maxf(0,sin(face_clock*25)+.4*sin(face_clock*41))
+ var arch=voice*(.55+.45*sin(face_clock*6))
+ for key in ["FaceBrowL","FaceBrowR"]:
+  var side=1 if key=="FaceBrowL" else -1
+  var i=ids[key]
+  var lift=arch*(.009 if side>0 else .003)+expression*.004
+  rig.set_bone_pose_position(i,rig.get_bone_rest(i).origin+Vector3.UP*lift)
+  rig.set_bone_pose_rotation(i,Quaternion(Vector3.BACK,-side*(.16*arch+.1*expression)))
+ var mouth=ids.FaceMouth
+ rig.set_bone_pose_scale(mouth,Vector3(1.0-.22*syllable,1+1.24*syllable,1))
+ rig.set_bone_pose_position(mouth,rig.get_bone_rest(mouth).origin+Vector3.DOWN*.002*syllable)
+ rig.set_bone_pose_rotation(mouth,Quaternion(Vector3.BACK,.065*voice+.08*expression))
+
+# Small asymmetric beats keep the speaker readable in an over-the-shoulder shot.
+func converse():
+ var nod=voice*sin(face_clock*9)
+ bend("Neck",.055*nod)
+ bend("Head",.06*nod,-.085*voice,.09*sin(face_clock*3)*voice)
+ bend("Spine1",-.07*voice,0,.08*voice)
+ bend("UpperArm.R",-.43*voice,-.14*voice)
+ bend("ForeArm.R",(-1.1+.28*sin(face_clock*6))*voice)
 
 func bend(bone: String, x: float, z: float=0.0, yaw: float=0.0):
  # Transform a model-space swing into this bone's local rest axes.
@@ -163,7 +216,8 @@ func leg_cycle(t: float,run: float,travel: float,depth: float) -> Vector2:
  var stance=lerpf(.56,.31,run)
  var return_t=clampf((t-stance)/(1-stance),0,1)
  var z=travel*(1-2*minf(t/stance,1)+2*smoothstep(0,1,return_t))
- var lift=sin(PI*return_t)*lerpf(.13,.42,run)
+ # Quick heel lift on toe-off, then extend before the foot returns to the street.
+ var lift=sin(PI*return_t)*lerpf(.11,.37,run)*(1.0+.45*run*cos(PI*return_t))
  var height=.85-depth-lift
  var reach=clampf(Vector2(z,height).length(),.11,.85)
  var knee=acos(clampf((reach*reach-.38*.38-.47*.47)/(2*.38*.47),-1,1))
@@ -180,7 +234,13 @@ func animate(h,dt,boost,carrying):
  var run=smoothstep(2.5,7,speed)
  var turbo=smoothstep(9,23,speed)
  var dash=sin(PI*clampf(h.dash_time/.17,0,1))
- var land=smoothstep(0,.27,h.landing)
+ # Compress into the landing over four physics ticks, then rise out of it.
+ var land=smoothstep(0,.30,h.landing)*smoothstep(0,.065,.396-h.landing)
+ if soar and not was_flying and not glide:lift_time=.37
+ if not soar:lift_time=0
+ var takeoff=sin(PI*lift_time/.37)
+ lift_time=maxf(0,lift_time-dt)
+ was_flying=soar
  var hit=h.combat.extension()
  var launcher=h.combat.move=="Launcher"
  var arm_side=h.combat.hand()
@@ -188,7 +248,14 @@ func animate(h,dt,boost,carrying):
  var cock=maxf(h.combat.windup(),1.0 if h.lunge_time>0 else 0.0)
  var lunging=smoothstep(0,.06,h.lunge_time)
  var flinch=sin(PI*clampf(h.hurt/.34,0,1))
- var twist=side_sign*(hit*.42-cock*.26)
+ var blast=h.combat.move=="Blast"
+ var recoil=0.0
+ if blast:recoil=smoothstep(.065,.13,h.combat.elapsed)*(1.0-smoothstep(.13,.28,h.combat.elapsed))
+ var twist=side_sign*(hit*(.33 if blast else .52)-cock*.25)
+ if ids.has("MaskLenses"):
+  var focus=maxf(brace,maxf(hit,flinch))
+  rig.set_bone_pose_scale(ids.MaskLenses,Vector3(1,1.0-.37*focus,1))
+ expression=move_toward(expression,-maxf(flinch,brace),dt*6)
  var damp=1-exp(-dt*14)
  stride=move_toward(stride,0 if airborne or rolling else minf(speed/1.65,1),dt*8)
  flight_mix=move_toward(flight_mix,float(soar),dt*6)
@@ -201,12 +268,18 @@ func animate(h,dt,boost,carrying):
  if land>0:gait="Landing"
  if rolling:gait="Roll"
  if dash>0:gait="Dodge"
- var hz=clampf(.57+speed*.192,.68,2.08)+turbo*.96
- phase=fposmod(phase+dt*hz,1.0)
- var stride_length=minf(.55+.22*turbo,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
- var settle=(.024+.05*run+turbo*.012)*stride
- var drop=settle*(1+.5*cos(phase*TAU*2-1.4))
+ var hz=clampf(.52+speed*.22,.66,2.15)+turbo*.95
+ if speed>.12:phase=fposmod(phase+dt*hz,1.0)
+ var stride_length=minf(.43+.16*turbo,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
+ var support=cos(TAU*(phase*2-lerpf(.56,.31,run)))
+ var drop=stride*(.041+.025*run+(.015+.044*run)*support)
+ var swing=sin(TAU*(phase+.07))*stride*(1.0-fight_mix)
+ var rock=.038*swing*(1-run)
+ position.x=rock
+ bend("Hips",0,rock*.48,-.075*swing)
+ var cruise=smoothstep(3,17,speed)*flight_mix
  var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))
+ lean+=.12*takeoff-.2*recoil
  var roll_angle=-TAU*h.roll/.34 if rolling else 0.0
  rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean,damp)
  # Lean into ground turns, proportional to how fast the body is turning at speed.
@@ -223,13 +296,14 @@ func animate(h,dt,boost,carrying):
  var breath=sin(h.clock*1.7)*(1-stride)*(1-air_mix)
  dip=maxf(0,dip-dt)
  var soft=sin(PI*dip/.2) if dip>0 else 0.0
- position.y=.9-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
+ position.y=.9-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)
  var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
- trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch
+ trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch+.24*recoil+.19*takeoff
  if rolling:trunk=-.43
  bend("Spine",trunk*.57)
- bend("Spine1",trunk*.43-.025*breath,0,twist+.13*stride*sin(phase*TAU))
+ bend("Spine1",trunk*.43-.025*breath,-rock*.6,twist+.17*swing)
+ bend("Neck",.11*cruise+.07*takeoff,0,look_yaw*.3)
  bend("Head",clampf(-trunk*.78-rotation.x*.68-.25*flinch,-.5,.83) if not rolling else -.64,0,-twist*.75+look_yaw)
  if outfit==ARMORED:
   wing_time=move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
@@ -239,12 +313,12 @@ func animate(h,dt,boost,carrying):
  for s in [-1,1]:
   var side=".L" if s==1 else ".R"
   var t=fposmod(phase+(.5 if s<0 else 0.0),1)
-  var angles=leg_cycle(t,run,stride_length,drop)
+  var angles=leg_cycle(t,run,stride_length,drop+.085*soft)
   var thigh=angles.x*stride
   var knee=angles.y*stride
   var shoulder=(.55*cos(TAU*t)*(.52+run)+.27*run)*stride
   var elbow=-stride*(.32+run*.85)
-  var spread=.02
+  var spread=.015+.06*run*stride
   var drift=sin(h.clock*3.4+s)*.09
   # Jump arc: tuck on the way up, reach the legs down and lift the arms for balance on the way down.
   var rise=smoothstep(-3.0,3.0,h.velocity.y)
@@ -257,10 +331,19 @@ func animate(h,dt,boost,carrying):
   shoulder=lerpf(shoulder,lerpf(up_arm,.24+drift if outfit==ARMORED else .39+drift,flight_mix),air_mix)
   elbow=lerpf(elbow,-.32+drift,air_mix)
   spread=lerpf(spread,.82 if glide else .27,air_mix)
+  # Armor streams both arms back by its jets. Powered leads with one fist.
+  if soar:
+   var reach=cruise if outfit==0 and s==1 else 0.0
+   shoulder=lerpf(shoulder,-2.93,reach)
+   elbow=lerpf(elbow,-.16,reach)
+   spread=lerpf(spread,-.18,reach)
+   thigh-=takeoff*(.68 if s>0 else .14)
+   knee+=takeoff*(.53 if s>0 else .22)
+   spread+=.38*takeoff
   if land>0:
-   thigh=lerpf(thigh,-1.85 if s>0 else -.15,land)
-   knee=lerpf(knee,1.93,land)
-   shoulder=lerpf(shoulder,.58 if s>0 else 1.59,land)
+   thigh=lerpf(thigh,-1.64 if s>0 else -.15,land)
+   knee=lerpf(knee,1.79 if s>0 else 1.93,land)
+   shoulder=lerpf(shoulder,.65 if s>0 else 1.59,land)
    elbow=lerpf(elbow,-.14,land)
    spread=lerpf(spread,.2,land)
   if rolling:
@@ -278,21 +361,25 @@ func animate(h,dt,boost,carrying):
   elbow=lerpf(elbow,-1.28,brace)
   spread=lerpf(spread,-.34,brace)
   # Fighting stance: lead leg forward, rear leg back, both knees soft.
-  var lead=1.0 if (side==".L")==(arm_side=="R") else -1.0
-  thigh=lerpf(thigh,-.36 if lead>0 else .22,fight_mix*(1-stride))
-  knee=lerpf(knee,.42 if lead>0 else .3,fight_mix*(1-stride))
+  var lead=1.0 if s==1 else -1.0
+  thigh=lerpf(thigh,-.52 if lead>0 else .14,fight_mix*(1-stride))
+  knee=lerpf(knee,.57 if lead>0 else .36,fight_mix*(1-stride))
   # Dash-in: long lunge stride instead of the sprint cycle.
   thigh=lerpf(thigh,-.8 if lead>0 else .62,lunging)
   knee=lerpf(knee,.7 if lead>0 else .2,lunging)
   shoulder=lerpf(shoulder,-.62,fight_mix*(1-hit))
   elbow=lerpf(elbow,-1.75,fight_mix*(1-hit))
   spread=lerpf(spread,-.18,fight_mix*(1-hit))
+  var attack_arm=h.combat.move!="" and arm_side==side.substr(1)
+  var drive=hit if attack_arm else 0.0
+  bend("Shoulder"+side,-drive*.08,.07*s*drive,-s*(drive*.12-.18*cock))
+  bend("Hand"+side,-.62*drive if blast else .1*drive,0,-s*.1*drive)
   if h.combat.move!="":
-   if arm_side==side.substr(1):
+   if attack_arm:
     shoulder=lerpf(shoulder,.42,cock*(1-hit))
     elbow=lerpf(elbow,-2.05,cock*(1-hit))
-    shoulder=lerpf(shoulder,(-1.99 if launcher else -1.54)-trunk+lean,hit)
-    elbow=lerpf(elbow,-.29 if launcher else -.05,hit)
+    shoulder=lerpf(shoulder,(-2.18 if launcher else -1.55)-trunk+lean,hit)
+    elbow=lerpf(elbow,-.34 if launcher else -.06,hit)-.62*recoil
     spread=lerpf(spread,-.23,hit)
    else:
     elbow=lerpf(elbow,-1.85,maxf(hit,cock))
@@ -306,12 +393,19 @@ func animate(h,dt,boost,carrying):
    spread=-.17
   # Ease every joint toward its target so state changes blend instead of snapping (rolls stay crisp).
   var pose=[thigh,knee,shoulder,elbow,spread]
-  var rate=1.0 if rolling else 1-exp(-dt*24)
   var last=smooth.get(side,pose)
-  for k in 5:pose[k]=lerpf(last[k],pose[k],rate)
+  for k in 5:
+   var rate=24.0
+   if k<2:rate=lerpf(27,62,stride)
+   elif attack_arm:rate=lerpf(36,150,hit)
+   pose[k]=lerpf(last[k],pose[k],1.0 if rolling else 1-exp(-dt*rate))
   smooth[side]=pose
-  bend("UpLeg"+side,pose[0])
+  # Bring the wide model rest stance under the hips while moving.
+  var narrow=.112*stride+.08*cruise
+  bend("UpLeg"+side,pose[0],-s*narrow)
   bend("Leg"+side,pose[1])
-  bend("Foot"+side,clampf(-pose[0]-pose[1],-.83,.53)*(1-air_mix)+.52*flight_mix)
-  bend("UpperArm"+side,pose[2],pose[4]*s)
+  var toe_off=smoothstep(.18,.34,t)*(1-smoothstep(.36,.63,t))*stride*run
+  bend("Foot"+side,clampf(-pose[0]-pose[1]+.36*toe_off,-.93,.53)*(1-air_mix)+.52*flight_mix,s*narrow)
+  bend("Toes"+side,-.3*toe_off)
+  bend("UpperArm"+side,pose[2],pose[4]*s,s*.22*drive if not launcher and not blast else 0.0)
   bend("ForeArm"+side,pose[3])

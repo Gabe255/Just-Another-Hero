@@ -163,10 +163,18 @@ func _process(dt):
    caption_box.show()
  for line in s.get("say",[]):
   if t>=line[0]:
+   if t-dt<line[0]:
+    var duration=clampf(line[2].length()*.05,.58,2.65)
+    if line[1]=="YOU":hero.visual.say(duration)
+    if line[1]=="JORDAN":
+     for actor in game.city.inside.people:
+      if actor.id=="Jordan":actor.visual.say(duration)
    var color=SPEAKERS.get(line[1],"ffffff")
    subtitle.text="[center][color=#%s]%s[/color]   %s[/center]"%[color,line[1],line[2]]
  flash.color=Color(1,1,1,clampf(1.0-(t-flash_at)/.6,0,1) if t>=flash_at else 0.0)
- if hero.visible:hero.visual.idle(dt)
+ if hero.visible:
+  hero.visual.idle(dt)
+  if hero.visual.outfit==AVATAR.CIVILIAN:hero.visual.converse()
  bolts.lines.clear_surfaces()
  bolts.active=false
  bolts.eye=cam.global_position

@@ -452,7 +452,7 @@ func use():
    street(true)
   "talk":
    target_npc.state="talk"
-   target_npc.focus=hero.position
+   target_npc.focus=target_npc.get_parent().to_local(hero.global_position)
    target_npc.timer=4
    target_npc.say(talk_line(target_npc),4)
   "jordan":

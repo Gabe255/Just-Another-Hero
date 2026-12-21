@@ -33,6 +33,8 @@ var home=""
 # Children can never be hurt, knocked down or targeted (design rule).
 var child=false
 var pose={}
+var gaze=0.0
+var sit_mix=0.0
 var clock=0.0
 
 func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
@@ -60,6 +62,7 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  if not custom:tint(colors)
  visual.scale=Vector3.ONE*r.randf_range(.92,1.05)
  phase=r.randf()
+ visual.face_clock=clock
 
 ## Fixed outfits for named characters (0 = Jordan, 1 = masked robber, 2 = medic).
 func look_for(which):
@@ -84,6 +87,7 @@ func tint(colors):
 
 func say(text,time=3.0):
  last_line=text
+ visual.say(time)
  timer=maxf(timer,time) if state in ["talk","react"] else timer
  said.emit(self,text,time)
 
@@ -95,7 +99,7 @@ func go(points,next_speed=-1.0):
 func face(p,dt):
  var d=p-position
  d.y=0
- if d.length()>.05:rotation.y=lerp_angle(rotation.y,atan2(d.x,d.z),1-exp(-dt*8))
+ if d.length()>.05:rotation.y=lerp_angle(rotation.y,atan2(-d.x,-d.z),1-exp(-dt*8))
 
 ## Returns true when the current path is finished.
 func tick(dt):
@@ -140,21 +144,35 @@ func animate(dt,v):
  visual.idle(step)
  stride=move_toward(stride,minf(v/1.65,1.0),step*6)
  var run=smoothstep(2.5,6,v)
- var hz=clampf(.57+v*.192,.68,2.08)
+ var hz=clampf(.52+v*.22,.66,2.15)
  phase=fposmod(phase+step*hz,1.0)
- var length=minf(.5,v*lerpf(.56,.31,run)/maxf(2*hz,.01))
+ var length=minf(.43,v*lerpf(.56,.31,run)/maxf(2*hz,.01))
  clock+=step
  var still=1.0-stride
  var breath=sin(clock*1.6)*still
  var shift=sin(clock*.45)*still*float(state!="sit") # slow weight shift while standing
  visual.bend("Spine",-.12*run*stride+(.18 if state=="flee" else 0.0)*-1.0)
- visual.bend("Spine1",-.02*breath,shift*.05)
- visual.bend("Head",.04*sin(clock*.7)*still,0,.12*sin(clock*.31)*still)
  var sitting=state=="sit"
+ var chat=visual.voice
+ var attention=state in ["talk","react","phone","wait"]
+ var concern=state=="flee" or (state=="react" and traits=="nervous")
+ visual.expression=move_toward(visual.expression,-1.0 if concern else (1.0 if state=="react" else .0),step*6)
+ var look=0.0
+ if attention and (focus-position).length()>.1:
+  look=clampf(wrapf(atan2(position.x-focus.x,position.z-focus.z)-rotation.y,-PI,PI),-.52,.52)
+ gaze=lerpf(gaze,look,1-exp(-step*9))
+ var nod=.065*chat*sin(clock*8.4)
+ visual.bend("Neck",.21 if state=="phone" else nod,0,gaze*.3)
+ visual.bend("Head",.04*sin(clock*.7)*still+nod+(.25 if state=="phone" else 0.0),.085*chat*sin(clock*3),gaze*.7+.09*sin(clock*.54)*still)
+ var bounce=(.041+.025*run+.018*cos(TAU*(phase*2-lerpf(.56,.31,run))))*stride
+ var beat=sin(phase*TAU)*stride
+ visual.bend("Hips",0,.019*beat,-.058*beat)
+ visual.bend("Spine1",-.02*breath-.07*chat,shift*.05,.116*beat+.05*chat)
+ sit_mix=move_toward(sit_mix,1.0 if sitting else 0.0,step*4.0)
  for s in [-1,1]:
   var side=".L" if s==1 else ".R"
   var t=fposmod(phase+(.5 if s<0 else 0.0),1)
-  var a=visual.leg_cycle(t,run,length,.02*stride)
+  var a=visual.leg_cycle(t,run,length,bounce)
   var thigh=a.x*stride
   var knee=a.y*stride
   var shoulder=(.5*cos(TAU*t)*(.5+run)+.2*run)*stride
@@ -168,7 +186,7 @@ func animate(dt,v):
    shoulder=-1.15
    elbow=-1.9
   if state=="react" and traits=="fan":
-   shoulder=-2.7+.25*sin(Time.get_ticks_msec()*.012+s)
+   shoulder=-2.65+.24*sin(clock*12+s)
    elbow=-.2
   elif state=="react" and traits in ["skeptic","busy"]:
    shoulder=.2
@@ -183,28 +201,31 @@ func animate(dt,v):
    # Gun hand: held low while running, raised at the hero when cornered.
    shoulder=-1.45 if state=="wait" else -.45
    elbow=-.12 if state=="wait" else -.7
-  if state=="talk":
+  if state=="talk" or (chat>.1 and sitting):
    # Talking hands.
-   shoulder=-.35+.18*sin(clock*3.1+s*1.7)
+   shoulder=-.43+.22*sin(clock*3.1+s*1.7)
    elbow=-1.3+.25*sin(clock*2.3+s)
   if not sitting and stride<.5:
    thigh+=s*shift*.06
    knee+=maxf(0,s*shift)*.1
   var goal=[thigh,knee,shoulder,elbow]
   var last=pose.get(side,goal)
-  var ease=1-exp(-step*9)
-  for k in 4:goal[k]=lerpf(last[k],goal[k],ease)
+  for k in 4:
+   var ease=1-exp(-step*(10+stride*(31 if k<2 else 12)))
+   goal[k]=lerpf(last[k],goal[k],ease)
   pose[side]=goal
   thigh=goal[0]
   knee=goal[1]
   shoulder=goal[2]
   elbow=goal[3]
-  visual.bend("UpLeg"+side,thigh)
+  visual.bend("UpLeg"+side,thigh,-.103*s*stride)
   visual.bend("Leg"+side,knee)
   visual.bend("Foot"+side,clampf(-thigh-knee,-.8,.5) if not sitting else 0.0)
-  visual.bend("UpperArm"+side,shoulder,.04*s)
+  var gesture=.08*chat*(1+sin(clock*4.6+s))
+  visual.bend("UpperArm"+side,shoulder,(.04+gesture)*s)
+  visual.bend("Hand"+side,gesture*.7,0,s*gesture)
   visual.bend("ForeArm"+side,elbow)
- visual.position.y=(.9-.45 if sitting else .9)
+ visual.position.y=.9-.45*smoothstep(0,1,sit_mix)-bounce
 
 func set_tier(t):
  if t==tier:return
