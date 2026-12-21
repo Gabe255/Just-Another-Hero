@@ -153,6 +153,21 @@ for f,a,b_ in [(1,0,0),(8,1,0),(12,1,.2),(16,0,1),(24,0,0)]:
  pose(f,p,-22*a+4*b_)
 '''
 
+PEDESTRIAN = r'''
+action('Wave')
+for i in range(7):
+ f=1+i*5;w=(1 if i%2 else -1)*(i not in(0,6))
+ p={'Head':(-4,0,-6)}
+ p['UpperArm.R']=(-25,95*(i not in(0,6)),0);p['ForeArm.R']=(-75,25*w,0)
+ pose(f,p)
+action('Phone')
+for f,a in [(1,0),(10,1),(40,1)]:
+ p={'Head':(4*a,8*a,-6*a),'Spine2':(2*a,0,0)}
+ p['UpperArm.R']=(-35*a,50*a,0);p['ForeArm.R']=(-150*a,0,0);p['Hand.R']=(0,0,-20*a)
+ p['UpperArm.L']=(0,0,0)
+ pose(f,p)
+'''
+
 FLIGHT = r'''
 # True flyers (Daybreak): the Hips key tilts the whole body horizontal, so the game needs no extra tilt.
 action('TakeOff')
