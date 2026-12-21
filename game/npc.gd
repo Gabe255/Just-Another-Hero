@@ -151,7 +151,7 @@ func animate(dt,v):
  var still=1.0-stride
  var breath=sin(clock*1.6)*still
  var shift=sin(clock*.45)*still*float(state!="sit") # slow weight shift while standing
- visual.bend("Spine",-.12*run*stride+(.18 if state=="flee" else 0.0)*-1.0)
+ visual.bend("Spine",.12*run*stride+(.2 if state=="flee" else 0.0)) # positive leans forward on the NPC rigs
  var sitting=state=="sit"
  var chat=visual.voice
  var attention=state in ["talk","react","phone","wait"]
@@ -197,10 +197,14 @@ func animate(dt,v):
   if state=="flee":
    shoulder=(.9*cos(TAU*t))*stride
    elbow=-1.3
-  if has_meta("armed") and s==-1 and state in ["flee","wait"]:
-   # Gun hand: held low while running, raised at the hero when cornered.
-   shoulder=-1.45 if state=="wait" else -.45
-   elbow=-.12 if state=="wait" else -.7
+  if has_meta("armed") and state in ["flee","wait"]:
+   if s==-1:
+    # Gun hand: tucked up at the chest while running, raised at the hero when cornered.
+    shoulder=-1.45 if state=="wait" else -.85
+    elbow=-.12 if state=="wait" else -1.35
+   elif state=="flee":
+    shoulder=.6*cos(TAU*t)*stride # free arm pumps like a sprinter, no panicked flailing
+    elbow=-1.0
   if state=="talk" or (chat>.1 and sitting):
    # Talking hands.
    shoulder=-.43+.22*sin(clock*3.1+s*1.7)

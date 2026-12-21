@@ -99,19 +99,19 @@ func person(seed_id,name_id,p,look=-1):
  n.position=p
  return n
 
-func finish(result,line):
+func finish(result,line,resolver="player"):
  if active=="":return
  last_kind=active
  last_result=result
  var rep=city.game.profile.data
- if result=="success":rep.rep+=1
+ if result=="success" and resolver=="player":rep.rep+=1
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
- city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name})
+ city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver})
  if city.data.event_history.size()>12:city.data.event_history.pop_back()
  city.game.notify(line)
  for n in city.crowd:
-  if n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
+  if resolver=="player" and n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
    if result=="success":n.remember("helped")
    n.state="react"
    n.focus=city.hero.position
@@ -316,26 +316,9 @@ func accept_hero_help(hero_name):
   robber.say("Where did HE come from?!",3)
  else:return false
  assistant_name=hero_name
- cameo(hero_name)
  if not reported:report(false)
  city.game.notify("HeroLink / "+hero_name+" is assisting. "+objective())
  return true
-
-# A partner hero shows up beside the incident and stays until it clears.
-func cameo(hero_name):
- var path=PARTNERS%hero_name
- if not ResourceLoader.exists(path):return
- var where=marker()
- if where==null:return
- var a=keep(AVATAR.new())
- add_child(a)
- if not a.equip_npc(path):return
- a.position=Vector3(where.x+1.6,0.9,where.z+1.2)
- a.look_at(Vector3(where.x,0.9,where.z),Vector3.UP)
- a.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
- if a.player.has_animation("Land"):
-  a.player.play("Land")
-  a.player.queue("Idle")
 
 # ---------- supervillain ----------
 func spawn_villain():
@@ -435,6 +418,12 @@ func villain_hit(kind):
   villain.player.play("Hit")
   villain.player.queue("Hover" if v.hover>0 and villain.player.has_animation("Hover") else "Idle")
  villain_timer=2.0
+ return true
+
+# Echo can close an unclaimed property request; never steal a carried objective.
+func resolve_partner_property(who):
+ if active!="lost_property" or stage!=1 or assistant_name!=who or carried!=null:return false
+ finish("success",who+" returned the student's missing bag.",who)
  return true
 
 func danger():

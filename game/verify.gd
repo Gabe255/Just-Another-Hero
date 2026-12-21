@@ -563,23 +563,36 @@ func city_checks():
  c.events.next_kind=2
  c.events.spawn()
  var assistance_before=int(c.data.hero_network.get("Overkill",0))
+ check(c.hero_network.partners.size()==8,"eight physical hero patrol actors")
+ check(c.hero_network.status_lines().any(func(line):return line.contains("Flashpoint") and line.contains("Strip")),"outer district hero status")
+ var partner=c.hero_network.partners["Overkill"]
+ var patrol_start=partner.actor.position
+ c.hero_network.tick(.2,true)
+ check(partner.actor.position.distance_to(patrol_start)>.01,"partner moves independently on patrol")
  c.hero_network.request()
  check(c.hero_network.assigned=="Overkill","HeroLink assigns matching responder")
- c.hero_network.tick(19.0,true)
+ check(not c.events.aided,"assistance waits for physical arrival")
+ for _step in range(300):
+  if c.hero_network.assigned=="":break
+  c.hero_network.tick(.1,true)
+ check(partner.state=="assisting" and partner.actor.position.distance_to(c.events.driver.position)<4.0,"partner physically arrives at incident")
  check(c.events.aided and c.events.reported and c.events.active=="accident","partner assists without completing player objectives")
  check(int(c.data.hero_network.get("Overkill",0))==assistance_before+1,"partner assistance persists")
  c.events.clear()
  c.hero_network.tick(.1,true)
+ check(partner.state=="patrol","partner resumes patrol after incident closes")
  c.hero_network.reset_dispatch()
- # Flashpoint cuts off a fleeing robber and appears at the scene; the player still makes the stop.
- c.events.next_kind=0
+ c.events.next_kind=3
  c.events.spawn()
+ var rep_before_partner=g.profile.data.rep
  c.hero_network.request()
- check(c.hero_network.assigned=="Flashpoint","HeroLink sends Flashpoint to a robbery")
- c.hero_network.tick(4.0,true)
- c.events.tick(5.0,true)
- check(c.events.blocked and c.events.active=="robbery" and c.events.stage==0,"Flashpoint blocks the escape without ending the incident")
- check(c.events.nodes.any(func(n):return is_instance_valid(n) and n.get_script()==preload("res://avatar.gd") and n.model!=null and n.model.scene_file_path.ends_with("Flashpoint.glb")),"Flashpoint appears at the scene")
+ for _step in range(500):
+  if c.events.active=="":break
+  c.hero_network.tick(.1,true)
+ check(c.events.active=="" and g.profile.data.rep==rep_before_partner,"Echo independently resolves missing property without player reputation")
+ check(c.data.event_history[0].get("resolver","")=="Echo","independent resolution is attributed to Echo")
+ check(c.news().any(func(line):return line.contains("Resolved by Echo")),"news credits independent hero")
+ c.hero_network.reset_dispatch()
  c.events.clear()
  c.hero_network.reset_dispatch()
  # Supervillain: Nocturnal at night, teleports after each hit, attacks only the hero.
