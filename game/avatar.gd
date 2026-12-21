@@ -127,7 +127,8 @@ func sample_parts(clip: String, t: float):
    Animation.TYPE_POSITION_3D: rig.set_bone_pose_position(idx,anim.position_track_interpolate(track,t))
 
 func idle(dt):
- if player.current_animation_position+dt >= player.current_animation_length:
+ # Loop the current clip unless another is queued (Blast/Hit then Hover).
+ if player.current_animation_position+dt >= player.current_animation_length and player.get_queue().is_empty():
   player.seek(0.0,true)
  player.advance(dt)
 

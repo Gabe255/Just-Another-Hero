@@ -159,6 +159,10 @@ func tick_robbery(dt):
 func robbery_down():
  stage=1
  robber.state="sit"
+ # Knocked back a step before slumping down.
+ var shove=robber.position-city.hero.position
+ shove.y=0
+ create_tween().tween_property(robber,"position",robber.position+shove.normalized()*1.1,.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
  robber.timer=1e9
  robber.say(["Okay! Okay! I give up!","It wasn't even my idea...","Is that... the hero? Man."][randi()%3],3)
  if gun:
@@ -403,9 +407,13 @@ func villain_hit(kind):
   finish("success",v.win)
   return true
  villain_say(v.lines[villain_hp%v.lines.size()])
- # Teleport away after each hit so the fight moves around the block.
+ # Teleport away after each hit so the fight moves around the block: burst where they were, stagger where they land.
+ city.hero.fx.impact(villain.position,.8)
  villain_spot+=1
  place_villain()
+ if villain.player.has_animation("Hit"):
+  villain.player.play("Hit")
+  villain.player.queue("Hover" if v.hover>0 and villain.player.has_animation("Hover") else "Idle")
  villain_timer=2.0
  return true
 
