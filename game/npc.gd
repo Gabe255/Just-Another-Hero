@@ -31,8 +31,11 @@ var skip=0
 var home=""
 # Children can never be hurt, knocked down or targeted (design rule).
 var child=false
+var pose={}
+var clock=0.0
 
 func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
+ clock=float(seed_id)*1.37 # desync idle motion without touching the shared RNG
  id=name_id
  var r=RandomNumberGenerator.new()
  r.seed=seed_id
@@ -149,7 +152,13 @@ func animate(dt,v):
  var hz=clampf(.57+v*.192,.68,2.08)
  phase=fposmod(phase+step*hz,1.0)
  var length=minf(.5,v*lerpf(.56,.31,run)/maxf(2*hz,.01))
- visual.bend("Spine",-.12*run*stride)
+ clock+=step
+ var still=1.0-stride
+ var breath=sin(clock*1.6)*still
+ var shift=sin(clock*.45)*still*float(state!="sit") # slow weight shift while standing
+ visual.bend("Spine",-.12*run*stride+(.18 if state=="flee" else 0.0)*-1.0)
+ visual.bend("Spine1",-.02*breath,shift*.05)
+ visual.bend("Head",.04*sin(clock*.7)*still,0,.12*sin(clock*.31)*still)
  var sitting=state=="sit"
  for s in [-1,1]:
   var side=".L" if s==1 else ".R"
@@ -179,6 +188,22 @@ func animate(dt,v):
   if state=="flee":
    shoulder=(.9*cos(TAU*t))*stride
    elbow=-1.3
+  if state=="talk":
+   # Talking hands.
+   shoulder=-.35+.18*sin(clock*3.1+s*1.7)
+   elbow=-1.3+.25*sin(clock*2.3+s)
+  if not sitting and stride<.5:
+   thigh+=s*shift*.06
+   knee+=maxf(0,s*shift)*.1
+  var goal=[thigh,knee,shoulder,elbow]
+  var last=pose.get(side,goal)
+  var ease=1-exp(-step*9)
+  for k in 4:goal[k]=lerpf(last[k],goal[k],ease)
+  pose[side]=goal
+  thigh=goal[0]
+  knee=goal[1]
+  shoulder=goal[2]
+  elbow=goal[3]
   visual.bend("UpLeg"+side,thigh)
   visual.bend("Leg"+side,knee)
   visual.bend("Foot"+side,clampf(-thigh-knee,-.8,.5) if not sitting else 0.0)
