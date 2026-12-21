@@ -547,7 +547,8 @@ func city_checks():
  c.events.next_kind=2
  c.events.spawn()
  var assistance_before=int(c.data.hero_network.get("Overkill",0))
- check(c.hero_network.partners.size()==3,"three physical hero patrol actors")
+ check(c.hero_network.partners.size()==8,"eight physical hero patrol actors")
+ check(c.hero_network.status_lines().any(func(line):return line.contains("Flashpoint") and line.contains("Strip")),"outer district hero status")
  var partner=c.hero_network.partners["Overkill"]
  var patrol_start=partner.actor.position
  c.hero_network.tick(.2,true)
@@ -564,6 +565,17 @@ func city_checks():
  c.events.clear()
  c.hero_network.tick(.1,true)
  check(partner.state=="patrol","partner resumes patrol after incident closes")
+ c.hero_network.reset_dispatch()
+ c.events.next_kind=3
+ c.events.spawn()
+ var rep_before_partner=g.profile.data.rep
+ c.hero_network.request()
+ for _step in range(500):
+  if c.events.active=="":break
+  c.hero_network.tick(.1,true)
+ check(c.events.active=="" and g.profile.data.rep==rep_before_partner,"Echo independently resolves missing property without player reputation")
+ check(c.data.event_history[0].get("resolver","")=="Echo","independent resolution is attributed to Echo")
+ check(c.news().any(func(line):return line.contains("Resolved by Echo")),"news credits independent hero")
  c.hero_network.reset_dispatch()
  g.menu("phone")
  check(g.options.has("HeroLink"),"phone exposes HeroLink")

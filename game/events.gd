@@ -76,19 +76,19 @@ func person(seed_id,name_id,p,look=-1):
  n.position=p
  return n
 
-func finish(result,line):
+func finish(result,line,resolver="player"):
  if active=="":return
  last_kind=active
  last_result=result
  var rep=city.game.profile.data
- if result=="success":rep.rep+=1
+ if result=="success" and resolver=="player":rep.rep+=1
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
- city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name})
+ city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver})
  if city.data.event_history.size()>12:city.data.event_history.pop_back()
  city.game.notify(line)
  for n in city.crowd:
-  if n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
+  if resolver=="player" and n.tier<2 and n.position.distance_to(city.hero.position)<14 and n.state!="inside":
    if result=="success":n.remember("helped")
    n.state="react"
    n.focus=city.hero.position
@@ -265,6 +265,12 @@ func accept_hero_help(hero_name):
  assistant_name=hero_name
  if not reported:report(false)
  city.game.notify("HeroLink / "+hero_name+" is assisting. "+objective())
+ return true
+
+# Echo can close an unclaimed property request; never steal a carried objective.
+func resolve_partner_property(who):
+ if active!="lost_property" or stage!=1 or assistant_name!=who or carried!=null:return false
+ finish("success",who+" returned the student's missing bag.",who)
  return true
 
 func danger():

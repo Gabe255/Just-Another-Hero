@@ -523,12 +523,16 @@ func shop_menu():
   game.notify("Bought %s. $%d left."%[ITEMS[id][0],data.money])
   shop_menu())
 
-func hero_link():
- var options=["Request backup","Back to CityWatch"]
- game.dialog("HEROLINK",hero_network.status_lines(),options,func(_i,a):
+func hero_link(page=0):
+ var lines=hero_network.status_lines()
+ var page_count=maxi(1,ceili(float(lines.size())/4.0))
+ var current=posmod(page,page_count)
+ var options=["Request backup","Next page","Back to CityWatch"]
+ game.dialog("HEROLINK",lines.slice(current*4,current*4+4),options,func(_i,a):
   if a=="Request backup":
    game.notify(hero_network.request())
-   hero_link()
+   hero_link(current)
+  elif a=="Next page":hero_link(current+1)
   else:game.menu("phone"))
 
 func incident_archive():
@@ -627,6 +631,8 @@ func news():
   var kind=str(entry.get("kind",""))
   if not events.TITLES.has(kind):continue
   var outcome="Resolved." if entry.get("result","")=="success" else "Closed without player assistance."
+  var resolver=str(entry.get("resolver","player"))
+  if entry.get("result","")=="success" and resolver!="player":outcome="Resolved by "+resolver+"."
   lines.append("Day %d | %s: %s"%[int(entry.get("day",1)),events.TITLES[kind],outcome])
  if data.event_history.is_empty() and events.last_kind!="":
   lines.append(events.TITLES.get(events.last_kind,"Neighborhood incident")+": "+("Resolved." if events.last_result=="success" else "Closed."))

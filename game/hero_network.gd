@@ -1,11 +1,26 @@
 extends Node3D
-## Three physical patrol partners. Optional roster GLBs; no approved asset edits.
+## Eight physical patrol partners. Optional roster GLBs; no approved asset edits.
 const NPC=preload("res://npc.gd")
 const ROSTER=[
  {"name":"Daybreak","specialty":"rescue","speed":6.0,"lane":8.0,"height":5.0,"start":-15.0,"color":"ffd36a"},
  {"name":"Echo","specialty":"lost_property","speed":3.0,"lane":10.55,"height":0.0,"start":10.0,"color":"ab78df"},
- {"name":"Overkill","specialty":"accident","speed":3.8,"lane":-10.55,"height":0.0,"start":13.0,"color":"ef8a42"}
+ {"name":"Overkill","specialty":"accident","speed":3.8,"lane":-10.55,"height":0.0,"start":13.0,"color":"ef8a42"},
+ {"name":"Flashpoint","specialty":"","speed":3.2,"lane":0.0,"height":0.0,"start":0.0,"color":"65d8ff","district_route":2},
+ {"name":"Frostbite","specialty":"","speed":3.4,"lane":0.0,"height":0.0,"start":0.0,"color":"b9eaff","district_route":6},
+ {"name":"Astra","specialty":"","speed":4.5,"lane":0.0,"height":3.5,"start":0.0,"color":"bd91ff","district_route":8},
+ {"name":"Gold Standard","specialty":"","speed":2.1,"lane":0.0,"height":0.0,"start":0.0,"color":"ffe080","district_route":0},
+ {"name":"Rubberband","specialty":"","speed":4.0,"lane":0.0,"height":0.0,"start":0.0,"color":"a7ec63","district_route":10}
 ]
+const LINES={
+ "Daybreak":"Take care of yourself, too. The city needs you.",
+ "Echo":"Every neighborhood has its own rhythm.",
+ "Overkill":"Neighborhood check! Everybody good? GREAT!",
+ "Flashpoint":"Traffic? Couldn't be me.",
+ "Frostbite":"Not bad. Try keeping up next time.",
+ "Astra":"It's quiet up here. For once.",
+ "Gold Standard":"Always a pleasure, Westbrook!",
+ "Rubberband":"Just stretching my legs. All the way across town."
+}
 var city
 var partners={}
 var assigned=""
@@ -35,11 +50,24 @@ func setup(c):
   label.modulate=Color(entry.color)
   label.visibility_range_end=35
   label.text=entry.name
-  partners[entry.name]={"actor":actor,"label":label,"route":[],"state":"patrol","end":-26.0 if i%2 else 27.0,"serial":-1}
-  patrol_route(entry,partners[entry.name])
+  var p={"actor":actor,"label":label,"route":[],"state":"patrol","end":-26.0 if i%2 else 27.0,"serial":-1,"waypoint":0,"pause":0.0,"assist_age":0.0,"greeting":0.0}
+  if entry.has("district_route"):
+   var corridor=city.DISTRICT_ROUTES[int(entry.district_route)]
+   actor.position=corridor[2]+Vector3.UP*float(entry.height)
+  partners[entry.name]=p
+  patrol_route(entry,p)
 
 func patrol_route(entry,p):
  var a=p.actor.position
+ p.state="patrol"
+ p.serial=-1
+ p.assist_age=0.0
+ if entry.has("district_route"):
+  var corridor=city.DISTRICT_ROUTES[int(entry.district_route)]
+  p.waypoint=1-int(p.waypoint)
+  p.route=[corridor[2+int(p.waypoint)]+Vector3.UP*float(entry.height)]
+  if entry.name=="Flashpoint":p.pause=5.0
+  return
  # Return along the same open street corridor before resuming the loop.
  p.route=[Vector3(entry.lane,a.y,a.z),Vector3(entry.lane,entry.height,a.z),Vector3(entry.lane,entry.height,p.end)]
  p.end=-26.0 if p.end>0 else 27.0
@@ -112,7 +140,16 @@ func tick(dt,enabled):
    patrol_route(entry,p)
   # While the tutorial/interior gates dispatch, independent patrols remain active outdoors.
   if p.state=="responding" and not enabled:continue
-  move_partner(p,dt,float(entry.speed))
+  p.greeting=maxf(0.0,float(p.greeting)-dt)
+  if entry.name=="Flashpoint" and p.state=="patrol" and not p.route.is_empty():
+   p.pause=maxf(0.0,float(p.pause)-dt)
+   if p.pause<=0.0:
+    var destination=p.route[0]
+    portal(p.actor.position)
+    p.actor.position=destination
+    portal(destination)
+    p.route.clear()
+  move_partner(p,dt,float(entry.speed) if entry.name!="Flashpoint" else 0.0)
   if p.state=="responding":
    remaining=route_distance(p)/float(entry.speed)
    if p.route.is_empty():
@@ -121,14 +158,26 @@ func tick(dt,enabled):
     remaining=0.0
     if city.events.accept_hero_help(who):
      p.state="assisting"
-     p.actor.say("I've got this side.",3)
+     p.assist_age=0.0
+     p.actor.say(LINES.get(who,"I've got this side."),3)
      var ledger=city.data.hero_network
      ledger[who]=int(ledger.get(who,0))+1
      city.game.save()
     else:patrol_route(entry,p)
   elif p.state=="patrol" and p.route.is_empty():patrol_route(entry,p)
+  elif p.state=="assisting" and enabled:
+   p.assist_age+=dt
+   # Only unclaimed missing-property jobs are independently completed in this pass.
+   if entry.name=="Echo" and p.assist_age>=20.0 and city.events.active=="lost_property" and city.events.stage==1:
+    if city.events.resolve_partner_property(entry.name):
+     patrol_route(entry,p)
   p.label.text=entry.name+(" / Responding" if p.state=="responding" else (" / Assisting" if p.state=="assisting" else ""))
  encounter_cool=maxf(0.0,encounter_cool-dt)
+ for entry in ROSTER:
+  var p=partners[entry.name]
+  if p.state=="patrol" and p.greeting<=0.0 and p.actor.tier==0 and p.actor.position.distance_to(city.hero.position)<4.0 and not city.hero.civilian:
+   p.greeting=45.0
+   p.actor.say(LINES[entry.name],3.5)
  if encounter_cool<=0.0:
   encounter_cool=5.0
   greet_resident()
@@ -148,6 +197,7 @@ func greet_resident():
    if int(n.memory.get(key,0))>=1:continue
    n.remember(key)
    n.say("Hey, "+entry.name+"!",2.5)
+   p.actor.say(LINES[entry.name],3)
    return
 
 func dispatch():
@@ -181,9 +231,35 @@ func request():
 func status_lines():
  var lines=[]
  for entry in ROSTER:
-  var state="On patrol / Westbrook"
+  var district="Westbrook"
+  if entry.has("district_route"):district=String(city.DISTRICT_ROUTES[int(entry.district_route)][0]).capitalize()
+  var state="On patrol / "+district
   if entry.name==assigned:state="Responding (%ds)"%int(ceil(remaining))
   elif entry.name==city.events.assistant_name:state="Assisting"
   lines.append(entry.name+" / "+state+" / "+entry.specialty.replace("_"," "))
  if city.events.active!="":lines.append("Current incident: "+city.events.alert_short())
  return lines
+
+# Short-lived cosmetic portals; no physics or gameplay collision.
+func portal(at):
+ if city.hero.camera.global_position.distance_to(at)>55.0:return
+ var ring=MeshInstance3D.new()
+ var mesh=TorusMesh.new()
+ mesh.inner_radius=.78
+ mesh.outer_radius=.92
+ mesh.rings=16
+ mesh.ring_segments=12
+ var mat=StandardMaterial3D.new()
+ mat.albedo_color=Color("66dfff")
+ mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ mat.emission_enabled=true
+ mat.emission=Color("66dfff")
+ mesh.material=mat
+ ring.mesh=mesh
+ ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(ring)
+ ring.position=at+Vector3.UP
+ ring.rotation.x=PI/2.0
+ var tween=create_tween()
+ tween.tween_property(ring,"scale",Vector3.ONE*.02,.5)
+ tween.tween_callback(ring.queue_free)
