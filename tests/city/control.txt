@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+RENDER (960, 540) lite false scale 1.0
+VIEW avenue frames=24 median_ms=585.22 p95_ms=655.02 draws=2075 primitives=1124234
+VIEW market frames=24 median_ms=534.17 p95_ms=726.84 draws=1463 primitives=1189954
+VIEW coffee frames=24 median_ms=507.37 p95_ms=976.20 draws=1134 primitives=1047036
+VIEW roofs frames=24 median_ms=464.87 p95_ms=502.26 draws=1699 primitives=920536
+VIEW alley frames=24 median_ms=430.20 p95_ms=453.95 draws=2396 primitives=1064270
+VIEW crossing frames=24 median_ms=494.82 p95_ms=571.91 draws=1927 primitives=1076706

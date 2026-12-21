@@ -54,6 +54,7 @@ func advance(dt):
 
 func build(b):
  block=b
+ kit=b.borough
  srgb=true
  rng.seed=2026
  add_child(body)
@@ -79,6 +80,8 @@ func build(b):
   for i in range(before,node.get_child_count()):
    node.get_child(i).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   flatkit.free()
+ kit.flush()
+ set_time(1050.)
 
 static func zone(p):
  if absf(p.x)<36 and absf(p.z)<37:return "WESTBROOK"
@@ -104,10 +107,10 @@ func words(p,yaw,text,color,px=.02,reach=160.0):
  l.position=p
  l.rotation.y=yaw
  l.text=text
- l.pixel_size=px
  l.font_size=64
+ lettering(l,clampf(px*548.,1.5,21.0),px)
  l.modulate=Color(color)
- l.outline_size=10
+ l.outline_size=4
  l.outline_modulate=Color(color).darkened(.75)
  l.double_sided=false
  l.visibility_range_end=reach
@@ -130,19 +133,21 @@ func streetlamp(x,z,dx,dz):
  g(x+dx*1.1,5.04,z+dz*1.1,.45,.08,.45,"fff2c8")
 
 func tree(x,z,s=1.0):
- detail(x,1.1*s,z,.32*s,2.2*s,.32*s,"663833")
- var greens=["2f7a43","3f8f4f","58aa54","19714e"]
- for k in 3:detail(x+(k-1)*.5*s,(2.6+k*.45)*s,z+((k%2)-.5)*.6*s,(2.2-k*.35)*s,(1.9-k*.3)*s,(2.2-k*.35)*s,greens[(k+int(x))%4],"sphere")
+ kit.place("Linden",Vector3(x,0,z),x+z,Vector3.ONE*s*.81,85)
 
 func car(x,z,yaw):
  var c=block.vehicle(x,z,PAINTS[rng.randi()%PAINTS.size()])
  c.rotation.y=yaw
 
 func bench(x,z,yaw):
- var ax=Vector3(cos(yaw),0,-sin(yaw))
- detail(x,.46,z,1.9,.06,.5,"8a5a3c","box",yaw)
- detail(x-sin(yaw)*.25,.72,z-cos(yaw)*.25,1.9,.42,.08,"8a5a3c","box",yaw)
- for e in [-1,1]:detail(x+ax.x*e*.85,.23,z+ax.z*e*.85,.08,.46,.45,INK,"box",yaw)
+ kit.place("Bench",Vector3(x,0,z),yaw,Vector3.ONE,54)
+
+# Decorative struts can be angled freely without enlarging the parkour collision.
+func strut(a,b,thickness,paint):
+ var axis=(b-a).normalized()
+ var side=axis.cross(Vector3.UP).normalized()
+ var basis=Basis(side,axis,side.cross(axis))*Basis.from_scale(Vector3(thickness,a.distance_to(b),thickness))
+ pieces.append([Transform3D(basis,(a+b)*.5),Color(paint).srgb_to_linear(),"box",0.])
 
 # Facade windows: glass bands for towers, punched windows (some lit) for low buildings.
 func tower(x,z,w,d,h,color,style="glass"):
@@ -178,6 +183,49 @@ func tower(x,z,w,d,h,color,style="glass"):
   detail(x,h+4,z,.3,8,.3,INK)
   g(x,h+8.1,z,.45,.45,.45,"ff4040","sphere")
 
+ if style=="brick":
+  for side in [-1,1]:
+   var span=d if d>w else w
+   for k in range(1,int(span/4)):
+    var t=4*k-span*.5
+    if d>w:detail(x+side*(w*.5+.18),h*.49,z+t,.42,h*.98,.34,"d69763")
+    else:detail(x+t,h*.49,z+side*(d*.5+.18),.34,h*.98,.42,"d69763")
+   var face=x+side*(w*.5+.21)
+   if d>w:
+    detail(face,2.21,z,.6,4.42,5.5,"fbd99d")
+    for j in [-1,1]:detail(face+side*.35,1.83,z+j*.92,.22,3.66,1.76,"354d66")
+    detail(face+side*.96,4.55,z,2.83,.25,6.66,"805039")
+  for e in [-1,1]:
+   detail(x+e*(w*.5-.5),h*.5,z,1.,h,d+.45,"b47453")
+   detail(x,h*.5,z+e*(d*.5-.6),w+.32,h,1.15,"aa5a48")
+  detail(x,h-.6,z,w+.56,.39,d+.56,"ffdeaa")
+  kit.place("Chiller",Vector3(x-w*.26,h+.6,z+d*.29))
+ elif h<90:
+  # A terraced brass crown, a split fin, or a rooftop radio studio.
+  var motif=posmod(roundi(x/7.5)+roundi(z),3)
+  var accent=["f1ba63","64ceca","eb8058"][motif]
+  var stone=["2b3652","3f6080","723e51"][motif]
+  for e in [-1,1]:
+   for k in [-1,1]:
+    detail(x+e*(w*.5-.4),h*.5,z+k*(d*.5-.28),.95,h+.76,1.,stone)
+    detail(x+e*(w*.5-.4),h*.5,z+k*(d*.5+.27),.23,h+.76,.13,accent)
+   detail(x,2.19,z+e*(d*.5+.1),5.28,4.38,.33,INK)
+   for j in [-1,1]:detail(x+j*.96,1.88,z+e*(d*.5+.35),1.82,3.69,.12,"7fb4d6")
+   detail(x,4.42,z+e*(d*.5+.85),7.43,.39,2.6,stone)
+   detail(x,4.45,z+e*(d*.5+2.16),7.3,.1,.08,"+ffde76")
+  if motif==0:
+   for j in 3:
+    solid(x,h+1.56+j*2,z,9-j*2,2.,15-j*3,stone)
+    detail(x,h+2.45+j*2,z,9.31-j*2,.19,15.31-j*3,accent)
+  elif motif==1:
+   for j in [-1,1]:
+    solid(x+j*3.4,h+3.25,z,1.58,5.5,13,stone)
+    detail(x+j*3.4,h+6.03,z,1.69,.19,13.2,"+83effd")
+  else:
+   kit.place("Tank",Vector3(x-2,h+.6,z-6),0.,Vector3.ONE*1.15,132)
+   kit.place("Chiller",Vector3(x+2,h+.6,z+5),0,Vector3.ONE*2)
+  for y in range(12,int(h),18):detail(x,y,z,w+.63,.35,d+.63,stone)
+
 func ground():
  solid(-5,-.53,0,250,1,260,"6f7889")
  detail(0,-.95,0,1000,.2,1000,"5d6a80")
@@ -187,6 +235,15 @@ func ground():
  road(40,-1,10,248)
  road(-40,-1,10,248)
  road(0,37.5,17,5)
+ for e in [-1,1]:
+  for i in range(-59,60):
+   pave(i*2,40+e*6.5,.033,2.94,"656b7c",-.004)
+   pave(i*2,-42+e*6.5,.033,2.94,"656b7c",-.004)
+   for sx in [-40,40]:pave(sx+e*6.5,i*2,2.94,.033,"656b7c",-.004)
+  for z in [-42,40]:
+   pave(0,z+e*4.83,239,.085,"ffc25d",-.002)
+   for x in [-40,40]:
+    for j in [-1,1]:pave(x+j*2.58,z+e*8.9,4.3,.15,"ffe7c8",-.001)
  for e in [-1,1]:
   pave(0,40+e*6.5,240,3,"9da5b6")
   pave(0,-42+e*6.5,240,3,"9da5b6")
@@ -246,7 +303,11 @@ func central():
    for e in [-1,1]:
     tree(cx+e*12,bz[1]+1.2,.8)
     streetlamp(cx+e*5,bz[1]+.8,0,1)
- words(Vector3(-80,6,-46.9),0,"CENTRAL DISTRICT","f4f1ea",.035,200)
+ for e in [-1,1]:
+  detail(-80+e*6.2,3,-47.2,.39,6,.39,"1e2d47")
+ detail(-80,6,-47.2,13.14,1.48,.46,"1e2d47")
+ detail(-80,5.29,-46.95,13.14,.12,.08,"+ffc864")
+ words(Vector3(-80,6,-46.9),0,"CENTRAL DISTRICT","f4f1ea",.024,93)
 
 func plaza(cx,cz):
  pave(cx,cz,30,28,"a89f8a",-.017)
@@ -258,6 +319,13 @@ func plaza(cx,cz):
  for k in 3:solid(cx,.2+k*.3,hz+6.6+k*.6,22-k*.8,.4,1.2,"d8d0bd")
  for k in 3:detail(cx,10.6+k*.5,hz+5.6,24-k*7,.5,1.4,"f4f1ea")
  detail(cx,10.2,hz+5.6,24,.4,1.6,"d8d0bd")
+ for i in [-1,0,1]:
+  var x=cx+i*3
+  detail(x,3.74,hz+5.06,2.4,6.6,.1,"364563")
+  for e in [-1,1]:
+   detail(x+e*.53,2.6,hz+5.14,.91,3.1,.08,"946242")
+   detail(x+e*.18,2.6,hz+5.24,.064,.94,.07,"ffc661")
+  for k in 3:detail(x,4.75+k*.77,hz+5.16,2.19,.68,.09,"ffc473")
  detail(cx,15,hz,9,2,9,"d8d0bd","cyl")
  detail(cx,17.4,hz,8.4,6,8.4,"8fb3a0","sphere")
  detail(cx,21,hz,1,1.6,1,"f4f1ea","cyl")
@@ -266,10 +334,27 @@ func plaza(cx,cz):
  words(Vector3(cx,12.1,hz+6.35),0,"CITY HALL","3a3226",.03)
  for k in 8:
   for e in [-1,1]:detail(cx+e*(4.5+k*1.2),3+(k%3)*3.4,hz+5.04,.8,1.6,.04,"7fb4d6")
+ for e in [-1,1]:
+  for j in 4:
+   var x=cx+e*(1.5+3*j)
+   for y in [1.45,9.59]:detail(x,y,hz+5.6,1.31,.57,1.31,"d7a966","cyl")
+  detail(cx+e*9,6.24,hz+5.95,1.58,6.8,.14,"155471")
+  for k in 3:detail(cx+e*9,3.2+k*.25,hz+6.04,1.58,.1,.05,"ffcb68")
+ for j in 16:
+  var angle=j*PI/8
+  detail(cx+cos(angle)*4.28,15,hz+sin(angle)*4.28,.47,2.32,.47,"9e6c4e","cyl")
+ detail(cx,16,hz,9.61,.41,9.61,"ffd68e","cyl")
+ detail(cx,11.99,hz+6.21,9.4,1.53,.22,"fff1ca")
  # Fountain, benches, flags, trees.
  var fz=cz+6
  detail(cx,.35,fz,8,.7,8,"c9c3b5","cyl")
- g(cx,.62,fz,7.2,.1,7.2,"6fc7ff","cyl")
+ g(cx,.733,fz,7.2,.084,7.2,"6fc7ff","cyl")
+ for i in 12:
+  var angle=i*TAU/12.
+  var radius=Vector3(cos(angle),0,sin(angle))
+  for j in range(1,5):
+   var drop=Vector3(cx,2.62-.106*j*j,fz)+radius*(1.26+.41*j)
+   g(drop.x,drop.y,drop.z,.093,.31,.093,"92e6ff","sphere")
  detail(cx,1.3,fz,.8,2.2,.8,"c9c3b5","cyl")
  detail(cx,2.5,fz,2.6,.3,2.6,"c9c3b5","cyl")
  g(cx,3.1,fz,.5,1.2,.5,"bfe9ff","cyl")
@@ -302,16 +387,37 @@ func strip():
    var cx=61.0 if side<0 else 99.0
    var neon=NEON[(n*7+3)%NEON.size()]
    solid(cx,h*.5,cz,20,h,11,["2a2240","3a2050","1f2a4a","40243a","2a3040"][n%5])
+   for e in [-1,1]:
+    detail(face+normal*.18,h*.48,cz+e*5.14,.29,h*.96,.48,"402d5e")
+    detail(face+normal*.36,h*.48,cz+e*5.14,.09,h*.96,.092,"+"+neon)
    for y in range(5,int(h)-2,3):
-    for j in 4:detail(face+normal*.03,y,cz-3.6+j*2.4,.06,1.4,1.5,"ffd27a" if rng.randf()<.45 else "2a3550")
+    for j in 4:detail(face+normal*.03,y,cz-3.6+j*2.4,.06,1.4,1.5,"ffc473" if rng.randf()<.45 else "486288")
    detail(face+normal*.25,h-2.4,cz,.2,2.6,9.6,"15171d")
    for y in [h-1.05,h-3.75]:g(face+normal*.37,y,cz,.06,.12,9.6,neon)
    for e in [-1,1]:g(face+normal*.37,h-2.4,cz+e*4.8,.06,2.7,.12,neon)
-   words(Vector3(face+normal*.4,h-2.4,cz),yaw,STRIP_NAMES[n%STRIP_NAMES.size()],neon,.026,200)
+   var title=words(Vector3(face+normal*.4,h-2.4,cz),yaw,STRIP_NAMES[n%STRIP_NAMES.size()],neon,.026,120)
+   lettering(title,8.95,.026)
    detail(face+normal*1.3,3.3,cz,2.6,.32,9.4,"15171d")
-   for j in 16:g(face+normal*2.55,3.18,cz-4.5+j*.6,.16,.16,.16,"fff1c4" if j%2 else neon,"sphere")
-   g(face+normal*.04,1.5,cz,.04,2.6,6.4,["ffc7f0","c7f4ff","fff0b8"][n%3])
-   detail(face+normal*.06,1.5,cz,.04,2.8,.12,INK)
+   for j in 16:g(face+normal*2.55,3.18,cz-4.5+j*.6,.16,.16,.16,"fff1c4" if j%2 else neon)
+   # Ticket booth, double doors and two themed display cases under each marquee.
+   detail(face+normal*.04,1.45,cz,.12,2.9,9.68,"161632")
+   for e in [-1,1]:
+    kit.place(["Diner","Vinyl","Arcade"][n%3],Vector3(face+normal*.11,0,cz+e*2.91),yaw,Vector3(.96,1.16,1),48)
+    detail(face+normal*.22,1.35,cz+e*.52,.13,2.7,.95,"486288")
+    detail(face+normal*.37,1.26,cz+e*.13,.15,.69,.046,"+ffcc83")
+    for off in [1.16,4.75]:
+     detail(face+normal*.5,1.53,cz+e*off,.14,3.06,.12,"+"+neon)
+   detail(face+normal*2.56,3.5,cz,.16,.09,9.45,"+"+neon)
+   for j in 6:
+    var t=cz-4.38+j*1.75
+    detail(face+normal*.86,.001,t,1.09,.02,1.09,"39274b","box",PI/4)
+    detail(face+normal*.86,.023,t,.54,.016,.54,"+"+neon,"box",PI/4)
+   kit.place("Vent",Vector3(cx+2,h,cz))
+   if k%2==0:kit.lamp(Vector3(face+normal*2.4,2.85,cz),neon)
+   if n%3==0:
+    for j in 3:
+     detail(face+normal*1.27,4.06+j*.29,cz,2.46-j*.52,.25,8.16-j*1.02,"+"+neon)
+    for j in range(-3,4):detail(face+normal*2.52,3.78,cz+j*.93,.06,.22,.42,"+ffe2a1")
    if n%3==2:
     detail(face+normal*1.4,h*.5+2,cz-4.2,1.6,h-2,.3,"15171d")
     g(face+normal*1.4,h*.5+2,cz-4.03,1.4,h-2.4,.02,neon)
@@ -320,6 +426,7 @@ func strip():
     for ch in word.length():tall+=word[ch]+("\n" if ch<word.length()-1 else "")
     var l=words(Vector3(face+normal*1.4,h*.5+2,cz-4.0),0.0,tall,"15171d",.03,200)
     l.outline_size=0
+    l.pixel_size=minf(.022,(h-3.2)/(word.length()*92.))
    if n%2==0:
     for e in [-1,1]:detail(cx+e*3,h+2.5,cz,.25,5,.25,INK)
     detail(cx,h+4.2,cz,9,3.2,.3,"f4f1ea")
@@ -329,6 +436,11 @@ func strip():
    var z=-50-k*11
    detail(80+side*7,2.8,z,.16,5.6,.16,INK)
    g(80+side*7,5.7,z,.5,.5,.5,NEON[(k+int(side>0))%NEON.size()],"sphere")
+ for e in [-1,1]:
+  for i in range(12):
+   var z=-51-i*5.91
+   detail(80+e*6.88,.009,z,.158,.024,5.51,"+"+NEON[(i+2)%6])
+   if i%3==0:kit.place("Bin",Vector3(80+e*6.28,0,z),0,Vector3.ONE,48)
  for p in [[76,-60,0.0],[84,-75,PI],[76,-96,0.0],[84,-108,PI]]:car(p[0],p[1],p[2])
 
 func harbor():
@@ -345,8 +457,33 @@ func harbor():
    detail(74.08,2.6,z+e*4.2,.06,5.2,4.4,"c9ced6")
    for y in 10:detail(74.12,.4+y*.5,z+e*4.2,.04,.04,4.4,"8d939e")
   detail(62,12.3,z,24.4,.6,18.4,Color(color).lightened(.2).to_html(false))
-  words(Vector3(74.2,10.2,z),PI/2,"IRON HARBOR CO.  •  WAREHOUSE %d"%(k+1),"f4f1ea",.022)
-  for j in 3:detail(56+j*6,12.7,z,2.4,.3,8,"9fc6e2")
+  detail(74.145,10.2,z,.12,1.72,15.25,"193250")
+  words(Vector3(74.26,10.2,z),PI/2,"IRON HARBOR CO.  •  WAREHOUSE %d"%(k+1),"f4f1ea",.022)
+  # Clerestory ridges, roof exhausts, high windows and loading lane chevrons.
+  for j in 3:
+   var x=55+j*6
+   solid(x,13.1,z,2.84,1.1,12.55,"354360")
+   detail(x,13.7,z,3.09,.15,12.88,"aab3bf")
+   for e in [-1,1]:
+    for m in 6:detail(x+e*1.428,13.08,z-5+m*2,.06,.73,1.88,"9fc6e2")
+   kit.place("Vent",Vector3(x,12.6,z-7.6))
+  for j in range(-5,6):
+   detail(74.13,7.83,z+j*1.51,.17,2.1,1.38,"486288" if j%4 else "ffc473")
+   detail(74.24,7.83,z+j*1.51,.065,.1,1.46,INK)
+   detail(75.31,-.002,z+j*1.47,2.18,.024,.22,"fbb641","box",.56)
+  for e in [-1,1]:
+   detail(74.73,5.32,z+e*4.2,1.65,.32,5.2,INK)
+   detail(74.91,5.14,z+e*4.2,.27,.12,3.4,"+ffe593")
+   kit.place("Barrier",Vector3(75.1,0,z+e*7.72),PI/2,Vector3.ONE*.81,51)
+ # Each pair of lines delineates a reach-stacker lane; stop short of the quayside.
+ for i in range(-5,6):
+  for j in [87,109]:
+   detail(j,.003,i*6,.17,.022,4.67,"f6bd55")
+   detail(j+.34,.003,i*6,.064,.022,4.67,"f6bd55")
+ for row in [-31,-23.15,-15.68,-8.27,6.1,13.71,21.32,28.75]:
+  for x in [91,98,105]:
+   detail(x,.004,row,6.74,.02,.092,"fff0cb")
+   for e in [-1,1]:detail(x+e*3.33,.004,row,.087,.022,1.46,"fff0cb")
  # Container yard.
  for cz in [-27,-19.5,-12,10,17.5,25]:
   for cx in [91,98,105]:
@@ -356,15 +493,29 @@ func harbor():
     solid(cx,1.3+l*2.6,cz,6,2.6,2.44,color)
     for j in 9:
      for e in [-1,1]:detail(cx-2.6+j*.65,1.3+l*2.6,cz+e*1.24,.06,2.4,.04,Color(color).darkened(.2).to_html(false))
+    for e in [-1,1]:
+     for j in [-1,1]:
+      detail(cx+e*3.03,1.3+l*2.6,cz+j*.573,.08,2.37,1.04,Color(color).darkened(.18))
+      detail(cx+e*3.11,1.3+l*2.6,cz+j*.29,.072,2.26,.074,"d4d4cd")
+     detail(cx,2.49+l*2.6,cz+1.23*e,6.14,.14,.097,"3b4059")
  # Quay edge, bollards, cranes.
+ for cz in [-18,20]:
+  for lx in [89.4,100.2]:kit.place("Barrier",Vector3(lx,0,cz+3.78),0.,Vector3.ONE,59)
  detail(120,-.2,0,1,.7,74,"6c7486")
  for k in 12:detail(118.8,.35,-33+k*6,.5,.7,.5,INK,"cyl")
  for cz in [-12.0,14.0]:
   for lx in [113,119]:
    for e in [-1,1]:solid(lx,14,cz+e*5,1,28,1,"f2b33d")
-  detail(116,28.6,cz,8,1.4,11,"f2b33d")
-  detail(124,30.2,cz,42,1.2,1.8,"f2b33d")
-  detail(100,30.2,cz,10,1.2,1.8,"f2b33d")
+  for e in [-1,1]:
+   for j in range(7):
+    strut(Vector3(116+3*e*pow(-1,j),j*4,cz+5*e),Vector3(116-3*e*pow(-1,j),j*4+4,cz+5*e),.39,"dc752c")
+    detail(116,j*4,cz+5*e,6,.34,.46,"fba238")
+   for j in 12:
+    strut(Vector3(96+j*4,30.6+(j%2)*2.3,cz+e*.7),Vector3(100+j*4,32.9-(j%2)*2.3,cz+e*.7),.23,"de7525")
+   detail(120,32.94,cz+e*.7,48,.27,.28,"ffd46e")
+  solid(116,28.6,cz,8,1.4,11,"f2b33d")
+  solid(124,30.2,cz,42,1.2,1.8,"f2b33d")
+  solid(100,30.2,cz,10,1.2,1.8,"f2b33d")
   detail(97,28.5,cz,4,3,3,"6c7486")
   detail(119,26,cz,3,2.6,3,"c94f4f")
   g(120.55,26.3,cz,.04,1.2,2.4,"9fd8ff")
@@ -372,10 +523,31 @@ func harbor():
   detail(138,13.8,cz,3,.5,2.4,"f2b33d")
  # Docked cargo ship.
  solid(152,2,0,64,8,14,"2f2a36")
+ # Fenders, paired anchor fairleads, a red gunwale and high bridge windows.
+ for e in [-1,1]:
+  detail(152,.45,7.04*e,64,.38,.31,"ce4b35")
+  for j in 9:
+   detail(122+j*7.4,2.79,e*7.06,.72,2.84,.41,INK)
+   detail(122+j*7.4,3.84,e*7.29,.82,.28,.11,"ffbf62")
+  detail(119.94,3.3,e*4.48,.13,1.17,2.13,"18263e")
+  detail(119.85,3.3,e*4.48,.17,.51,1.24,"c86c42")
+  detail(119.97,6.66,e*5.16,.12,1.13,.19,"fbdb98")
+  for j in 6:detail(119.92,5.45,e*(.55+j*1.15),.19,.26,.74,"dba866")
+ detail(119.74,6.02,0,.49,.61,14.4,"cf4933")
+ detail(119.69,7.25,0,.11,.11,13.64,"fff6da")
  detail(152,-.25,0,64.2,.8,14.2,"c94f4f")
  detail(152,6.1,0,64,.2,14,"6c7486")
+ for side in [-1,1]:
+  for j in 30:detail(121+j*2.13,6.7,side*6.72,.073,1.18,.073,"e1bd83")
+  detail(152,7.26,side*6.72,63.6,.082,.082,"fff6da")
+  detail(152,5.59,side*7.04,63.8,.4,.12,"e4ae56")
+  for j in 5:detail(175-1.5+j,12,side*6.02,.74,1.69,.1,"486288")
  solid(176,10,0,8,8,12,"f4f1ea")
  g(171.95,12,0,.04,1,10,"9fd8ff")
+ detail(176,14.2,0,9.6,.48,13.17,"333e5a")
+ for j in range(-3,4):detail(171.89,12,j*1.41,.138,1.08,.13,INK)
+ detail(173.3,16.2,0,.23,4.02,.23,"ffd29c")
+ detail(173.3,17.77,0,.24,.17,4.26,"ffd29c")
  detail(178,15.5,0,2,3,2,"c94f4f","cyl")
  for cx in [130,137,144,151,158]:
   for l in 2:solid(cx,7.5+l*2.6,(l*3-1.5),6,2.6,2.44,["3a7bd5","f2b33d","c94f4f","3f8f6f"][(cx+l)%4])
@@ -402,9 +574,22 @@ func house(cx,cz,fx,fz):
  var color=PASTEL[rng.randi()%PASTEL.size()]
  var roof=["8a3a34","4a5266","6b4a32","3a5a6a"][rng.randi()%4]
  solid(cx,2.25,cz,w if along_x else d,4.5,d if along_x else w,color)
- for k in 4:
-  var depth=d+.6-k*2.3
-  detail(cx,4.75+k*.55,cz,(w+.6) if along_x else depth,.55,depth if along_x else (w+.6),roof)
+ # Long pitched roof with fascia boards, gable siding, ridge and dormer vents.
+ var frame=Basis(Vector3.UP,atan2(fx,fz))
+ var base=Vector3(cx,4.5,cz)
+ for e in [-1,1]:
+  var slope=frame*Basis(Vector3.BACK,-.484*e)
+  var at=base+frame.x*e*2.06+Vector3.UP*.947
+  pieces.append([Transform3D(slope*Basis.from_scale(Vector3(4.83,.25,8.79)),at),Color(roof).srgb_to_linear(),"box",0.])
+  for j in [-1,1]:
+   pieces.append([Transform3D(slope*Basis.from_scale(Vector3(4.83,.28,.143)),at+frame.z*4.38*j),Color("ffedd5").srgb_to_linear(),"box",0.])
+  for j in 9:
+   var p=base+frame.z*e*3.95+Vector3.UP*(.1+j*.2)
+   detail(p.x,p.y,p.z,7.-j*.73,.206,.107,color,"box",atan2(fx,fz))
+  var window=base+frame.z*e*4.04+Vector3.UP*.69
+  detail(window.x,window.y,window.z,.8,.8,.16,roof,"box",atan2(fx,fz))
+  for j in range(-1,2):detail(window.x+e*fx*.09,window.y+j*.19,window.z+e*fz*.09,.65,.09,.13,"fff1d9","box",atan2(fx,fz))
+ detail(cx,6.58,cz,.36,.24,8.77,INK,"box",atan2(fx,fz))
  detail(cx+(1.8 if along_x else 0),6.4,cz+(0 if along_x else 1.8),.7,2,.7,"8b4a3c")
  var front=Vector3(cx+fx*(d*.5+.03),0,cz+fz*(d*.5+.03))
  var side=Vector3(fz,0,fx).abs()
@@ -417,13 +602,36 @@ func house(cx,cz,fx,fz):
  detail(porch.x,.12,porch.z,(2.4 if along_x else 3.4),.24,(3.4 if along_x else 2.4),"b9a58a")
  detail(porch.x,2.6,porch.z,(2.4 if along_x else 3.6),.15,(3.6 if along_x else 2.4),roof)
  for e in [-1,1]:detail(porch.x+side.x*e*1.6+fx*.9,1.3,porch.z+side.z*e*1.6+fz*.9,.12,2.4,.12,"f4f1ea")
+ # Painted clapboard, louvered shutters, porch rail and lantern.
+ var dir=Vector3(fx,0,fz)
+ var yaw=atan2(fx,fz)
+ for k in 14:
+  var wall=front-dir*.025
+  detail(wall.x,.3+k*.29,wall.z,6.93,.026,.028,Color(color).darkened(.21),"box",yaw)
+ for e in [-1,1]:
+  for j in [-1,1]:
+   var p=front+side*(e*2.24+j*.802)+dir*.063
+   detail(p.x,2.4,p.z,.328,1.45,.081,roof,"box",yaw)
+   for k in 4:detail(p.x+.05*fx,2.1+.23*k,p.z+.05*fz,.248,.045,.032,"e9cbac","box",yaw)
+  var post=porch+side*e*1.49
+  detail(post.x,1.12,post.z,.12,.13,1.97,"fff6db","box",yaw)
+  for k in range(-3,4):detail(post.x+.268*k*fx,.66,post.z+.268*k*fz,.065,.82,.065,"fff6db")
+  var lamp=front+side*e*.79+dir*.21
+  detail(lamp.x,1.87,lamp.z,.23,.42,.23,"+ffe2a4")
+  detail(lamp.x,2.14,lamp.z,.34,.14,.34,INK)
+  var bed=front+side*e*2.52+dir*.52
+  detail(bed.x,.24,bed.z,1.69,.48,.83,"aa6046","box",yaw)
+  for k in range(-1,2):detail(bed.x+side.x*.48*k,.62,bed.z+side.z*.48*k,.68,.62,.71,"338469","sphere")
  # Picket fence along the lot front, mailbox, yard tree, sometimes a car in the drive.
  var lot=front+Vector3(fx,0,fz)*3.6
  for k in 24:
   var t=-6+k*.5
-  if absf(t)<.8:continue
+  if absf(t)<.8 or lot.x+side.x*t>113.65:continue
   detail(lot.x+side.x*t,.45,lot.z+side.z*t,.08,.9,.08,"f4f1ea")
- detail(lot.x,.7,lot.z,.04+side.x*12,.06,.04+side.z*12,"f4f1ea")
+ for e in [-1,1]:
+  var width=minf(5.06,112.7-lot.x) if side.x*e>0 else 5.06
+  var rail=lot+side*(.95+width*.5)*e
+  detail(rail.x,.7,rail.z,width,.08,.08,"f4f1ea","box",yaw)
  var box=lot+side*1.4+Vector3(fx,0,fz)*.4
  detail(box.x,.6,box.z,.06,1.2,.06,INK)
  detail(box.x,1.2,box.z,.35,.3,.5,PAINTS[rng.randi()%4])
@@ -437,6 +645,13 @@ func bayview():
  for e in [-1,1]:
   pave(82.5,82+e*5,75,2,"c9c3b5")
   pave(82+e*5,82.5,2,75,"c9c3b5")
+ for side in [-1,1]:
+  for k in range(-3,4):
+   detail(82+k,-.001,82+side*5,.52,.02,1.71,"fff2ce")
+   detail(82+side*5,-.001,82+k,1.71,.02,.52,"fff2ce")
+  for k in range(45,120,2):
+   detail(82+side*5,-.004,k,1.92,.019,.045,"978d88")
+   detail(k,-.004,82+side*5,.045,.019,1.92,"978d88")
  for t in [53.0,65.0,99.0,111.0]:
   for e in [-1,1]:
    house(82+e*12,t,-e,0)
@@ -456,7 +671,27 @@ func bayview():
   var z=54+k*10
   detail(124,1.2,z,.06,2.4,.06,"f4f1ea")
   detail(124,2.3,z,2.4,.6,2.4,NEON[k%NEON.size()],"cone")
+  for i in 8:
+   var axis=Vector3(cos(i*TAU/8),0,sin(i*TAU/8))
+   strut(Vector3(124,2.62,z),Vector3(124,2.01,z)+axis*1.2,.045,"fffadb")
+   detail(124+axis.x*1.12,2.,z+axis.z*1.12,.14,.23,.14,"ffeed7","sphere")
   detail(123.2,-.03,z+.8,1,.02,1.8,PAINTS[k%PAINTS.size()])
+  kit.place("Palm",Vector3(113.28,0,z),float(k),Vector3.ONE*(.97+.11*(k%3)),112)
+  for j in 6:detail(123.2,-.014,z+.08+j*.27,1.02,.012,.084,"ffeed1")
+  kit.place("Bench",Vector3(115.35,.25,z+3),PI/2,Vector3.ONE,58)
+  for e in [-1,1]:detail(124.8+e*.25,.08,z+.75,.48,.18,1.82,"fba55e" if e>0 else "fff1ca")
+ for j in [49,76,88,116]:kit.place("Palm",Vector3(111.,0,j),.53*j,Vector3.ONE*1.36,115)
+ for k in 14:
+  var a=k*TAU/14
+  detail(126+cos(a)*2.15,19.07,112+sin(a)*2.15,.075,1.04,.075,INK)
+  detail(126+cos(a)*2.15,19.55,112+sin(a)*2.15,.095,.07,1.03,INK,"box",-a)
+ # A low breakwater, surf bands and weathered steps to the beacon.
+ for i in 18:
+  detail(128.6+sin(i*.71)*.32,-.041,47+i*4,1.+cos(i*.82)*.42,.026,4.14,"acd9e2","box",sin(i*.86)*.085)
+  detail(128.69,.011,47+i*4,1.,.14,1.84,"f5f0dc","sphere")
+ for j in 5:detail(126,.104+j*.24,107.07+j*.39,2.35,.25,.42,"8d929c")
+ for j in 9:
+  detail(124.38,2.7+j*1.54,112,.24,.58,.36,"33516a")
  detail(126,.5,112,6,1.6,6,"8d939e","cyl")
  detail(126,9.8,112,3.4,17,3.4,"f4f1ea","cyl")
  for k in 3:detail(126,4+k*5,112,3.5,1.6,3.5,"c94f4f","cyl")
@@ -476,11 +711,36 @@ func park():
  pave(0,82.5,70,75,"5f9a4c",-.022)
  pave(0,82.5,4,75,"d9c9a0")
  pave(0,70,70,4,"d9c9a0")
+ # Rose walk and a vine-covered pergola on the cross path.
+ for j in [-1,1]:
+  for k in range(5):
+   var z=62+k*4
+   detail(j*3.74,1.93,z,.31,3.86,.31,"a2623d")
+   detail(j*3.74,.54,z,.62,1.08,.62,"d7ad7c")
+   detail(j*3.74,3.93,z,.48,.24,.48,"ffce83")
+   if j==1:
+    detail(0,4.15,z,8.93,.25,.25,"804937")
+    for n in range(-2,3):detail(n*1.51,4.34,z,.17,.17,4.02,"b97546")
+   g(j*2.76,3.68,z,.32,.48,.32,"ffcd61","cyl")
+   for n in 4:
+    detail(j*(3.73-n*.48),4.35,z,.97,.75,.93,["327753","679a36","4b9339"][n%3],"sphere")
+  detail(j*3.74,4.03,70,.28,.25,17.1,"bf865b")
+  for z in [60,64,76,80]:
+   detail(j*4.89,.29,z,1.91,.58,3.93,"955b44")
+   for k in range(5):
+    detail(j*4.89,.65,z-1.5+k*.75,1.91,.89,1.27,"428238","sphere")
+    for n in range(-1,2):detail(j*4.89+n*.49,1.06,z-1.5+k*.75,.37,.37,.37,["ed5a59","ffc23d","ffe4b3"][posmod(k+n+z,3)],"sphere")
  var pond=Vector2(12,98)
  for k in 40:
   var a=k*TAU/40
   detail(pond.x+cos(a)*15,-.01,pond.y+sin(a)*15,2.6,.012,3,"d9c9a0","box",-a)
   detail(pond.x+cos(a)*11.4,.08,pond.y+sin(a)*11.4,.9,.3,.9,"8d939e","sphere")
+  if k%3==0:
+   for j in 5:
+    var radius=10.8+.13*j
+    detail(pond.x+cos(a)*radius,.26,pond.y+sin(a)*radius,.091,.52+.28*(j%3),.091,"629445")
+ for k in 17:
+  detail(12+sin(k)*5,.014,98+cos(k*7)*6,1.15+.32*(k%4),.012,.094,"9fdbdf","box",.18)
  detail(pond.x,-.005,pond.y,23,.02,23,"3f7fc0","cyl")
  for k in 7:detail(pond.x-5+k*1.6,.01,pond.y+((k*37)%9)-4,.7,.01,.7,"4f9a4c","cyl")
  for k in 4:detail(pond.x-3+k*1.8,.12,pond.y-3+k,.3,.22,.4,"f4f1ea","sphere")
@@ -539,10 +799,54 @@ func park():
  detail(22,3.5,59.4,11,6,.4,"f4f1ea")
  for k in 4:detail(22,6.2+k*.15,59.9+k*.6,11-k*.6,.3,1.2,"f4f1ea")
  for k in 5:g(18+k*2,5.8,60.6,.3,.3,.3,NEON[k%NEON.size()],"sphere")
+ detail(22,3.48,59.66,9.77,4.69,.12,"254269")
+ for j in range(-10,11):
+  detail(22+.43*j,1.99,59.8,.27,1.51+1.08*sin(j*2.),.16,"+4dd5c0")
+ words(Vector3(22,4.64,59.84),0,"SUNDAYS IN THE PARK","fff2bc",.012,56)
+ for e in [-1,1]:
+  detail(22+e*4,2.26,63.12,1.1,2.52,.84,"19243d")
+  for y in [1.72,2.81]:detail(22+e*4,y,63.52,.83,.83,.225,"445471","sphere")
  detail(5,.6,58,1.6,1.2,.9,"c94f4f")
  detail(5,1.9,58,.05,1.4,.05,INK)
  detail(5,2.7,58,2.2,.5,2.2,"f2b33d","cone")
  words(Vector3(5,.9,58.46),0,"HOT DOGS","f4f1ea",.008,40)
+
+var hands=[]
+func clock_face():
+ for side in 4:
+  var basis=Basis(Vector3.UP,side*PI/2)
+  var center=Vector3(-82,20.25,55)+basis.z*2.52
+  for band in [[1.87,0.0,INK],[1.76,.055,"f3ac46"],[1.63,.105,INK],[1.53,.153,"fff2cb"]]:
+   var m=basis*Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(band[0]*2,.09,band[0]*2))
+   var batch=glowkit.pieces if band[0]<1.6 else pieces
+   batch.append([Transform3D(m,center+basis.z*band[1]),Color(band[2]).srgb_to_linear(),"cyl"])
+  for j in 12:
+   var rot=basis*Basis(Vector3.BACK,j*TAU/12)
+   var size=Vector3(.13,.32,.04) if j%3==0 else Vector3(.085,.19,.04)
+   pieces.append([Transform3D(rot*Basis.from_scale(size),center+rot.y*1.28+basis.z*.225),Color(INK).srgb_to_linear(),"box"])
+  for k in 2:
+   var joint=Node3D.new()
+   add_child(joint)
+   joint.transform=Transform3D(basis,center+basis.z*(.28+.07*k))
+   var length=1.33 if k==1 else .86
+   block.box(joint,Vector3(0,length*.45,0),Vector3(.11 if k==1 else .18,length,.055),INK)
+   hands.append([joint,basis,k])
+  var hub=center+basis.z*.42
+  detail(hub.x,hub.y,hub.z,.33,.33,.33,"e05739","sphere")
+ for e in [-1,1]:
+  for j in [-1,1]:
+   detail(-82+e*2.38,12,55+2.38*j,.39,23.9,.39,"c58959")
+  for y in [4.0,8.0,12.0,22.6]:
+   detail(-82,y,55+e*2.52,5.23,.23,.19,"e8bf88")
+   detail(-82+e*2.52,y,55,.19,.23,5.23,"e8bf88")
+  detail(-82+e*1.38,9.72,57.55,.72,9.75,.09,"273567" if e>0 else "a72b49")
+  for j in 3:
+   detail(-82+e*1.38,5.2+j*.2,57.63,.73,.07,.02,"f6c462")
+
+func set_time(minutes):
+ for joint in hands:
+  var t=fmod(minutes,720.0)
+  joint[0].basis=joint[1]*Basis(Vector3.BACK,-TAU*t/(60.0 if joint[2]==1 else 720.0))
 
 func university():
  pave(-82.5,0,71,72,"c9c3b5",-.022)
@@ -568,15 +872,58 @@ func university():
  words(Vector3(-82,10,106.85),PI,"BENNETT LIBRARY","3a3226",.024)
  # Clock tower at the quad's north edge, visible from the avenue.
  solid(-82,12,55,5,24,5,"8b4a3c")
- for e in [-1,1]:
-  g(-82,19.5,55+e*2.53,2.6,2.6,.03,"f4efe4")
-  detail(-82,19.9,55+e*2.56,.12,1.0,.03,INK)
-  detail(-81.7,19.5,55+e*2.56,.7,.1,.03,INK)
-  g(-82+e*2.53,19.5,55,.03,2.6,2.6,"f4efe4")
+ clock_face()
  for e in [-1,1]:
   for c in [-1,1]:detail(-82+e*2.2,23,55+c*2.2,.6,2.4,.6,"efe6d6")
  detail(-82,24.4,55,5.6,.5,5.6,"efe6d6")
  detail(-82,28,55,4.6,6.8,4.6,"3a5a6a","cone")
+ # Bell gallery at sixteen metres. Keep the central approach clear.
+ solid(-82,15.75,59.95,10,.5,5,"e9cba7")
+ detail(-82,15.41,60,10.3,.22,5.2,"323e62")
+ g(-82,15.28,62.55,10.2,.085,.09,"ffc946")
+ for j in 19:
+  detail(-86.5+j*.5,16.008,59.95,.017,.01,4.96,"965f49")
+ for j in 3:
+  detail(-82,16.014,57.76+2.18*j,9.75,.015,.07,"684649")
+ for side in [-1,1]:
+  var x=-82+side*4.74
+  solid(x,16.43,60,.19,.86,4.7,"243049")
+  detail(x,16.88,60,.32,.1,4.96,"f7c071")
+  for k in 3:
+   var z=58+2*k
+   detail(x,16.49,z,.29,1.08,.29,"654341")
+   g(x,17.14,z,.36,.39,.36,"ffe189","sphere")
+  for k in 5:
+   detail(-82+side*2,15.24-k*.39,59.57-k*.38,.53,.41,4.2-k*.76,"7c443b")
+ # Warm bulbs, striped awnings and club tables along the edges of the quad.
+ for side in [-1,1]:
+  var x=-82+side*11
+  for z in [75,91]:
+   var cloth="de4e62" if side>0 else "f4ac37"
+   for a in [-1,1]:
+    for b in [-1,1]:
+     detail(x+a*2.18,1.5,z+b*1.39,.085,3,.085,"253357")
+   for j in 9:
+    var c=cloth if j%2==0 else "f4dca9"
+    detail(x-2+j*.5,2.94,z,.502,.22,3.36,c)
+    for a in [-1,1]:
+     detail(x-2+j*.5,2.73,z+a*1.62,.5,.32,.12,c)
+     if j%2==1:g(x-2+j*.5,2.48,z+a*1.62,.12,.16,.12,"ffe694","sphere")
+   for side_z in [-1,1]:
+    detail(x,2.39,z+side_z*1.51,3.66,.48,.12,"1d2c46")
+    words(Vector3(x,2.39,z+side_z*1.592),0 if side_z==1 else PI,("JOIN ROBOTICS" if side==1 else "CAMPUS PRESS") if z==75 else ("TUTOR SIGNUPS" if side==1 else "ADOPT A CAT"),"ffe2af",.006,35)
+   solid(x,.49,z,4.4,.98,2.82,"253357")
+   detail(x,1,z,4.56,.1,2.96,"e4c8a1")
+   for j in 4:
+    detail(x-1.5+j,1.21,z,.65,.33,.52,PAINTS[j])
+    detail(x-1.5+j,1.22,z,.098,.35,.53,"f2e8c0")
+ for j in 23:
+  var x=-93+j
+  var y=5.7-1.6*sin(j*PI/22)
+  detail(x,y,69,1.07,.048,.048,INK)
+  g(x,y-.18,69,.19,.25,.19,["ffb964","fa4669","62e6f6"][j%3],"sphere")
+ for x in [-93,-71]:
+  detail(x,2.87,69,.13,5.74,.13,INK)
  # University gate on the avenue.
  for e in [-1,1]:solid(-48,3,82+e*6,1.4,6,1.4,"8b4a3c")
  detail(-48,6.4,82,1,1,13.4,"2a2f45")
@@ -616,12 +963,34 @@ func university():
 
 # Distant skyline, hills and water beyond the playable city.
 func horizon():
- for k in range(-14,15):
-  var h=30+(k*37+200)%60
-  detail(k*12,h*.5,-152,11,h,10,["506da0","708cba","495d86"][(k+20)%3])
-  for y in range(6,h,4):detail(k*12,y,-146.9,9,1.2,.2,"91b8d4")
-  var h2=24+(k*29+300)%45
-  detail(-152,h2*.5,k*12,10,h2,11,["506da0","708cba","495d86"][(k+21)%3])
-  for y in range(6,h2,4):detail(-146.9,y,k*12,.2,1.2,9,"91b8d4")
+ # Staggered silhouette cards in depth. One mass per building, sparse light ribbons.
+ var skyline=RandomNumberGenerator.new()
+ skyline.seed=3992
+ for axis in 2:
+  for layer in 2:
+   for k in range(-12,13):
+    var span=skyline.randf_range(9.,17.)
+    var h=skyline.randf_range(17.,73.)+layer*12
+    var along=k*15.7+layer*6.
+    var away=-145-layer*33+skyline.randf_range(-7,6)
+    var x=along if axis==0 else away
+    var z=away if axis==0 else along
+    var color=["45557e","657ca6","3b5274","457076","846780"][skyline.randi()%5]
+    detail(x,h*.5,z,span,h,span,color)
+    var tiers=skyline.randi()%4
+    for j in tiers:
+     var size=span*(.81-.22*j)
+     detail(x,h+2+j*4,z,size,4.,size,color)
+     detail(x,h+4+j*4,z,size+.3,.24,size+.3,"+ffc473" if k%4==0 else "7997bc")
+    if tiers==3:detail(x,h+17,z,.43,11,.43,"223256")
+    if layer==1:continue
+    for j in range(4,int(h-2),4):
+     var tone="ffc473" if (k+j)%7==0 else "7fb4d6"
+     if k%3==0:detail(x,j,z,span+.12,1.05,span+.12,tone)
+     elif axis==0:detail(x,j,z+span*.5,span*.7,1.98,.19,tone)
+     else:detail(x+span*.5,j,z,.19,1.98,span*.7,tone)
+    if k%3==1:
+     for e in [-1,1]:
+      detail(x+e*span*.28,h*.5,z,1.47,h+2,span+.47,color)
  for k in 7:detail(-120+k*40,0,175,70,28+k%3*8,40,"6a8f6a","sphere")
  for k in 3:detail(300+k*30,4,-80+k*90,60,14,50,"6a8f6a","sphere")

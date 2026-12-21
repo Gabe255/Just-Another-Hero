@@ -1,0 +1,236 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+PASS synthetic pad selects Armored
+PASS disconnect pause
+PASS jump
+PASS flight toggle
+PASS boost in flight
+PASS armored rig deploys wings
+PASS helmet animation independent of wings
+PASS fall reset
+PASS automatic hurdle
+PASS controller opens CityWatch
+PASS controller dispatch
+PASS courier rescue before combat
+PASS save checkpoint
+PASS resume rescue
+PASS two melee takedowns
+PASS medics close incident once
+PASS strike dashes in from 4 m and connects
+PASS Powered ranged combat first
+PASS reverse order completed, replay gives no extra rep
+PASS cross both obstacles from spawn with movement input
+PASS guard and parry window
+PASS unguarded hit
+PASS individual assist persists
+PASS swinging removed from the ability roster
+PASS lift parked car
+PASS lower parked car
+PASS hold rise gains altitude
+PASS blast extends rigged right hand
+PASS powered rig
+PASS booth switches to civilian rig
+PASS streetwear saved and flight disabled
+PASS civilian checkpoint
+PASS restore hero form
+PASS streetwear preview
+PASS civilian start keeps selected hero and restores follow camera
+PASS booth restores armor
+PASS pre-integration saves default to suited
+PASS tap boost stays active after release
+PASS pause clears boost latch
+PASS touch dead zone rejects tremor
+PASS button drag cannot hijack camera
+PASS simultaneous walk and filtered camera
+PASS drag distance conserved
+PASS touch release stops without ghost attack
+PASS full input breaks into run
+PASS super speed with electric trails
+PASS boost clears both barrier heights without losing speed
+PASS hard stop produces superhero landing
+PASS jump cancels landing
+PASS jab connects exactly once
+PASS buffered cross connects with other hand
+PASS third strike finishes drone
+PASS combo window expires
+PASS dodge cancels attack before contact
+PASS hover with wing and jet effects
+PASS disable power effects independently
+PASS re-enable effects during flight
+PASS glide keeps wings extended
+PASS armor clears both obstacles under boost
+PASS seven districts are mapped
+PASS far districts have solid ground
+PASS HUD names the district
+PASS box pedestrians replaced by rigged humanoids
+PASS crowd personalities vary
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS resident stays in their assigned district
+PASS district route endpoints are local
+PASS outer district resident has persistent memory
+PASS outer district resident has a walking routine
+PASS six outer districts have twelve additional residents
+PASS near NPCs fully simulated, distant ones hidden but tracked
+PASS distant tier keeps routine logic running
+PASS traffic stops for pedestrians on the crossing
+PASS NPC recognises the suited hero
+PASS NPC remembers suited encounters
+PASS event actor advances along its route
+PASS missing NPC asset leaves current rig intact
+PASS bystanders flee an active robbery
+PASS robber carries a separate pistol in his hand
+PASS crowd includes children on the kid rig
+PASS strike stops the fleeing robber
+PASS pistol is knocked to the pavement
+PASS pick up the dropped cash
+PASS robbery resolves with reputation
+PASS rescue prompt at the dangling worker
+PASS worker grabbed
+PASS worker set down safely
+PASS traffic holds back from the crash
+PASS crash: first aid, CityWatch report and lift
+PASS medics arrive and the crash resolves
+PASS completed incident clears cached node references
+PASS late dispatch preserves incident deadline
+PASS dispatch delay starts at report time
+PASS repeat incident creates a fresh responder
+PASS accident cannot complete before driver check
+PASS repeat accident completes after all objectives
+PASS student gives missing bag objective
+PASS civilian can retrieve missing bag
+PASS lost property resolves without combat
+PASS incident history records outcome
+PASS resident memory is linked to persistent state
+PASS civilian and hero recognition remain separate
+PASS resident reports do not award player cash
+PASS duplicate incident report rejected
+PASS phone exposes city news
+PASS news opens from phone
+PASS news reflects neighborhood assistance
+PASS eight physical hero patrol actors
+PASS outer district hero status
+PASS partner moves independently on patrol
+PASS HeroLink assigns matching responder
+PASS assistance waits for physical arrival
+PASS partner physically arrives at incident
+PASS partner assists without completing player objectives
+PASS partner assistance persists
+PASS partner resumes patrol after incident closes
+PASS Echo independently resolves missing property without player reputation
+PASS independent resolution is attributed to Echo
+PASS news credits independent hero
+PASS Nocturnal attacks at night
+PASS villain attacks the hero
+PASS villain teleports after a hit
+PASS Nocturnal is defeated
+PASS The Director attacks by day
+PASS phone exposes HeroLink
+PASS HeroLink opens from phone
+PASS storefront door prompt
+PASS Parkside Market interior loads with staff
+PASS interior stays loaded without a bounds reset
+PASS checkout opens the shop menu
+PASS controller buys an item
+PASS leave back onto the street
+PASS seen entering 4B in the suit raises suspicion
+PASS Jordan games on the couch in the evening
+PASS talk to Jordan
+PASS Jordan doesn't repeat himself
+PASS Jordan covers for the secret identity
+PASS private closet change draws no suspicion
+PASS bed saves city state
+PASS Jordan is out at work midday
+PASS Jordan works his shift at the record store
+PASS malformed city save rejected, not erased
+PASS keyboard S moves the menu cursor
+PASS hits count the combo
+PASS combo times out
+PASS opening cutscene plays (origin 0)
+PASS cutscene stages Jordan in the apartment (origin 0)
+PASS one press only arms skip
+PASS second press skips into gameplay (origin 0)
+PASS opening cutscene plays (origin 1)
+PASS cutscene stages Jordan in the apartment (origin 1)
+PASS one press only arms skip
+PASS second press skips into gameplay (origin 1)
+PASS mask focuses during jab
+PASS jab and cross reach forward and launcher rises on contact ticks
+PASS lead foot stays grounded through the combo
+PASS lenses relax after combo
+PASS takeoff blends into flight
+PASS powered flight leads with one fist
+PASS reset clears flight and joint smoothing
+PASS blink closes eyes
+PASS Jordan moves mouth and brows during dialogue
+PASS mouth relaxes at line end
+PASS seated speaker faces conversation partner
+PASS facial controls on PedStudent
+PASS facial controls on PedJogger
+PASS facial controls on PedElder
+PASS facial controls on PedCommuter
+PASS objective distance and on-screen waypoint
+PASS off-screen cue stays in viewport
+PASS waypoint fades at objective
+PASS ambient speech cannot overwrite dialogue
+PASS no floating character labels
+PASS pause shows nine touch controls and captions
+PASS drone windup replaces waypoint with combat cues
+PASS turning off targeting disables automatic melee lunge
+PASS boss meter and parry window
+PASS timed guard reflects a boss attack
+PASS blast hits a visible boss outside melee range
+PASS wall blocks boss targeting
+300 headless physics ticks wall ms 1001.108
+PASS unknown version retained and backup recovered
+PASS both lanes stop before the crossing on red
+PASS queued cars preserve bumper clearance
+PASS elevated train moves during an incident
+PASS traffic resumes on green during rescue
+FAILURES 0
+WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+Leaked instance: AudioStreamPlaybackWAV:9223372161543049509 - Reference count: 1
+Leaked instance: AudioStreamWAV:9223372154681169251 - Reference count: 1
+Leaked instance: AudioStreamWAV:9223372154899273062 - Reference count: 1
+Leaked instance: AudioStreamPlaybackWAV:9223372161559828175 - Reference count: 1

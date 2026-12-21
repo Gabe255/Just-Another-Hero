@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+RENDER (960, 540) lite false scale 1.0
+VIEW avenue frames=24 median_ms=481.18 p95_ms=551.99 draws=1283 primitives=662916
+VIEW market frames=24 median_ms=425.22 p95_ms=480.10 draws=822 primitives=647992
+VIEW coffee frames=24 median_ms=477.17 p95_ms=508.97 draws=848 primitives=668912
+VIEW roofs frames=24 median_ms=508.20 p95_ms=689.79 draws=937 primitives=513522
+VIEW alley frames=24 median_ms=402.51 p95_ms=494.03 draws=1064 primitives=581948
+VIEW crossing frames=24 median_ms=409.60 p95_ms=515.29 draws=861 primitives=476072
+VIEW central frames=24 median_ms=285.49 p95_ms=312.62 draws=173 primitives=225044
+VIEW strip frames=24 median_ms=279.01 p95_ms=333.71 draws=164 primitives=203846
+VIEW harbor frames=24 median_ms=188.03 p95_ms=297.48 draws=47 primitives=110516
+VIEW bayview frames=24 median_ms=245.19 p95_ms=277.26 draws=239 primitives=241594
+VIEW park frames=24 median_ms=291.67 p95_ms=302.95 draws=220 primitives=185948
+VIEW campus frames=24 median_ms=282.21 p95_ms=301.35 draws=506 primitives=294880
+VIEW mews frames=24 median_ms=332.30 p95_ms=359.31 draws=326 primitives=417800
+VIEW pier frames=24 median_ms=196.29 p95_ms=219.06 draws=66 primitives=121706
+VIEW tower frames=24 median_ms=314.30 p95_ms=374.29 draws=418 primitives=437440
+VIEW skyline frames=24 median_ms=282.49 p95_ms=298.00 draws=708 primitives=323300

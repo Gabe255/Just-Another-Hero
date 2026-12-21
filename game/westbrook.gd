@@ -7,6 +7,7 @@ const GLASS="284770"
 const SIGNS=["ALL CITY RECORDS","RELAY  •  BIKE SHOP","NIGHT OWL BOOKS","SUNRISE CORNER STORE","HARBOR COFFEE","WESTBROOK APARTMENTS","GOOD LUCK LAUNDRY",
  "UNION PRINT","PIXEL PALACE ARCADE","LOOP ST PHARMACY","PARKSIDE MARKET","KIM'S HARDWARE","MIDNIGHT NOODLE","FLEX GYM"]
 const PAINT=["f36443","16aaac","8357be","ed9b31","cb4951","3075c2","45916e"]
+var kit
 var pieces=[]
 var train:Node3D
 var lights=[]
@@ -16,7 +17,10 @@ var pigeons=[]
 var papers=[]
 
 func detail(x,y,z,w,h,d,color,kind="box",yaw=0.0):
- pieces.append([Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(w,h,d)),Vector3(x,y,z)),Color(color).srgb_to_linear() if srgb else Color(color),kind])
+ if color is Color:color=color.to_html(false)
+ var mode=.42 if color=="ffc473" else (.21 if color in ["203456","486288",GLASS,"7fb4d6","9fc6e2","5e86b8","88a9cf"] else (.9 if color.begins_with("+") else 0.0))
+ color=color.trim_prefix("+")
+ pieces.append([Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3(w,h,d)),Vector3(x,y,z)),Color(color).srgb_to_linear() if srgb else Color(color),kind,mode])
 
 ## true: colours are authored sRGB (instance colours are read as linear by the renderer).
 var srgb=false
@@ -38,17 +42,35 @@ func shape(kind):
    return c
  return BoxMesh.new()
 
-## One MultiMesh per primitive kind. foliage kept for older callers; kind now travels with each piece.
+## Keep distant architectural masses. Cull small detailing separately per block.
 func batch(parent,foliage=false):
  var kinds={}
- for p in pieces:kinds.get_or_add("sphere" if foliage else p[2],[]).append(p)
- for kind in kinds:
-  var list=kinds[kind]
+ for p in pieces:
+  var key="sphere" if foliage else p[2]
+  if kit:
+   var size=p[0].basis.get_scale().abs()
+   var reach=0
+   if size.length()<1.68:reach=48
+   elif size.length()<4.9:reach=85
+   if reach:
+    var pos=p[0].origin
+    key+=":%d:%d:%d"%[reach,floori((pos.x+20)/43.),floori((pos.z+21)/44.)]
+  kinds.get_or_add(key,[]).append(p)
+ var street
+ if kit:
+  street=ShaderMaterial.new()
+  street.shader=preload("res://assets/city/print.gdshader")
+  street.set_shader_parameter("night",kit.night)
+  kit.windows.append(street)
+ for key in kinds:
+  var list=kinds[key]
+  var kind=key.get_slice(":",0)
   var node=MultiMeshInstance3D.new()
   parent.add_child(node)
   var mesh=MultiMesh.new()
   mesh.transform_format=MultiMesh.TRANSFORM_3D
   mesh.use_colors=true
+  mesh.use_custom_data=true
   mesh.mesh=shape(kind)
   var mat=StandardMaterial3D.new()
   mat.vertex_color_use_as_albedo=true
@@ -58,7 +80,15 @@ func batch(parent,foliage=false):
   for i in list.size():
    mesh.set_instance_transform(i,list[i][0])
    mesh.set_instance_color(i,list[i][1])
+   if list[i].size()>3:mesh.set_instance_custom_data(i,Color(list[i][3],0,0,1))
   node.multimesh=mesh
+  if kit:
+   node.material_override=street
+   if ":" in key:
+    kit.limit(node,float(key.get_slice(":",1)))
+    node.visibility_range_end_margin=4.
+    if node.visibility_range_end<60:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   if parent.name=="horizon":node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  pieces.clear()
 
 const LETTERS=preload("res://assets/fonts/OpenSans-ExtraBoldItalic.ttf")
@@ -87,19 +117,44 @@ func signboard(at,yaw,caption,scale_px,width=8.55):
 
 func frontage(s,i,z,height):
  var name_id=i+(7 if s>0 else 0)
- var paint=PAINT[(i+3*int(s>0))%7]
- detail(s*12.42,1.6,z,.24,3.2,9.6,INK)
+ var paint=kit.FACES[name_id]
+ var gap=kit.passage(s,z)
+ var yaw=-s*PI/2
+ var width=9.65-abs(gap)*1.49
+ var shop_center=z-gap*.745
+ var frame=["19293e","4d2946","1b3746","243855"][i%4]
+ var awning=name_id in [0,2,3,4,6,8,10,12]
+ var canopy=2.61 if awning else 2.56
+ detail(s*12.48,1.71,shop_center,.08,3.38,width,frame)
  for j in [-1,1]:
-  detail(s*12.26,1.42,z+2.62*j,.15,2.14,3.33,GLASS)
-  detail(s*12.16,1.98,z+2.62*j,.06,.07,3.35,CREAM)
-  detail(s*12.16,1.4,z+2.62*j,.08,2.2,.08,INK)
-  detail(s*12.19,1.6,z+4.62*j,.72,3.2,.45,CREAM)
-  detail(s*12.22,1.25,z+.42*j,.18,2.48,.76,"466487")
-  detail(s*12.09,1.1,z+.19*j,.09,.56,.055,CREAM)
- detail(s*12.07,3.22,z,1.16,.78,9.45,INK)
- signboard(Vector3(s*11.46,3.24,z),-s*PI/2,SIGNS[name_id],.011)
- for j in range(-7,8):
-  detail(s*11.79,2.76,z+j*.6,1.75,.22,.599,paint if i%2 or j%2 else CREAM)
+  var end=z+j*(3.22 if j==gap else 4.67)
+  detail(s*12.18,1.75,end,.64,3.5,.29,frame)
+  detail(s*11.84,1.57,end,.044,3.14,.079,paint)
+  detail(s*12.05,.15,end,.74,.3,.45,CREAM)
+  detail(s*12.24,1.2,z+j*.82,.51,2.4,.11,paint)
+  detail(s*12.24,1.19,z+j*.383,.14,2.38,.753,"17253f")
+  detail(s*12.14,1.31,z+j*.383,.09,1.91,.59,GLASS)
+  detail(s*12.05,1.08,z+j*.163,.08,.55,.055,"eeb663")
+  detail(s*12.13,2.47,z+j*.39,.14,.13,.78,"+ffe697")
+  if j!=gap:detail(s*11.93,1.31,z+j*2.57,.05,1.93,.055,frame)
+ var beam_color=paint if name_id in [1,3,7,8,11,12] else frame
+ detail(s*12.02,3.14,shop_center,1.06,1.05,width,frame)
+ detail(s*11.445,3.16,shop_center,.12,.858,width-.2,beam_color)
+ for j in [-1,1]:
+  detail(s*11.36,3.16+.488*j,shop_center,.21,.07,width,"+ffd387" if i%2 else paint)
+  for k in 3:detail(s*11.34,3.15+.131*(k-1),shop_center+j*(width*.5-.48),.049,.052,.42,"+fff2b4")
+ signboard(Vector3(s*11.35,3.16,shop_center),yaw,SIGNS[name_id],.013,width-1.9)
+ if awning:
+  var stripe_count=17 if gap==0 else 15
+  for j in stripe_count:
+   var shade=paint if j%2==0 or i==2 else CREAM
+   var at=shop_center+width*((j+.5)/stripe_count-.5)
+   var basis=Basis(Vector3.BACK,s*.198)*Basis.from_scale(Vector3(1.53,.069,width/stripe_count))
+   pieces.append([Transform3D(basis,Vector3(s*11.63,canopy,at)),Color(shade).srgb_to_linear(),"box",0.0])
+   detail(s*10.89,canopy-.217,at,.085,.193,width/stripe_count,shade)
+ else:
+  detail(s*11.89,canopy,shop_center,1.29,.124,width,paint)
+  detail(s*11.31,canopy-.085,shop_center,.085,.059,width-.12,"+f7d89f")
  for floor_id in range(1,int((height-.4)/3)):
   var y=3*floor_id+1.75
   for j in range(-2,3):
@@ -117,9 +172,8 @@ func frontage(s,i,z,height):
    for j in range(-5,6):detail(s*10.79,y-.39,z+j*.45,.07,.97,.07,INK)
    for j in 10:detail(s*11.56,y-.84+j*.3,z+(j-5)*.36,.82,.1,.35,INK)
  detail(s*19,height-.38,z,14,.47,9.95,INK)
- detail(s*19,height-.08,z,14.34,.16,9.95,CREAM)
- detail(s*18,height+.61,z,3.4,1.22,2.6,"66738a")
- for j in 5:detail(s*16.28,height+.22+j*.18,z,.1,.09,2.3,INK)
+ detail(s*19,height-.105,z,14.34,.15,9.95,CREAM)
+
  if i%3==0:
   for j in [-1,1]:
    detail(s*19,height+1.5,z+2*j,.22,3,.22,INK)
@@ -133,7 +187,8 @@ func finish(block):
   for z in [-23,-7,6,21]:
    detail(s*9,2.46,z,.13,4.92,.13,INK)
    detail(s*8.1,4.94,z,1.94,.14,.17,INK)
-   detail(s*7.26,4.83,z,.84,.12,.41,CREAM)
+   kit.lamp(Vector3(s*8,4.28,z))
+   detail(s*7.26,4.83,z,.84,.12,.41,"+fff1c5")
    detail(s*9,3.44,z+.45,.07,1.79,.82,"e64a52" if s<0 else "078996")
    detail(s*9,2.91,z+.45,.09,.18,.84,CREAM)
   # A car stops with its front bumper short of the stripes.
@@ -146,9 +201,7 @@ func finish(block):
    var lamp=block.box(self,Vector3(s*6.98,4.04-i*.36,stop-s*.21),Vector3(.29,.26,.04),INK)
    lamp.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
    lights.append(lamp)
-  for z in [-25,-15,5,15,25]:
-   detail(s*9.17,.27,z,1.22,.54,2.2,INK)
-   detail(s*9.17,1.66,z,.26,2.81,.26,"663833")
+
  # Station concourse and elevated rail line.
  for s in [-1,1]:
   for i in 4:
@@ -165,13 +218,6 @@ func finish(block):
  clutter()
  architecture()
  batch(self)
- for s in [-1,1]:
-  for z in [-25,-15,5,15,25]:
-   for j in 8:
-    var a=j*2.4+z
-    var width=2.24-.08*j
-    detail(s*(9.17+.67*sin(a)),3.1+j*.25,z+cos(a),width,1.76,width,["0e564c","19714e","298454","58aa54"][j/2])
- batch(self,true)
  train=Node3D.new()
  add_child(train)
  for i in range(-1,2):
@@ -232,15 +278,6 @@ func furnish(block):
   for i in range(7):heights.append(9+(i*7+3*s+12)%17)
  for s in [-1,1]:
   var face=-s*PI/2
-  # Benches against the curb, facing the shops.
-  for z in [-19,10,29]:
-   detail(s*9.55,.46,z,.5,.06,1.9,"8a5a3c")
-   detail(s*9.3,.72,z,.08,.42,1.9,"8a5a3c")
-   for e in [-1,1]:detail(s*9.5,.23,z+e*.85,.45,.46,.08,INK)
-  # Bins beside lamps, hydrants, newspaper boxes at the crossing.
-  for z in [-21.8,7.2,22.2]:
-   detail(s*9.2,.5,z,.62,1,.62,"2e5a4a","cyl")
-   detail(s*9.2,1.02,z,.66,.06,.66,INK,"cyl")
   for z in [-17.5,12.5]:
    detail(s*9.0,.32,z,.3,.64,.3,"d8323a","cyl")
    detail(s*9.0,.68,z,.22,.12,.22,"d8323a","cone")
@@ -261,24 +298,21 @@ func furnish(block):
    # Rooftop: parapet on the street edge, AC units and crates you can stand on, water tower every third roof.
    for e in [-1,1]:detail(s*19,h+.35,z+e*4.82,13.6,.7,.22,"5a6278")
    detail(s*12.55,h+.35,z,.22,.7,9.6,"5a6278")
-   block.box(self,Vector3(s*21.5,h+.45,z+2.6),Vector3(1.6,.9,1.2),"9aa3b5",true)
+   block.box(self,Vector3(s*21.5,h+.45,z+2.6),Vector3(1.6,.9,1.2),"9aa3b5",true).visible=false
    detail(s*21.5,h+.92,z+2.6,.9,.05,.9,"2b3244","cyl")
    block.box(self,Vector3(s*15.4,h+.35,z-2.8),Vector3(1.1,.7,1.1),"8a6a45",true)
    block.box(self,Vector3(s*15.4,h+.95,z-2.8),Vector3(.8,.5,.8),"8a6a45",true)
    detail(s*23.6,h+1.6,z-3.5,.06,3.2,.06,INK)
    detail(s*23.6,h+3.1,z-3.5,.7,.04,.04,INK)
    if i%3==1:
-    for lx in [-1,1]:
-     for lz in [-1,1]:detail(s*20+lx*.9,h+1.1,z-1.2+lz*.9,.14,2.2,.14,INK)
-    block.box(self,Vector3(s*20,h+2.25,z-1.2),Vector3(2.4,.1,2.4),"5b4632",true)
-    detail(s*20,h+3.6,z-1.2,2.7,2.6,2.7,"8b5e3c","cyl")
-    for r in 4:detail(s*20,h+2.6+r*.7,z-1.2,2.76,.06,2.76,"4a3426","cyl")
-    detail(s*20,h+5.3,z-1.2,3,.8,3,"6b4a32","cone")
+    block.box(self,Vector3(s*20,h+2.25,z-1.2),Vector3(2.4,.1,2.4),"5b4632",true).visible=false
+    block.box(self,Vector3(s*20,h+3.63,z-1.2),Vector3(2.31,2.65,2.31),INK,true).visible=false
+   block.box(self,Vector3(s*18,h+.58,z),Vector3(1.9,1.16,2.51),INK,true).visible=false
    # Skylight and roof door.
    detail(s*17.6,h+.18,z+2.8,1.6,.36,1.2,"7fb4d6")
    if i%2==0:
     graffiti(Vector3(s*12.4,4.6,z+3.9),face,TAGS[(i+int(s>0)*3)%TAGS.size()],["ff5fa2","5ff0c8","ffd24d","b07bff"][(i+int(s>0))%4],.009)
-   poster(Vector3(s*12.31,1.35,z+3.92),face,POSTERS[(i*2+int(s>0))%POSTERS.size()],["f36443","3075c2","45916e","ed9b31","8357be","16aaac"][(i+int(s>0))%6])
+   if kit.passage(s,z)==0:poster(Vector3(s*11.876,1.32,z+3.92),face,POSTERS[(i*2+int(s>0))%POSTERS.size()],["f36443","3075c2","45916e","ed9b31","8357be","16aaac"][(i+int(s>0))%6])
   # Fire escape landings on every third building are solid now, with a drop ladder at street level.
   for i in range(7):
    if i%3!=1:continue
@@ -288,21 +322,22 @@ func furnish(block):
     var y=3*floor_id+1.75
     var plate=block.box(self,Vector3(s*11.65,y-.86,z),Vector3(1.8,.08,4.6),INK,true)
     plate.visible=false
-   detail(s*10.9,2.2,z+2.1,.05,2.4,.5,INK)
+   for e in [-1,1]:detail(s*10.9,2.2,z+2.1+e*.25,.05,2.4,.05,INK)
    for r in 6:detail(s*10.9,1.2+r*.4,z+2.1,.05,.04,.5,INK)
- # Bus stop shelter on the east sidewalk with an advert panel.
- detail(10.95,1.2,18,1.2,.06,3.2,"b9e6ff")
- for e in [-1,1]:detail(11.5,1.2,18+e*1.6,.06,2.4,.06,INK)
- detail(11.5,2.45,18,1.5,.1,3.4,INK)
- detail(11.48,1.25,18,.05,2.2,3.1,"9fd7ff")
- detail(11.2,.5,18,.4,.08,2.2,"8a5a3c")
- poster(Vector3(11.44,1.3,18),PI/2,"NOVA COLA\nTASTE THE SPARK","1b9bd1",.008)
- detail(9.4,1.5,20.2,.07,3,.07,INK)
- detail(9.4,2.85,20.2,.09,.52,2.1,INK)
- signboard(Vector3(9.33,2.85,20.2),-PI/2,"14   HARBOR LINE",.005,1.87)
+ # Curbside shelter. Open on the pedestrian side, below the awning line.
+ for e in [-1,1]:
+  detail(9.21,1.34,18.9+e*1.65,.12,2.68,.12,INK)
+  detail(9.36,2.35,18.9+e*1.65,.39,.07,.12,"ffbc4a")
+ detail(9.48,2.64,18.9,1.6,.19,3.61,INK)
+ detail(9.48,2.52,18.9,1.55,.046,3.5,"+fff1c5")
+ detail(9.21,1.38,18.9,.061,1.91,3.2,"3676a0")
+ for k in 4:detail(9.27,1.32+k*.18,18.9,.043,.038,3.25,CREAM)
+ detail(9.48,.47,18.9,.42,.11,2.37,"e47f43")
+ detail(9.25,2.93,18.9,.19,.49,3.07,INK)
+ signboard(Vector3(9.35,2.93,18.9),PI/2,"14   HARBOR LINE",.006,2.79)
  # Bike rack and planters on the west side.
  for k in 4:detail(-11.7,.42,27.5+k*.55,.05,.7,.5,"aeb6c7","box",PI/2)
- for z in [-12,24]:
+ for z in [-12,22.8]:
   detail(-12,.35,z,1.1,.7,.7,"6c5a4c")
   for k in 3:detail(-12+(k-1)*.32,.85,z,.38,.38,.38,["3f8f4f","58aa54","2f7a43"][k],"sphere")
  # Lane arrows before the crossing and station graffiti.
@@ -322,7 +357,7 @@ func clutter():
   for i in 7:
    var z=i*10-30
    var h=9+(i*7+3*s+12)%17
-   for e in [-1,1]:detail(s*12.36,h*.5,z+e*4.86,.13,h,.13,"6c7486","cyl")
+   for e in [-1,1]:detail(s*12.36,h*.5+1.86,z+e*4.86,.13,h-3.72,.13,"6c7486","cyl")
    for floor_id in range(1,int((h-.4)/3)):
     var y=3*floor_id+1.75
     for j in range(-2,3):
@@ -355,7 +390,7 @@ func clutter():
    detail(s*9.0,.6,zm,.07,1.2,.07,"6c7486")
    detail(s*9.0,1.3,zm,.2,.32,.16,"8d939e")
    detail(s*(9.0-.09),1.34,zm,.02,.12,.1,"bde3ff")
-  for zu in [-14.2,25.6]:
+  for zu in [-12.7,27.17]:
    detail(s*9.45,.6,zu,.5,1.2,.85,"9aa3b5")
    detail(s*9.19,.75,zu,.02,.45,.4,["f36443","3075c2"][int(s>0)])
   # Wear: cracks, puddles, oil stains.
@@ -526,7 +561,7 @@ func architecture():
   for i in 7:
    var z=i*10-30
    var h=hs[i]
-   var body=Color(BODY[i%4])
+   var body=Color(kit.BRICKS[i+(7 if s>0 else 0)])
    var trim=body.lightened(.35).to_html(false)
    var shade=body.darkened(.3).to_html(false)
    var style=(i+int(s>0)*2)%3
@@ -534,8 +569,18 @@ func architecture():
    detail(s*12.32,h-.22,z,.36,.3,9.9,trim)
    detail(s*12.4,h-.48,z,.2,.16,9.9,shade)
    for k in 12:detail(s*12.34,h-.68,z-4.4+k*.8,.24,.26,.16,trim)
-   for e in [-1,1]:detail(s*12.38,h*.5,z+e*4.62,.2,h,.42,trim if style!=1 else shade)
-   detail(s*12.3,3.05,z,.3,.24,9.9,trim)
+   for e in [-1,1]:detail(s*12.38,h*.5+1.86,z+e*4.62,.2,h-3.72,.42,trim if style!=1 else shade)
+   if i in [0,3,6]:
+    # Projecting window bays with brass mullions, fluted cheeks and a stepped crown.
+    var bay=1.83 if i==6 else 0.
+    var tone="397580" if s<0 else "604355"
+    detail(s*12.1,(h+3.7)*.5,z+bay,.77,h-3.7,1.72,tone)
+    for e in [-1,1]:
+     detail(s*11.66,(h+3.7)*.5,z+bay+e*.78,.16,h-3.7,.12,"dc9758")
+    for k in 3:detail(s*12,h+k*.21,z+bay,1.54-k*.18,.23,2.31-k*.51,trim)
+    for f in range(1,int((h-.4)/3)):
+     for e in [-1,1]:detail(s*11.68,3*f+1.75,z+bay+e*.35,.11,1.84,.63,"ffc473" if (f+i)%3==0 else GLASS)
+     detail(s*11.68,3*f+.74,z+bay,.32,.16,1.82,trim)
    for floor_id in range(1,int((h-.4)/3)):
     var y=3*floor_id+1.75
     if floor_id>1:detail(s*12.4,y-1.45,z,.14,.12,9.3,shade)
@@ -546,24 +591,7 @@ func architecture():
      if style==2 and (j+floor_id)%2==0:
       for e in [-1,1]:detail(s*12.38,y,c+e*.78,.08,1.9,.34,["2f5d4a","7a3a2e","2f3f6a"][i%3])
    if i%4==1:
-    for y in range(4,int(h*2.5)):detail(s*12.49,y*.4,z,.02,.035,9.4,shade)
-   # Storefront base, door hardware, transom and an OPEN sign in some windows.
-   for j in [-1,1]:detail(s*12.24,.18,z+2.62*j,.22,.36,3.4,"2a2f45")
-   detail(s*12.08,1.2,z+.2,.06,.06,.18,"d8b050")
-   detail(s*12.2,2.66,z,.12,.3,.86,"ffe6a8")
-   if (i+int(s>0))%2==0:
-    var open=Label3D.new()
-    add_child(open)
-    open.position=Vector3(s*12.16,2.0,z+2.6)
-    open.rotation.y=-s*PI/2
-    open.text="OPEN"
-    open.pixel_size=.006
-    open.font_size=48
-    open.modulate=Color("ff5fa2")
-    open.outline_size=10
-    open.outline_modulate=Color("3a0a22")
-    open.shaded=false
-    open.visibility_range_end=40
+    for y in range(10,int(h*2.5)):detail(s*12.49,y*.4,z,.02,.035,9.4,shade)
    # Blade sign projecting over the sidewalk.
    var key="%d:%d"%[s,i]
    if BLADES.has(key):
@@ -609,4 +637,9 @@ func architecture():
      ad.visibility_range_end=90
     else:
      for y in range(int(low)+2,int(h)-1,3):
-      for k in 3:detail(s*(15.5+k*3.2),y,wz,1,1.4,.06,GLASS)
+      for k in 3:
+       var x=s*(15.5+k*3.2)
+       detail(x,y,wz,1.41,1.96,.083,INK)
+       detail(x,y,wz+.05*e,1.16,1.68,.06,"ffc473" if (i+k+y)%4==0 else "486288")
+       detail(x,y+.16,wz+.11*e,1.28,.093,.09,INK)
+       detail(x,y-.95,wz+.16*e,1.67,.14,.48,"d3b592")
