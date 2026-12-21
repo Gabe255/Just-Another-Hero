@@ -248,5 +248,6 @@ if 'poses' in args:
 '''
 
 def add(job, extra=""):
-    job.before(ANCHOR, CLIPS + extra)
+    # Idle keys no Hips tilt, so clear whatever pose the last clip left behind.
+    job.before(ANCHOR, CLIPS + extra + "for q in rig.pose.bones:q.matrix_basis.identity()\n")
     job.src += POSES
