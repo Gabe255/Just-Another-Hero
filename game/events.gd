@@ -3,7 +3,18 @@ extends Node3D
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
 const KINDS=["robbery","rescue","accident","lost_property"]
-const TITLES={"robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag"}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag"}
+const AVATAR=preload("res://avatar.gd")
+# Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
+const VILLAINS={
+ "Nocturnal":{"hp":5,"hover":2.2,"color":"9a74ff","bolt":12,
+  "lines":["The night belongs to me.","You can't hit what you can't see.","Run home, little hero."],
+  "win":"Nocturnal retreats into the dark. Westbrook breathes again.","lose":"Nocturnal vanished into the night."},
+ "TheDirector":{"hp":7,"hover":0.0,"color":"1c1c22","bolt":10,
+  "lines":["Places, everyone.","Your performance lacks... conviction.","The show must go on."],
+  "win":"The Director takes a bow and melts into ink. Curtain.","lose":"The Director's show ends without you."}}
+const VILLAIN_SPOTS=[Vector3(0,0,8),Vector3(-6,0,16),Vector3(6,0,2),Vector3(0,0,22)]
+const PARTNERS="res://assets/supporting/%s.glb"
 const LOST_SPOTS=[Vector3(10.5,0,10),Vector3(10.5,0,29),Vector3(-10.5,0,-19)]
 var city
 var active=""
@@ -30,6 +41,14 @@ var owner_npc
 var lost_bag
 var search_pos=Vector3.ZERO
 var assistant_name=""
+var gun
+var blocked=false
+var villain
+var villain_name=""
+var villain_hp=0
+var villain_spot=0
+var villain_timer=0.0
+var villain_cool=240.0
 
 func setup(c):
  city=c
@@ -60,6 +79,9 @@ func clear():
  owner_npc=null
  lost_bag=null
  carried=null
+ gun=null
+ villain=null
+ blocked=false
  city.block.hazard_z=999.0
  city.hero.carrying=false
  active=""
@@ -107,6 +129,7 @@ func start_robbery():
  robber.go([Vector3(-10.9,0,2),Vector3(-10.9,0,29)])
  robber.state="flee"
  robber.say("OUT OF MY WAY!",2.5)
+ gun=robber.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
  clerk=person(321,"Mr. Okafor",Vector3(-11.3,0,-1.2))
  clerk.state="react"
  clerk.timer=1e9
@@ -118,6 +141,10 @@ func tick_robbery(dt):
  match stage:
   0:
    robber.speed=1.65
+   if blocked:
+    robber.state="wait"
+    robber.timer=1e9
+    return
    if robber.path.is_empty() or robber.position.z>28.5:
     finish("fail","The robber got away down the avenue."+("  CityWatch has a description." if reported else ""))
     return
@@ -134,6 +161,14 @@ func robbery_down():
  robber.state="sit"
  robber.timer=1e9
  robber.say(["Okay! Okay! I give up!","It wasn't even my idea...","Is that... the hero? Man."][randi()%3],3)
+ if gun:
+  # Knocked out of his hand: the pistol lies on the pavement until the scene clears.
+  var prop=gun.get_child(0)
+  prop.reparent(self)
+  prop.global_transform=Transform3D(Basis(Vector3.RIGHT,PI/2),robber.position+Vector3(-.5,.03,.3))
+  keep(prop)
+  gun.queue_free()
+  gun=null
  bag=keep(city.block.box(self,robber.position+Vector3(.6,.18,0),Vector3(.5,.36,.32),"3a7a3a"))
  city.block.tag(bag,Vector3(0,.55,0),"$","9cff6a").pixel_size=.006
  time=0
@@ -241,7 +276,9 @@ func tick(dt,allowed):
  if active=="":
   if allowed:
    cool-=dt
-   if cool<=0:spawn()
+   villain_cool-=dt
+   if villain_cool<=0 and int(city.data.day)>=2:spawn_villain()
+   elif cool<=0:spawn()
   return
  time+=dt
  # Event actors are not part of the regular crowd loop.
@@ -261,20 +298,127 @@ func accept_hero_help(hero_name):
  elif active=="lost_property" and stage==0:
   stage=1
   owner_npc.say("The other hero said to check the benches.",3)
+ elif active=="robbery" and stage==0:
+  # The partner cuts off the escape; the player still makes the stop.
+  blocked=true
+  robber.path=[]
+  robber.focus=robber.position+Vector3(0,0,3)
+  robber.say("Where did HE come from?!",3)
  else:return false
  assistant_name=hero_name
+ cameo(hero_name)
  if not reported:report(false)
  city.game.notify("HeroLink / "+hero_name+" is assisting. "+objective())
  return true
 
+# A partner hero shows up beside the incident and stays until it clears.
+func cameo(hero_name):
+ var path=PARTNERS%hero_name
+ if not ResourceLoader.exists(path):return
+ var where=marker()
+ if where==null:return
+ var a=keep(AVATAR.new())
+ add_child(a)
+ if not a.equip_npc(path):return
+ a.position=Vector3(where.x+1.6,0.9,where.z+1.2)
+ a.look_at(Vector3(where.x,0.9,where.z),Vector3.UP)
+ a.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+ if a.player.has_animation("Land"):
+  a.player.play("Land")
+  a.player.queue("Idle")
+
+# ---------- supervillain ----------
+func spawn_villain():
+ clear()
+ villain_cool=randf_range(420,600)
+ active="villain"
+ stage=0
+ time=0.0
+ reported=false
+ report_time=0.0
+ aided=false
+ freed=false
+ start_villain()
+
+func start_villain():
+ var night=city.hour()>=20 or city.hour()<5
+ villain_name="Nocturnal" if night else "TheDirector"
+ var v=VILLAINS[villain_name]
+ villain_hp=v.hp
+ villain_spot=0
+ villain_timer=3.0
+ villain=keep(AVATAR.new())
+ add_child(villain)
+ if not villain.equip_npc(PARTNERS%villain_name):
+  clear()
+  return
+ villain.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+ place_villain()
+ alert("SUPERVILLAIN   /   %s is attacking Westbrook. Civilians, get clear."%display_name())
+
+func display_name():
+ return "The Director" if villain_name=="TheDirector" else villain_name
+
+func place_villain():
+ var v=VILLAINS[villain_name]
+ var p=VILLAIN_SPOTS[villain_spot%VILLAIN_SPOTS.size()]
+ villain.position=p+Vector3.UP*(0.9+v.hover)
+ villain.player.play("Hover" if v.hover>0 and villain.player.has_animation("Hover") else "Idle")
+
+func villain_say(text):
+ city.game.notify(display_name()+": \""+text+"\"")
+
+func tick_villain(dt):
+ if villain==null:return
+ var v=VILLAINS[villain_name]
+ var to_hero=city.hero.position-villain.position
+ villain.rotation.y=atan2(-to_hero.x,-to_hero.z)
+ villain_timer-=dt
+ if villain_timer<=0:
+  villain_timer=randf_range(3.2,4.6)
+  if villain.player.has_animation("Blast"):
+   villain.player.play("Blast")
+   villain.player.queue("Hover" if v.hover>0 else "Idle")
+  # Attacks only ever target the hero; civilians (and especially children) are never hit.
+  if to_hero.length()<16:
+   streak(villain.position+Vector3.UP*.4,city.hero.position+Vector3.UP*.9,v.color)
+   city.hero.hit(v.bolt)
+ if time>150:
+  finish("fail",v.lose)
+
+func streak(a,b,color):
+ var trail=keep(city.block.box(self,(a+b)/2,Vector3(.16,.16,a.distance_to(b)),color))
+ trail.look_at(b,Vector3.UP)
+ var tween=create_tween()
+ tween.tween_property(trail,"scale",Vector3(.04,.04,1),.2)
+ tween.tween_callback(trail.queue_free)
+
+func villain_hit(kind):
+ if villain==null or city.hero.position.distance_to(villain.position)>3.4:return false
+ city.game.landed(villain.position+Vector3.UP*.4,"Blast" if kind=="blast" else city.hero.combat.move)
+ villain_hp-=1
+ var v=VILLAINS[villain_name]
+ if villain_hp<=0:
+  city.data.villains_beaten=int(city.data.get("villains_beaten",0))+1
+  finish("success",v.win)
+  return true
+ villain_say(v.lines[villain_hp%v.lines.size()])
+ # Teleport away after each hit so the fight moves around the block.
+ villain_spot+=1
+ place_villain()
+ villain_timer=2.0
+ return true
+
 func danger():
  match active:
+  "villain":return [villain.position,10.0] if villain else []
   "robbery":return [robber.position,4.0] if stage==0 else []
   "accident":return [Vector3(0,0,CRASH_Z),6.5]
  return []
 
 func marker():
  match active:
+  "villain":return villain.position+Vector3.UP*1.6 if villain else null
   "robbery":
    if stage==0:return robber.position+Vector3.UP*2.4
    return bag.position+Vector3.UP if carried==null else clerk.position+Vector3.UP*2.4
@@ -285,6 +429,7 @@ func marker():
 
 func objective():
  match active:
+  "villain":return ("Suit up and stop " if city.hero.civilian else "Defeat ")+display_name()+"   %d left"%villain_hp
   "robbery":return ["Stop the fleeing robber","Return the cash to Mr. Okafor" if carried==bag else "Grab the dropped cash bag"][stage]
   "rescue":return "Reach the dangling worker   %ds"%max(0,int(70-time)) if stage==0 else "Set him down on solid ground"
   "accident":
@@ -297,7 +442,7 @@ func objective():
  return ""
 
 func alert_short():
- return {"robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag"}.get(active,"")
+ return {"villain":"supervillain attack","robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag"}.get(active,"")
 
 func report(by_player=true):
  if active=="" or reported:return false
@@ -374,6 +519,9 @@ func use(hero):
      finish("success","Bag returned. A small win for the neighborhood.")
 
 func hit(kind):
+ if active=="villain":
+  villain_hit(kind)
+  return
  if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:
   city.game.landed(robber.position+Vector3.UP*1.2,"Blast" if kind=="blast" else city.hero.combat.move)
   robbery_down()

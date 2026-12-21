@@ -17,7 +17,7 @@ var think=0.0
 var walk_light=false
 var jordan_hour=-1
 var hero_network=preload("res://hero_network.gd").new()
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{}}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -62,7 +62,7 @@ func setup(g):
  for i in NAMES.size():
   var n=NPC.new()
   add_child(n)
-  n.setup(100+i,NAMES[i])
+  n.setup(100+i,NAMES[i],-1,NPC.crowd_asset(100+i))
   var s=-1 if i%2 else 1
   n.position=Vector3(s*lane(s,1),0,-26+i*3.0)
   n.home=str(s)
@@ -73,7 +73,7 @@ func setup(g):
   var entry=DISTRICT_ROUTES[i]
   var n=NPC.new()
   add_child(n)
-  n.setup(200+i,entry[1])
+  n.setup(200+i,entry[1],-1,NPC.crowd_asset(200+i))
   n.home=entry[0]
   n.set_meta("district_route",i)
   n.position=entry[2].lerp(entry[3],.25 if i%2==0 else .75)
@@ -104,7 +104,7 @@ func load_state(saved):
  events.last_kind=""
  events.last_result=""
  var previous=str(data.last).split(":",false)
- if previous.size()==2 and previous[0] in events.KINDS and previous[1] in ["success","fail"]:
+ if previous.size()==2 and previous[0] in events.TITLES and previous[1] in ["success","fail"]:
   events.last_kind=previous[0]
   events.last_result=previous[1]
 

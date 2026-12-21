@@ -10,12 +10,54 @@ var body=StaticBody3D.new()
 var glowkit
 var flatkit
 var rng=RandomNumberGenerator.new()
+# Ring-road traffic on the avenues: [car, lane(0 outer clockwise / 1 inner counter), distance along lane].
+var ring=[]
+const RING=[Vector2(-40,-42),Vector2(40,-42),Vector2(40,40),Vector2(-40,40)]
+const LANE_OFFSET=[2.4,-2.4]
+
+func ring_point(lane,t):
+ var corners=RING if lane==0 else [RING[0],RING[3],RING[2],RING[1]]
+ var off=LANE_OFFSET[lane]
+ var total=0.0
+ for i in 4:total+=corners[i].distance_to(corners[(i+1)%4])
+ t=fposmod(t,total)
+ for i in 4:
+  var a=corners[i]
+  var b=corners[(i+1)%4]
+  var len=a.distance_to(b)
+  if t<=len:
+   var dir=(b-a)/len
+   var p=a+dir*t+Vector2(-dir.y,dir.x)*off*(1 if lane==0 else -1)
+   return [Vector3(p.x,0,p.y),atan2(dir.x,dir.y),total]
+  t-=len
+ return [Vector3(corners[0].x,0,corners[0].y),0.0,total]
+
+func spawn_traffic():
+ for lane in 2:
+  for k in 7:
+   var car=block.vehicle(0,0,PAINTS[(k*3+lane)%PAINTS.size()])
+   ring.append([car,lane,k*46.0+lane*20])
+ advance(0)
+
+func advance(dt):
+ for c in ring:
+  var travel=8.5*dt
+  for o in ring:
+   if o==c or o[1]!=c[1]:continue
+   var gap=fposmod(o[2]-c[2],324.0)
+   if gap>0:travel=minf(travel,maxf(0,gap-6.5))
+  c[2]+=travel
+  var at=ring_point(c[1],c[2])
+  var target=at[0]+Vector3(0,.53,0)
+  c[0].position=target
+  c[0].rotation.y=lerp_angle(c[0].rotation.y,at[1],1-exp(-dt*6)) if dt>0 else at[1]
 
 func build(b):
  block=b
  srgb=true
  rng.seed=2026
  add_child(body)
+ spawn_traffic()
  for part in ["ground","central","strip","harbor","bayview","park","university","horizon"]:
   glowkit=preload("res://westbrook.gd").new()
   glowkit.srgb=true

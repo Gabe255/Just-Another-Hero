@@ -7,7 +7,12 @@ const SKIN=["5a3a2a","8d5a3b","c68a5e","e8b48c","3f2a20","b07450"]
 const HAIR=["120c0a","2b1a12","5a3a1e","b88a4a","1a1a22","7a2e1e"]
 const TOPS=["c94f4f","e0a33a","3f8f6f","5b6cc9","2c2f3a","d9d3c4","8a4fa8","2f7fa3","ef7b45"]
 const PANTS=["2a2f45","4a4f5a","1f2433","6b5a44","38425e","2b2b2b"]
-const STREET_MODELS=["RobberStreet","RobberBomber","RobberTrack"]
+const STREET_MODELS=["RobberOlive","RobberBomber","RobberTrack"]
+# Crowd models; "" keeps a tinted Civilian rig for extra variety.
+const PEOPLE=["PedCommuter","PedElder","PedJogger","PedStudent","PedKid",""]
+static func crowd_asset(seed_id:int)->String:
+ var pick=PEOPLE[posmod(seed_id*7+3,PEOPLE.size())]
+ return "" if pick=="" else "res://assets/street_npcs/%s.glb"%pick
 var visual
 var id=""
 var traits=""
@@ -24,6 +29,8 @@ var bubble
 var tier=0
 var skip=0
 var home=""
+# Children can never be hurt, knocked down or targeted (design rule).
+var child=false
 
 func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  id=name_id
@@ -37,6 +44,10 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
   asset_path="res://assets/street_npcs/%s.glb"%STREET_MODELS[posmod(seed_id,STREET_MODELS.size())]
  var custom=visual.equip_npc(asset_path)
  if not custom:visual.equip(AVATAR.CIVILIAN)
+ child=custom and asset_path.ends_with("PedKid.glb")
+ if child:
+  traits="fan"
+  speed*=.85
  var colors={"Navy_Fabric":TOPS[r.randi()%TOPS.size()],"Cloth_Fabric":TOPS[r.randi()%TOPS.size()],
   "Denim_Fabric":PANTS[r.randi()%PANTS.size()],"Hair_Fabric":HAIR[r.randi()%HAIR.size()]}
  var skin=SKIN[r.randi()%SKIN.size()]
@@ -46,7 +57,7 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  visual.scale=Vector3.ONE*r.randf_range(.92,1.05)
  bubble=Label3D.new()
  add_child(bubble)
- bubble.position=Vector3(0,2.15,0)
+ bubble.position=Vector3(0,1.55 if child else 2.15,0)
  bubble.billboard=BaseMaterial3D.BILLBOARD_ENABLED
  bubble.font_size=34
  bubble.outline_size=10

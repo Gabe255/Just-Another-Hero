@@ -24,6 +24,8 @@ const VIEWS={
  "accident":[Vector3(-1,0,12),Vector3(-.1,0,0),false],
  "idle":[Vector3(0,0,22),Vector3(.02,0,0),false],
  "combat":[Vector3(1.5,0,-9.5),Vector3(-.05,.25,0),false],
+ "director":[Vector3(2.6,0,13),Vector3(-.06,.3,0),false],
+ "nocturnal":[Vector3(2.6,0,13),Vector3(.1,.3,0),false],
 }
 const PLACE={"market":"market","coffee":"coffee","corner":"corner","apartment":"apartment","bedrooms":"apartment"}
 
@@ -46,7 +48,7 @@ func capture():
   city.events.clear()
   game.hero.collision_mask=1
   game.hero.bounds=Vector3.ZERO
-  city.data.clock=19*60.0 if view=="apartment" else 15*60.0
+  city.data.clock=19*60.0 if view=="apartment" else (22*60.0 if view=="nocturnal" else 15*60.0)
   if PLACE.has(view):
    city.inside.open(PLACE[view],game.hero)
    city.street(false)
@@ -54,6 +56,10 @@ func capture():
    city.events.next_kind=["robbery","rescue","accident"].find(view)
    city.events.spawn()
    for i in 60:await physics_frame
+  if view in ["director","nocturnal"]:
+   city.events.spawn_villain()
+   city.events.villain_timer=1e9
+   for i in 30:await physics_frame
   game.hero.position=v[0]
   game.hero.flying=v[2]
   game.hero.pivot.rotation=v[1]

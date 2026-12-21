@@ -50,6 +50,17 @@ func equip_npc(path: String) -> bool:
  _mount(candidate,NPC_OUTFIT)
  return true
 
+# Props ride a bone (e.g. Pistol on GunHand / GunHolster). Returns the attachment; set bone_name to move it.
+func attach(path: String, bone: String) -> BoneAttachment3D:
+ if rig==null or rig.find_bone(bone)<0 or not ResourceLoader.exists(path):return null
+ var socket=BoneAttachment3D.new()
+ socket.bone_name=bone
+ rig.add_child(socket)
+ var prop=load(path).instantiate()
+ socket.add_child(prop)
+ COMIC.apply(prop,0.8)
+ return socket
+
 func _mount(next_model: Node3D, which: int):
  if model:
   remove_child(model)

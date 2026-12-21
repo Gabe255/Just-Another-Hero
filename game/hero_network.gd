@@ -1,7 +1,8 @@
 extends Node
-## Off-screen prototype of the local hero network. No new character models.
+## Local hero network. Partners with a model (Daybreak, Flashpoint) appear at the scene when they assist.
 const ROSTER=[
  {"name":"Daybreak","specialty":"rescue","delay":12.0},
+ {"name":"Flashpoint","specialty":"robbery","delay":3.0},
  {"name":"Echo","specialty":"lost_property","delay":16.0},
  {"name":"Overkill","specialty":"accident","delay":18.0}
 ]

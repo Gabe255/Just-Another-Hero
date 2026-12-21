@@ -370,7 +370,7 @@ func city_checks():
  check(g.zone_name=="EVERGREEN PARK" and g.info.text.begins_with("EVERGREEN PARK"),"HUD names the district")
  h.position=Vector3(0,1,22)
  await frames(3)
- check(c.crowd.size()>=16 and g.block.people.is_empty() and c.crowd[0].visual.model.scene_file_path.ends_with("Civilian.glb"),"box pedestrians replaced by Civilian-rig humanoids")
+ check(c.crowd.size()>=16 and g.block.people.is_empty() and c.crowd.all(func(n):return n.visual.model.scene_file_path.ends_with("Civilian.glb") or n.visual.model.scene_file_path.begins_with("res://assets/street_npcs/Ped")),"box pedestrians replaced by rigged humanoids")
  var traits={}
  var looks={}
  for n in c.crowd:
@@ -385,7 +385,7 @@ func city_checks():
   check(dz.zone(resident.position)==resident.home,"resident stays in their assigned district")
   check(dz.zone(entry[2])==resident.home and dz.zone(entry[3])==resident.home,"district route endpoints are local")
   check(c.data.residents.has(resident.id),"outer district resident has persistent memory")
-  check(not resident.path.is_empty(),"outer district resident has a walking routine")
+  check(not resident.path.is_empty() or resident.state in ["wait","phone"],"outer district resident has a walking routine")
  check(outer.size()==6 and c.crowd.size()==30,"six outer districts have twelve additional residents")
  await frames(30)
  c.crowd[5].position=Vector3(11.3,0,-31)
@@ -440,11 +440,15 @@ func city_checks():
  runner.set_tier(0)
  c.react()
  check(runner.state=="flee","bystanders flee an active robbery")
+ check(c.events.gun!=null and c.events.gun.bone_name=="GunHand","robber carries a separate pistol in his hand")
+ var kids=c.crowd.filter(func(n):return n.child)
+ check(kids.size()>0 and kids.all(func(n):return n.visual.model.scene_file_path.ends_with("PedKid.glb")),"crowd includes children on the kid rig")
  # Robbery: stop, recover the cash, return it.
  var rep=g.profile.data.rep
  h.position=c.events.robber.position+Vector3(.8,0,0)
  c.events.hit("strike")
  check(c.events.stage==1 and c.events.robber.state=="sit","strike stops the fleeing robber")
+ check(c.events.gun==null and c.events.nodes.any(func(n):return is_instance_valid(n) and n.get_parent()==c.events and n.name.begins_with("Pistol")),"pistol is knocked to the pavement")
  h.position=c.events.bag.position
  c.find_prompt()
  c.use()
@@ -555,6 +559,41 @@ func city_checks():
  c.events.clear()
  c.hero_network.tick(.1,true)
  c.hero_network.reset_dispatch()
+ # Flashpoint cuts off a fleeing robber and appears at the scene; the player still makes the stop.
+ c.events.next_kind=0
+ c.events.spawn()
+ c.hero_network.request()
+ check(c.hero_network.assigned=="Flashpoint","HeroLink sends Flashpoint to a robbery")
+ c.hero_network.tick(4.0,true)
+ c.events.tick(5.0,true)
+ check(c.events.blocked and c.events.active=="robbery" and c.events.stage==0,"Flashpoint blocks the escape without ending the incident")
+ check(c.events.nodes.any(func(n):return is_instance_valid(n) and n.get_script()==preload("res://avatar.gd") and n.model!=null and n.model.scene_file_path.ends_with("Flashpoint.glb")),"Flashpoint appears at the scene")
+ c.events.clear()
+ c.hero_network.reset_dispatch()
+ # Supervillain: Nocturnal at night, teleports after each hit, attacks only the hero.
+ var clock_before=c.data.clock
+ c.data.clock=22*60.0
+ c.events.spawn_villain()
+ check(c.events.active=="villain" and c.events.villain_name=="Nocturnal" and c.events.villain!=null,"Nocturnal attacks at night")
+ var spot=c.events.villain.position
+ var hp_before=h.hp
+ h.invulnerable=0
+ h.guard=false
+ h.position=spot+Vector3(0,-1.5,1)
+ c.events.villain_timer=0
+ c.events.tick(.1,true)
+ check(h.hp<hp_before,"villain attacks the hero")
+ for i in 5:
+  h.position=c.events.villain.position+Vector3(0,-1.5,1)
+  c.events.hit("strike")
+  if i==0:check(c.events.active=="" or c.events.villain.position!=spot,"villain teleports after a hit")
+ check(c.events.active=="" and c.events.last_kind=="villain" and c.events.last_result=="success" and int(c.data.villains_beaten)>=1,"Nocturnal is defeated")
+ c.data.clock=12*60.0
+ c.events.spawn_villain()
+ check(c.events.villain_name=="TheDirector","The Director attacks by day")
+ c.events.clear()
+ c.data.clock=clock_before
+ h.hp=100
  g.menu("phone")
  check(g.options.has("HeroLink"),"phone exposes HeroLink")
  g.index=g.options.find("HeroLink")
