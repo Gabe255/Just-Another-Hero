@@ -150,6 +150,9 @@ var flight_mix:=0.0
 var brace:=0.0
 var gait:="Idle"
 var fight_mix:=0.0
+var last_yaw:=0.0
+var turn_lean:=0.0
+var look_yaw:=0.0
 var smooth:={}
 
 # A planted foot travels backwards relative to the pelvis. The returning
@@ -205,7 +208,17 @@ func animate(h,dt,boost,carrying):
  var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))
  var roll_angle=-TAU*h.roll/.34 if rolling else 0.0
  rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean,damp)
- rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix,damp)
+ # Lean into ground turns, proportional to how fast the body is turning at speed.
+ var turn=wrapf(rotation.y-last_yaw,-PI,PI)/maxf(dt,.001)
+ last_yaw=rotation.y
+ turn_lean=lerpf(turn_lean,clampf(turn*.045*run*(1-air_mix),-.32,.32),1-exp(-dt*8))
+ rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean,damp)
+ # Eyes on the enemy during a fight.
+ var want=0.0
+ if h.lunge_to!=Vector3.ZERO and fight_mix>0:
+  var to=h.lunge_to-h.position
+  want=clampf(wrapf(atan2(-to.x,-to.z)-rotation.y,-PI,PI),-.8,.8)*fight_mix
+ look_yaw=lerpf(look_yaw,want,1-exp(-dt*10))
  var breath=sin(h.clock*1.7)*(1-stride)*(1-air_mix)
  position.y=.9-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
  var trunk=-.3*run*stride-.14*turbo*stride-.2*dash-.67*land-.12*brace
@@ -214,7 +227,7 @@ func animate(h,dt,boost,carrying):
  if rolling:trunk=-.43
  bend("Spine",trunk*.57)
  bend("Spine1",trunk*.43-.025*breath,0,twist+.13*stride*sin(phase*TAU))
- bend("Head",clampf(-trunk*.78-rotation.x*.68-.25*flinch,-.5,.83) if not rolling else -.64,0,-twist*.75)
+ bend("Head",clampf(-trunk*.78-rotation.x*.68-.25*flinch,-.5,.83) if not rolling else -.64,0,-twist*.75+look_yaw)
  if outfit==ARMORED:
   wing_time=move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
   helmet_time=move_toward(helmet_time,1.0 if helmet_open else 0.0,dt*1.7)
