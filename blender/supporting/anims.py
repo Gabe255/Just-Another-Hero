@@ -153,6 +153,27 @@ for f,a,b_ in [(1,0,0),(8,1,0),(12,1,.2),(16,0,1),(24,0,0)]:
  pose(f,p,-22*a+4*b_)
 '''
 
+FLIGHT = r'''
+# True flyers (Daybreak): the Hips key tilts the whole body horizontal, so the game needs no extra tilt.
+action('TakeOff')
+for f,c,u in [(1,0,0),(8,1,0),(12,0,1),(20,0,1.3)]:
+ p={'Spine':(24*c-6*u,0,0),'Head':(-14*c-8*u,0,0)}
+ both(p,'UpperArm',lambda s:(30*c-150*u,-s*(10*c+12*u),0));both(p,'ForeArm',lambda s:(-30*c-10*u,0,0))
+ both(p,'UpLeg',lambda s:(-50*c+6*u,0,0));both(p,'Leg',lambda s:(90*c+10*u,0,0));both(p,'Foot',lambda s:(-20*c+40*u,0,13*s*(1-u)))
+ pose(f,p,-26*c+30*u)
+def cruise(name,period,tilt,fist):
+ action(name)
+ for i in range(5):
+  f=1+i*period//4;v=sin(i*pi/2)
+  p={'Hips':(tilt,0,2*v),'Spine':(4,0,0),'Head':(-tilt*.7,0,0)}
+  p['UpperArm.R']=(-160*fist+8*(1-fist),-6*fist,0);p['ForeArm.R']=(-6,0,0);p['Hand.R']=(10*fist,0,0)
+  p['UpperArm.L']=(-160*fist if fist>1.5 else 12,6,0);p['ForeArm.L']=(-10,0,0)
+  both(p,'UpLeg',lambda s:(6+3*v*s,0,0));both(p,'Leg',lambda s:(14-6*v*s,0,0));both(p,'Foot',lambda s:(45,0,0))
+  pose(f,p,4*v)
+cruise('FlyForward',48,72,1)
+cruise('FlyFast',24,84,2)
+'''
+
 ROBBER = r'''
 # Armed robbers: pistol in the right hand (welded to Hand.R). Hand.R x cancels the arm so the barrel stays level.
 action('GunIdle')

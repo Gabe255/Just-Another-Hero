@@ -75,5 +75,5 @@ swap("T('skin' if C or (P and k==2) else", "T('skin' if C else")
 swap("T(hand if not (P and j==2) else 'skin',", "T(hand,")
 
 import anims
-anims.add(job, anims.HERO)
+anims.add(job, anims.HERO + anims.FLIGHT)
 job.run("daybreak_from_pair")
