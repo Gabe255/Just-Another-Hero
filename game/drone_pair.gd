@@ -2,6 +2,7 @@ extends Node3D
 signal landed(at,move)
 signal notice(text)
 signal checkpoint
+signal destroyed(at)
 var info={"hp":[4,4],"rescued":false,"reported":false,"closed":false}
 var drones=[]
 var timers=[1.4,2.2]
@@ -78,6 +79,8 @@ func damage(i,amount):
  if info.hp[i]==0:
   drones[i].hide()
   hero.fx.impact(drones[i].position,1.5)
+  debris(drones[i].position)
+  destroyed.emit(drones[i].position)
  checkpoint.emit()
 
 func update_drones(dt):
@@ -108,3 +111,18 @@ func update_drones(dt):
      landed.emit(n.position,"Parry")
      damage(i,2)
     else: hero.hit(14)
+
+# Wreck: a handful of panels tumble out under gravity and shrink away.
+func debris(at):
+ for k in 9:
+  var piece=block.box(self,at,Vector3(randf_range(.12,.3),randf_range(.05,.12),randf_range(.12,.3)),["20263a","e8413a","ffd24a"][k%3])
+  var v=Vector3(randf_range(-4,4),randf_range(3,7),randf_range(-4,4))
+  var spin=Vector3(randf_range(-9,9),randf_range(-9,9),randf_range(-9,9))
+  var tween=create_tween()
+  tween.tween_method(func(t):
+   if is_instance_valid(piece):
+    piece.position=at+v*t+Vector3.DOWN*4.9*t*t
+    piece.rotation=spin*t
+    piece.scale=Vector3.ONE*clampf(1.6-t*1.3,0,1)
+  ,0.0,1.2,1.2)
+  tween.tween_callback(piece.queue_free)

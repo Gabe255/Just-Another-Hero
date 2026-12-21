@@ -81,3 +81,11 @@ func _draw():
    for i in 3:stroke([-15+i*5,5+i*4,-6+i*5,-4+i*4],c,2)
   "use":
    stroke([-11,0,-11,-5,-7,-4,-5,0,-5,-12,-1,-12,-1,-4,4,-5,10,-2,10,5,6,12,-5,12,-11,0],c,2)
+ draw_set_transform(Vector2.ZERO)
+ if caption!="" and not symbol in ["pause","phone"]:
+  # Label under the button so new players know what each icon does.
+  var font=ThemeDB.fallback_font
+  var size=12
+  var at=Vector2(-font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2,radius+13)
+  draw_string_outline(font,at,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,4,Color("05081ae6"))
+  draw_string(font,at,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color(accent,1.0) if down or lit else Color("ebf7ff"))

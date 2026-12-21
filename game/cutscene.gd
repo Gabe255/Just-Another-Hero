@@ -87,7 +87,7 @@ func setup(g):
  body.text="Drones attacking a courier at the Loop St crossing. Westbrook."
  body.custom_minimum_size.x=264
  body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- skip_hint=g.label(layer,Vector2(900,600),14,"a8bcdf")
+ skip_hint=g.label(layer,Vector2(900,600),18,"dbe7ff")
  skip_hint.custom_minimum_size.x=230
  skip_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
  layer.add_child(flash)
@@ -147,7 +147,7 @@ func _process(dt):
  dt=minf(dt,.05)
  t+=dt
  armed=maxf(0,armed-dt)
- skip_hint.text="Press again to skip" if armed>0 else ""
+ skip_hint.text="TAP AGAIN TO SKIP  ▶▶" if armed>0 else "Tap twice to skip  ▶▶"
  var s=shots[shot]
  var k=smoothstep(0,s.len,t)
  var c=s.cam

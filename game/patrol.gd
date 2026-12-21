@@ -48,6 +48,9 @@ var sel_bar
 var footer
 var touch_buttons={}
 var cutscene=preload("res://cutscene.gd").new()
+var tutorial=preload("res://tutorial.gd").new()
+var speed_lines=preload("res://speed_lines.gd").new()
+var sfx=preload("res://sfx.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_label
@@ -87,6 +90,7 @@ func _ready():
  portrait.fov=33
  portrait.rotation.x=-.035
  add_child(hud)
+ hud.add_child(speed_lines)
  hud.add_child(hud_layer)
  hud_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
  hud_layer.add_child(visor)
@@ -124,6 +128,10 @@ func _ready():
  combo_sub.hide()
  add_child(cutscene)
  cutscene.setup(self)
+ add_child(tutorial)
+ add_child(sfx)
+ hero.cue.connect(func(sound):sfx.play(sound))
+ tutorial.setup(self)
  cutscene.finished.connect(func():start(cutscene.origin))
  hud.add_child(touch_ui)
  hud.add_child(panel)
@@ -190,9 +198,12 @@ func landed(_at,_move):
  combo_time=2.4
  controls.vibrate()
  hero.shake=1.0 if _move in ["Launcher","Blast"] else .55
+ sfx.play("heavy" if _move in ["Launcher","Blast"] else "hit")
+ if combo>=2:sfx.play("combo",1.0+minf(combo,12)*.06,-6)
  # Hit-stop: a few frames of near-freeze sells the impact.
  Engine.time_scale=.12
- get_tree().create_timer(.007).timeout.connect(func():Engine.time_scale=1.0)
+ # Game-time timer (deterministic): .008/.011 game seconds at 0.12 speed is about 0.07/0.09 s on screen.
+ get_tree().create_timer(.011 if _move in ["Launcher","Blast"] else .008).timeout.connect(func():Engine.time_scale=1.0)
  if combo>=2:
   combo_label.text="%d"%combo
   combo_label.scale=Vector2.ONE*1.45
@@ -314,6 +325,7 @@ func subtitle(who,line,duration=3.6,rank=2):
  spoken.add_theme_font_size_override("font_size",15 if spoken.text.length()>88 else 17)
 
 func notify(text):
+ sfx.play("alert",1.0,-4)
  if text.get_slice("   /   ",0) in ["Jordan","Courier","Flashpoint","Driver"]:
   subtitle(text.get_slice("   /   ",0),text.get_slice("   /   ",1),4.2)
   return
@@ -363,6 +375,9 @@ func start(origin,resume=false):
  incident.setup(block,hero,profile.data.incident if resume else {})
  incident.notice.connect(notify)
  incident.landed.connect(landed)
+ incident.destroyed.connect(func(_at):
+  sfx.play("boom")
+  hero.shake=1.4)
  combo=0
  hud_time=6.0
  hint_time=12.0
@@ -370,6 +385,7 @@ func start(origin,resume=false):
  wallet=int(incident.info.closed)
  menu("")
  if not resume:notify("Jordan   /   Two drones just hit the courier. Is he okay?")
+ if not testing and not profile.data.get("tutorial_done",false):tutorial.begin()
  save()
 
 # New games open with the origin cutscene; tests go straight to play.
@@ -673,12 +689,16 @@ func _input(e):
 
 func _physics_process(dt):
  if page=="select":hero.visual.idle(dt)
+ tutorial.box.visible=page==""
  if page!="": return
  if resume_wait>0:
   resume_wait-=1
   return
  hero.carrying=block.carried!=null or city.events.hands_full()
  hero.step(dt)
+ tutorial.tick(dt)
+ speed_lines.set_amount(smoothstep(30.0,50.0,Vector2(hero.velocity.x,hero.velocity.z).length()))
+ sfx.set_speed(hero.velocity.length())
  if rise_label:
   var rise="RISE" if hero.flying else "JUMP"
   var fly="LAND" if hero.flying else "FLY"

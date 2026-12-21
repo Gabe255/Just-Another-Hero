@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 signal attack(kind)
+signal cue(sound) # one-shot sound requests for the game's sfx player
 signal recovered
 var origin=0
 var controls
@@ -40,7 +41,7 @@ var lunge_to=Vector3.ZERO
 var lunge_time=0.0
 var shake=0.0
 var hurt=0.0
-const TUNING=[{"speed":26,"flight":17,"damage":2},{"speed":21,"flight":20,"damage":3}]
+const TUNING=[{"speed":26,"flight":17,"soar":48,"damage":2},{"speed":21,"flight":20,"soar":54,"damage":3}]
 
 func setup(input):
  controls=input
@@ -155,6 +156,7 @@ func step(dt):
   length_limit=0
   flying=not flying
   if flying:
+   cue.emit("takeoff")
    landing=0
    roll=0
    if grounded: velocity.y=7
@@ -166,11 +168,12 @@ func step(dt):
   velocity.z=dodge.z*24
   invulnerable=0.27
   dash_time=0.17
+  cue.emit("dash")
   landing=0
   roll=0
  var horizontal=Vector3(velocity.x,0,velocity.z)
  var tuning=TUNING[origin]
- var speed=tuning.speed if boost else (tuning.flight if flying else 7.0)
+ var speed=(tuning.soar if flying else tuning.speed) if boost else (tuning.flight if flying else 7.0) # boosted flight is the fastest way across town
  if civilian: speed=7 if boost else 4.4
  if boost and not flying and not civilian and stick.length()>.1:
   # Fast initial push, longer stride into top speed.
@@ -252,6 +255,7 @@ func step(dt):
    roll=0.34
   else:
    landing=.38
+   cue.emit("thud")
    if not civilian:fx.impact(position,1.65)
  elif is_on_floor() and not grounded and fall < -3.5:
   visual.dip=.2 # soft landing: quick knee bend
@@ -276,7 +280,9 @@ func step(dt):
  elif combat.move!="" or guard:
   visual.rotation.y=lerp_angle(visual.rotation.y,pivot.rotation.y,1-exp(-dt*26))
  visual.animate(self,dt,boost,carrying)
- if fire:attack.emit("blast" if combat.move=="Blast" else "strike")
+ if fire:
+  cue.emit("blast" if combat.move=="Blast" else "swing")
+  attack.emit("blast" if combat.move=="Blast" else "strike")
  fx.tick(self,dt)
  cable.visible=length_limit>0
  if cable.visible:
@@ -289,7 +295,8 @@ func step(dt):
  camera.v_offset=randf_range(-1,1)*shake*.09
  shake=move_toward(shake,0,dt*5)
  var pace=smoothstep(7.0,24.0,horizontal.length())
- camera.fov=lerpf(camera.fov,68+10*pace,1-exp(-dt*6))
+ var rush=smoothstep(26.0,50.0,horizontal.length()) # extra punch only above sprint speed
+ camera.fov=lerpf(camera.fov,68+10*pace+12*rush,1-exp(-dt*6))
  arm.spring_length=lerpf(arm.spring_length,4.35+.7*pace,1-exp(-dt*7))
 
 # Strike magnet: snap toward the nearest enemy in reach so touch players don't have to line up.

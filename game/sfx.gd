@@ -1,0 +1,74 @@
+extends Node
+## Original sound effects synthesized at startup (no audio files): hits, swings, blast, landings, wind, UI blips.
+const RATE=22050
+var sounds={}
+var pool=[]
+var wind=AudioStreamPlayer.new()
+var rng=RandomNumberGenerator.new()
+
+func _ready():
+ rng.seed=7
+ sounds.swing=make(.17,func(t,n,f):return n.call(lerpf(.12,.5,t/.17))*sin(PI*t/.17)*.55)
+ sounds.dash=make(.2,func(t,n,f):return n.call(lerpf(.5,.15,t/.2))*sin(PI*t/.2)*.5)
+ sounds.hit=make(.2,func(t,n,f):return (sin(f.call(130.0,48.0,t,.05))*exp(-t*22)*.9+n.call(.9)*exp(-t*70)*.6))
+ sounds.heavy=make(.42,func(t,n,f):return (sin(f.call(95.0,32.0,t,.09))*exp(-t*9)*.95+n.call(.6)*exp(-t*28)*.7))
+ sounds.blast=make(.5,func(t,n,f):return (fmod(f.call(900.0,140.0,t,.18)/TAU,1.0)*2-1)*exp(-t*6)*.38+n.call(.7)*exp(-t*12)*.35)
+ sounds.thud=make(.32,func(t,n,f):return sin(f.call(75.0,28.0,t,.08))*exp(-t*13)+n.call(.2)*exp(-t*30)*.5)
+ sounds.takeoff=make(.6,func(t,n,f):return n.call(lerpf(.08,.6,t/.6))*sin(PI*t/.6)*.5)
+ sounds.alert=make(.2,func(t,n,f):return signf(sin(TAU*(880.0 if t<.09 else 1320.0)*t))*.16*(1.0 if fmod(t,.1)<.085 else 0.0))
+ sounds.click=make(.035,func(t,n,f):return sin(TAU*1500*t)*exp(-t*120)*.4)
+ sounds.combo=make(.09,func(t,n,f):return sin(TAU*lerpf(660,990,t/.09)*t)*exp(-t*25)*.35)
+ sounds.boom=make(.8,func(t,n,f):return n.call(lerpf(.5,.05,minf(t*3,1)))*exp(-t*4.5)*1.1+sin(f.call(70.0,30.0,t,.2))*exp(-t*6)*.6)
+ sounds.success=make(.55,func(t,n,f):return sin(TAU*[523.0,659.0,784.0,1047.0][mini(int(t/.12),3)]*t)*exp(-fmod(t,.12)*10)*.3)
+ var w=make(2.0,func(t,n,f):return n.call(.06)*.6)
+ w.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ w.loop_end=int(2.0*RATE)
+ wind.stream=w
+ wind.volume_db=-60
+ add_child(wind)
+ for i in 8:
+  var p=AudioStreamPlayer.new()
+  add_child(p)
+  pool.append(p)
+
+# Build a 16-bit mono clip. shape(t, noise(cutoff 0..1), sweep(from,to,t,tau)) returns -1..1.
+func make(length,shape):
+ var low=[0.0] # arrays: GDScript lambdas capture locals by value
+ var phase=[0.0]
+ var data=PackedByteArray()
+ data.resize(int(length*RATE)*2)
+ var noise=func(cut):
+  low[0]+=(rng.randf_range(-1,1)-low[0])*clampf(cut,.01,1.0)
+  return low[0]/maxf(sqrt(cut),.1)
+ var sweep=func(a,b,t,tau):
+  phase[0]+=TAU*lerpf(b,a,exp(-t/tau))/RATE
+  return phase[0]
+ for i in int(length*RATE):
+  var t=float(i)/RATE
+  var edge=minf(1.0,(length-t)*60) # fade the tail to avoid clicks
+  data.encode_s16(i*2,int(clampf(shape.call(t,noise,sweep)*edge,-1,1)*32000))
+ var clip=AudioStreamWAV.new()
+ clip.format=AudioStreamWAV.FORMAT_16_BITS
+ clip.mix_rate=RATE
+ clip.data=data
+ return clip
+
+func play(name,pitch=1.0,volume=0.0):
+ if not sounds.has(name):return
+ for p in pool:
+  if not p.playing:
+   p.stream=sounds[name]
+   p.pitch_scale=pitch*rng.randf_range(.94,1.06)
+   p.volume_db=volume
+   p.play()
+   return
+
+# Wind rises with speed; silent when standing still.
+func set_speed(speed):
+ var k=smoothstep(8.0,48.0,speed)
+ if k<=0.01:
+  if wind.playing:wind.stop()
+  return
+ if not wind.playing:wind.play()
+ wind.volume_db=lerpf(-30,-4,k)
+ wind.pitch_scale=lerpf(.8,1.6,k)
