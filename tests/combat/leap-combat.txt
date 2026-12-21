@@ -1,0 +1,56 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+ORIGIN 0
+CONTACT Jab separation_m=0.416
+PASS jab reaches drone
+PASS confirmed strike opens Pulse
+PASS early Blast links to a dual discharge
+PASS Pulse applies damage once
+PASS both palms extend
+PASS parry opens counter without taking damage
+CONTACT Counter separation_m=0.525
+PASS counter reaches drone
+PASS Counter finishes reflected drone
+PASS finishing camera accent starts
+PASS finisher shell clears and bonus is consumed
+PASS Comet dives from flight
+CONTACT Comet separation_m=0.419
+PASS aerial fist reaches drone
+PASS air intercept hits once
+PASS flight remains active above street
+PASS queued input never retargets an active swing
+PASS dash cancels approach and buffer
+ORIGIN 1
+CONTACT Jab separation_m=0.416
+PASS jab reaches drone
+PASS confirmed strike opens Pulse
+PASS early Blast links to a dual discharge
+PASS Pulse applies damage once
+PASS both palms extend
+PASS parry opens counter without taking damage
+CONTACT Counter separation_m=0.512
+PASS counter reaches drone
+PASS Counter finishes reflected drone
+PASS finishing camera accent starts
+PASS finisher shell clears and bonus is consumed
+PASS Comet dives from flight
+CONTACT Comet separation_m=0.273
+PASS aerial fist reaches drone
+PASS air intercept hits once
+PASS flight remains active above street
+PASS queued input never retargets an active swing
+PASS dash cancels approach and buffer
+CONTACT Jab separation_m=29.591
+PASS a miss cannot earn Pulse
+PASS early guard blocks without a counter
+CONTACT Comet separation_m=5.519
+PASS manual aim never forces an intercept
+PASS guard cancels a dive before impact
+CONTACT Jab separation_m=0.426
+PASS holding guard past the opportunity expires Counter
+CONTACT Jab separation_m=0.418
+PASS Pulse staggers a second drone without duplicate score or damage
+CONTACT Comet separation_m=4.159
+PASS opaque walls block aerial assists and damage
+CONTACT Jab separation_m=0.413
+PASS effects off still hits without hit-stop or particles
+FLOW FAILURES 0
