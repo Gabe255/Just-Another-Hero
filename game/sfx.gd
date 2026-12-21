@@ -4,6 +4,8 @@ const RATE=22050
 var sounds={}
 var pool=[]
 var wind=AudioStreamPlayer.new()
+var music={}
+var intensity=0.0
 var rng=RandomNumberGenerator.new()
 
 func _ready():
@@ -26,6 +28,15 @@ func _ready():
  wind.stream=w
  wind.volume_db=-60
  add_child(wind)
+ for k in ["patrol","action"]:
+  var m=load("res://assets/audio/%s.wav"%k).duplicate()
+  m.loop_mode=AudioStreamWAV.LOOP_FORWARD
+  m.loop_end=int(m.get_length()*m.mix_rate)
+  var mp=AudioStreamPlayer.new()
+  mp.stream=m
+  mp.volume_db=-60
+  add_child(mp)
+  music[k]=mp
  for i in 8:
   var p=AudioStreamPlayer.new()
   add_child(p)
@@ -72,3 +83,12 @@ func set_speed(speed):
  if not wind.playing:wind.play()
  wind.volume_db=lerpf(-30,-4,k)
  wind.pitch_scale=lerpf(.8,1.6,k)
+
+# Two original loops (tools/music.py) crossfaded by how intense things are: 0 calm patrol, 1 fight.
+func set_music(action,dt):
+ intensity=move_toward(intensity,1.0 if action else 0.0,dt*.5)
+ for k in music:
+  var mp=music[k]
+  if not mp.playing:mp.play()
+  var mix=intensity if k=="action" else 1.0-intensity
+  mp.volume_db=linear_to_db(maxf(mix,.001))-14

@@ -699,6 +699,7 @@ func _physics_process(dt):
  tutorial.tick(dt)
  speed_lines.set_amount(smoothstep(30.0,50.0,Vector2(hero.velocity.x,hero.velocity.z).length()))
  sfx.set_speed(hero.velocity.length())
+ sfx.set_music(not incident.info.closed or city.events.active!="",dt)
  if rise_label:
   var rise="RISE" if hero.flying else "JUMP"
   var fly="LAND" if hero.flying else "FLY"
