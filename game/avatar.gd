@@ -199,16 +199,16 @@ func animate(h,dt,boost,carrying):
  if dash>0:gait="Dodge"
  var hz=clampf(.57+speed*.192,.68,2.08)+turbo*.96
  phase=fposmod(phase+dt*hz,1.0)
- var stride_length=minf(.55,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
- var settle=(.024+.062*run+turbo*.048)*stride
+ var stride_length=minf(.55+.22*turbo,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
+ var settle=(.024+.05*run+turbo*.012)*stride
  var drop=settle*(1+.5*cos(phase*TAU*2-1.4))
  var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))
  var roll_angle=-TAU*h.roll/.34 if rolling else 0.0
  rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean,damp)
  rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix,damp)
  var breath=sin(h.clock*1.7)*(1-stride)*(1-air_mix)
- position.y=.9-drop-.42*land-.17*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
- var trunk=-.33*run*stride-.31*turbo*stride-.39*dash-.67*land-.12*brace
+ position.y=.9-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
+ var trunk=-.3*run*stride-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch
  if rolling:trunk=-.43
@@ -249,8 +249,10 @@ func animate(h,dt,boost,carrying):
    knee=2.19
    shoulder=-.98
    elbow=-1.35
-  thigh-=dash*(.82+s*.31)
-  knee+=dash*.99
+  # Dodge: legs split wide in a quick side-step.
+  thigh-=dash*(.42+s*.38)
+  knee+=dash*.55
+  spread+=dash*.35
   shoulder=lerpf(shoulder,-.77,brace)
   elbow=lerpf(elbow,-1.28,brace)
   spread=lerpf(spread,-.34,brace)
