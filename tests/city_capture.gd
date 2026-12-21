@@ -24,6 +24,9 @@ const VIEWS={
  "accident":[Vector3(-1,0,12),Vector3(-.1,0,0),false],
  "idle":[Vector3(0,0,22),Vector3(.02,0,0),false],
  "combat":[Vector3(1.5,0,-9.5),Vector3(-.05,.25,0),false],
+ "dusk":[Vector3(0,0,22),Vector3(.02,0,0),false],
+ "night":[Vector3(0,0,22),Vector3(.02,0,0),false],
+ "night_sky":[Vector3(0,40,30),Vector3(-.35,0,0),true],
  "director":[Vector3(2.6,0,13),Vector3(-.06,.3,0),false],
  "nocturnal":[Vector3(2.6,0,13),Vector3(.1,.3,0),false],
 }
@@ -48,7 +51,7 @@ func capture():
   city.events.clear()
   game.hero.collision_mask=1
   game.hero.bounds=Vector3.ZERO
-  city.data.clock=19*60.0 if view=="apartment" else (22*60.0 if view=="nocturnal" else 15*60.0)
+  city.data.clock=19*60.0 if view=="apartment" else ({"nocturnal":22*60.0,"night":22*60.0,"night_sky":21.5*60.0,"dusk":19*60.0}.get(view,15*60.0))
   if PLACE.has(view):
    city.inside.open(PLACE[view],game.hero)
    city.street(false)

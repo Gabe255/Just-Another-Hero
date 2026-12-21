@@ -209,6 +209,7 @@ func walkers():
 
 func tick(dt,allow_events):
  data.clock+=dt
+ if inside.place=="":block.daylight(data.clock)
  if data.clock>=1440:
   data.clock-=1440
   data.day+=1
@@ -480,8 +481,8 @@ func use():
  return true
 
 func street(show):
- for c in block.get_children():
-  if c is WorldEnvironment:c.environment.ambient_light_energy=.58 if show else .34
+ if show:block.daylight(data.clock)
+ else:block.env.ambient_light_energy=.34
  for c in block.get_children():
   if c is Node3D and not c is Light3D:c.visible=show
  for n in crowd:n.visible=show and n.state!="inside"

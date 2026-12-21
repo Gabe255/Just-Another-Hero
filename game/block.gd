@@ -83,24 +83,75 @@ func vehicle(x,z,paint):
    wheel.rotation.z=PI/2
  return car
 
+var sun:DirectionalLight3D
+var env:Environment
+var sky_mat:ProceduralSkyMaterial
+# Hour keys: [hour, sun pitch, sun colour, sun energy, sky top, horizon, ambient colour, ambient energy, glow]
+const DAY=[
+ [0.0,-35,"8090d0",.22,"070b1d","1b2147","56649e",.52,1.0],
+ [5.0,-12,"ff9d6b",.18,"1a2350","d5806b","69608a",.36,.8],
+ [7.0,-24,"ffd2a0",.62,"5d9be6","f3c9a3","b7c2e8",.5,.55],
+ [12.0,-58,"fffaf0",.88,"3f8ee8","b6dcff","d1ddfa",.6,.45],
+ [17.0,-30,"ffd9a8",.8,"4b8ee0","f6d2a8","cfd2ec",.56,.5],
+ [19.0,-10,"ff8f5a",.5,"34447f","ff9a6a","a98aa8",.44,.75],
+ [20.5,-20,"8c8fd6",.24,"0f1532","5a4a86","5c639e",.5,1.0],
+ [24.0,-35,"8090d0",.22,"070b1d","1b2147","56649e",.52,1.0]]
+
+func daylight(clock_minutes:float):
+ var h=fposmod(clock_minutes/60.0,24.0)
+ var i=0
+ while DAY[i+1][0]<h:i+=1
+ var a=DAY[i]
+ var b=DAY[i+1]
+ var t=smoothstep(a[0],b[0],h)
+ var c=func(k):return Color(a[k]).lerp(Color(b[k]),t)
+ sun.rotation_degrees=Vector3(lerpf(a[1],b[1],t),-28+(h-12)*6,0)
+ sun.light_color=c.call(2)
+ sun.light_energy=lerpf(a[3],b[3],t)
+ sky_mat.sky_top_color=c.call(4)
+ sky_mat.sky_horizon_color=c.call(5)
+ sky_mat.ground_horizon_color=c.call(5)
+ sky_mat.ground_bottom_color=c.call(4).darkened(.5)
+ env.ambient_light_color=c.call(6)
+ env.ambient_light_energy=lerpf(a[7],b[7],t)
+ env.fog_light_color=c.call(5).lerp(c.call(6),.5)
+ env.glow_intensity=lerpf(a[8],b[8],t)
+
 func build():
- var sun=DirectionalLight3D.new()
+ sun=DirectionalLight3D.new()
  add_child(sun)
  sun.rotation_degrees=Vector3(-48,-28,0)
  sun.shadow_enabled=true
  sun.light_energy=.83
  var sky=WorldEnvironment.new()
- sky.environment=Environment.new()
- sky.environment.background_mode=Environment.BG_COLOR
- sky.environment.background_color=Color("91ceff")
- sky.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
- sky.environment.ambient_light_color=Color("d1ddfa")
- sky.environment.ambient_light_energy=0.58
- sky.environment.fog_enabled=true
- sky.environment.fog_light_color=Color("c8d6f2")
- sky.environment.fog_density=.0035
- sky.environment.fog_sky_affect=0.0
+ env=Environment.new()
+ sky.environment=env
+ sky_mat=ProceduralSkyMaterial.new()
+ sky_mat.sun_angle_max=12.0
+ sky_mat.sky_curve=0.12
+ env.background_mode=Environment.BG_SKY
+ env.sky=Sky.new()
+ env.sky.sky_material=sky_mat
+ env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ env.ambient_light_color=Color("d1ddfa")
+ env.ambient_light_energy=0.58
+ env.fog_enabled=true
+ env.fog_light_color=Color("c8d6f2")
+ env.fog_density=.0035
+ env.fog_sky_affect=0.0
+ # Comic punch: filmic tonemap, a little extra saturation, bloom on signs, windows and power energy.
+ env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+ env.tonemap_white=6.0
+ env.adjustment_enabled=true
+ env.adjustment_saturation=1.14
+ env.adjustment_contrast=1.06
+ env.glow_enabled=true
+ env.glow_intensity=.55
+ env.glow_bloom=.04
+ env.glow_hdr_threshold=.9
+ env.glow_blend_mode=Environment.GLOW_BLEND_MODE_SCREEN
  add_child(sky)
+ daylight(1050.0)
  box(self,Vector3(0,-.52,0),Vector3(72,1,72),"8996ac",true)
  box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561")
  add_child(district)
