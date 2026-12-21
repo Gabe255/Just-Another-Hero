@@ -176,11 +176,13 @@ cruise('FlyFast',24,84,2)
 
 ROBBER = r'''
 # Armed robbers: pistol in the right hand (welded to Hand.R). Hand.R x cancels the arm so the barrel stays level.
+def low(p):p['UpperArm.R']=(-10,0,0);p['ForeArm.R']=(-40,0,0);p['Hand.R']=(85,0,0)
+def grab(p):p['UpperArm.R']=(24,-8,0);p['ForeArm.R']=(-4,-34,0);p['Hand.R']=(10,0,-30)
 action('GunIdle')
 for i in range(5):
  f=1+i*18;v=sin(i*pi/2)
  p={'Head':(1*v,0,-2*v),'Spine2':(-1*v,0,0)}
- p['UpperArm.R']=(-12,0,0);p['ForeArm.R']=(-28,0,0);p['Hand.R']=(14,0,0)
+ low(p)
  p['UpperArm.L']=(-2*v,-1,0);p['ForeArm.L']=(-6,0,0)
  both(p,'Foot',lambda s:(0,0,13*s));pose(f,p)
 def aim(p,kick=0):
@@ -194,6 +196,22 @@ for f,d in [(1,0),(24,.6),(48,0)]:
 action('Shoot')
 for f,k in [(1,0),(2,1),(5,.3),(9,0)]:
  p={};aim(p,k);p['Spine2']=(-4*k,0,0);pose(f,p,-2)
+# Draw: hand reaches the holster by frame 7 (game moves the prop GunHolster -> GunHand there), ends in GunIdle.
+action('Draw')
+for f,st in [(1,0),(7,1),(10,2),(16,3)]:
+ p={}
+ if st==1:grab(p)
+ elif st==2:p['UpperArm.R']=(-4,-6,0);p['ForeArm.R']=(-60,-10,0);p['Hand.R']=(70,0,-10)
+ elif st==3:low(p)
+ pose(f,p)
+# Holster: reverse; prop goes GunHand -> GunHolster at frame 10.
+action('Holster')
+for f,st in [(1,3),(6,2),(10,1),(16,0)]:
+ p={}
+ if st==1:grab(p)
+ elif st==2:p['UpperArm.R']=(-4,-6,0);p['ForeArm.R']=(-60,-10,0);p['Hand.R']=(70,0,-10)
+ elif st==3:low(p)
+ pose(f,p)
 action('Surrender')
 for f,a in [(1,0),(8,1),(20,.95),(32,1)]:
  p={'Head':(6*a,0,0),'Spine':(3*a,0,0)}

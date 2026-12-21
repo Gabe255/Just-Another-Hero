@@ -76,12 +76,16 @@ if variant == "Track":
  pipe('milk',[(s*40.6,1,115,.32),(s*41.9,0,108,.32),(s*41.9,-.3,102,.3),(s*40.3,-.5,97.5,.28)],steps=2)
 ''')
 import anims
-# Compact pistol welded to the right hand: grip in the palm, barrel forward when the arm hangs.
-job.before("# Construct", '''assign('22 • Pistol','Hand.R')
-plate('ink',[(-34.2,-3.4,86.8),(-34.2,-7.6,87.6),(-34.2,-8.2,95.2),(-34.2,-3.2,95.2)],(2.6,0,0),.12)
-plate('iron',[(-34.3,-1.4,95),(-34.3,-19.5,95),(-34.3,-19.5,98.6),(-34.3,-1.4,98.6)],(2.8,0,0),.1)
-plate('gun',[(-34.1,-8.2,93.4),(-34.1,-13,93.4),(-34.1,-13,95),(-34.1,-8.2,95)],(2.2,0,0),.2)
-orb('ink',(-32.9,-19.7,97),(.55,.3,.55),8,5)
+# Pistol is a separate prop (game/assets/supporting/Pistol.glb). The rig carries two attach bones:
+# GunHand (in the right fist) and GunHolster (right hip). Parent the prop to either with a BoneAttachment3D.
+job.palette({"leather": ("2a1c15", "Fabric")})
+job.before("# Construct", '''bone('GunHand',(-34.6,-5,94.5),(-34.6,-15,94.5),'Hand.R')
+bone('GunHolster',(-23.5,-1,100.5),(-23.5,-1,90.5),'Hips')
+assign('22 • Holster','Hips')
+plate('leather',[(-25.4,-5.3,99.6),(-25.4,.9,99.6),(-25.4,.9,88.2),(-25.4,-1.4,84.4),(-25.4,-5.3,85.4)],(3.8,0,0),.12)
+plate('leather',[(-22.6,-3.6,98.6),(-22.6,-.4,98.6),(-21.4,-.4,106.4),(-21.4,-3.6,106.4)],(1.2,0,0),.1)
 ''')
+# Bone axes for the prop: Y along the barrel, Z out of the slide top.
+swap("O.object.mode_set(mode='OBJECT')\nrig.show_in_front=False","arm.edit_bones['GunHand'].align_roll(V((0,0,1)))\narm.edit_bones['GunHolster'].align_roll(V((0,-1,0)))\nO.object.mode_set(mode='OBJECT')\nrig.show_in_front=False")
 anims.add(job, anims.ROBBER)
 job.run("robber_" + variant)
