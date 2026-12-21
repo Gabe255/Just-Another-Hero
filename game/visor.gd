@@ -27,6 +27,8 @@ var pips=0
 var flash=0.0
 var hit_at=Vector2.ZERO
 var active=true
+var follow_up=""
+var expires=0.0
 
 func _ready():
  mouse_filter=MOUSE_FILTER_IGNORE
@@ -87,6 +89,13 @@ func update_state(game,objective,point,show_pin,dt):
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""
  navigate(h,point,show_pin)
+ follow_up=""
+ if h.combat.counter_time>0 or h.combat.pulse_time>0:
+  var counter=h.combat.counter_time>0
+  var input="strike" if counter else "blast"
+  var button=game.controls.hint(input) if game.touch_buttons.is_empty() or game.controls.pad>=0 else input.to_upper()
+  follow_up=button+"   /   "+("COUNTER" if counter else "PULSE")
+  expires=h.combat.counter_time/.88 if counter else h.combat.pulse_time/.62
  warning=1
  pips=0
  var battle=game.incident
@@ -174,6 +183,12 @@ func _draw():
   for i in 4:
    slant(target.x-22+i*11,target.y-37,11,7,INK,2)
    slant(target.x-21+i*11,target.y-36,9,5,RED if i<pips else BLUE,2)
+ if follow_up!="":
+  var left=view.x*.5-78.
+  var top=view.y*.5+90.
+  slant(left,top,150,29,INK,9)
+  type_line(HEAD,left+15,top+20,follow_up,15,ICE,132)
+  slant(left,top+27,149*expires,3,ICE,2)
  if warning<.66:
   var a=alert_dir.angle()
   var center=view*.5

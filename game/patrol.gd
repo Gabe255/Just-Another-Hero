@@ -212,23 +212,32 @@ func label(parent,p,size,color="ffffff"):
  l.add_theme_constant_override("outline_size",1 if size<28 else 4)
  return l
 
+var impact_id=0
 func landed(_at,_move):
- visor.contact(hero.camera,_at)
+ hero.combat.confirm(_move)
+ var heavy=_move in ["Launcher","Blast","Pulse","Counter","Comet","Parry"]
+ var effects=hero.controls.cfg.get("effects",true)
+ if effects:visor.contact(hero.camera,_at)
  combo=combo+1 if combo_time>0 else 1
  combo_time=2.4
  controls.vibrate()
- hero.shake=1.0 if _move in ["Launcher","Blast"] else .55
- sfx.play("heavy" if _move in ["Launcher","Blast"] else "hit")
- if combo>=2:sfx.play("combo",1.0+minf(combo,12)*.06,-6)
- # Hit-stop: a few frames of near-freeze sells the impact.
- Engine.time_scale=.12
- # Game-time timer (deterministic): .008/.011 game seconds at 0.12 speed is about 0.07/0.09 s on screen.
- get_tree().create_timer(.011 if _move in ["Launcher","Blast"] else .008).timeout.connect(func():Engine.time_scale=1.0)
+ if effects:hero.shake=1.0 if heavy else .55
+ sfx.play("heavy" if heavy else "hit")
+ if _move=="Parry":sfx.play("combo",1.42,-3)
+ elif combo>=2:sfx.play("combo",1.0+minf(combo,12)*.06,-6)
+ if effects:
+  Engine.time_scale=.12
+  # Timers use game time. Never let an older impact end a newer hit-stop early.
+  impact_id+=1
+  var id=impact_id
+  get_tree().create_timer(.011 if heavy else .008).timeout.connect(func():
+   if id==impact_id:Engine.time_scale=1.0)
  if combo>=2:
   combo_label.text="%d"%combo
   combo_label.scale=Vector2.ONE*1.45
   combo_label.show()
   combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
+  if _move in ["Pulse","Counter","Comet","Launcher"]:combo_sub.text=_move.to_upper()
   combo_sub.show()
 
 # Crime-stopped banner: faster means a better grade and more XP; every 300 XP is a new hero rank.
@@ -435,7 +444,9 @@ func start(origin,resume=false):
  incident.landed.connect(landed)
  incident.destroyed.connect(func(_at):
   sfx.play("boom")
-  hero.shake=1.4)
+  if hero.controls.cfg.get("effects",true):
+   hero.shake=1.12
+   if hero.combat.move in ["Launcher","Pulse","Comet","Counter"]:hero.finish_punch=.32)
  combo=0
  hud_time=6.0
  hint_time=12.0
@@ -576,10 +587,10 @@ func draw_menu():
    reading.add_theme_font_size_override("font_size",reading.get_theme_font_size("font_size")-1)
  if page=="pause" and legend.visible:
   rows[8].text="Tap Boost to toggle. Hold Jump to rise."
-  rows[9].text="Guard as the warning turns blue to parry."
+  rows[9].text="Parry blue, release, then Strike."
  elif page=="pause":
-  rows[5].text="Guard as the red arc turns blue to parry."
-  rows[6].text="Chain three strikes for a launcher."
+  rows[5].text="Guard on blue, release, then Strike."
+  rows[6].text="Strike ×3 launches. Strike + Blast pulses."
   rows[7].text="Fly, then hold Jump to climb."
   rows[8].text=controls.hint("descend")+"   Descend"
   for i in range(5,9):rows[i].modulate=Color("cfe0ff")

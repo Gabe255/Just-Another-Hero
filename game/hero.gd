@@ -14,6 +14,8 @@ var carrying=false
 var hook=Vector3.ZERO
 var length_limit=0.0
 var cable
+const STRIKE_GAP=.94 # Centre to centre, including the drone shell.
+const TARGET_HEIGHT=1.26
 var combat=preload("res://combat.gd").new()
 var fx=preload("res://power_fx.gd").new()
 var landing=0.0
@@ -47,6 +49,7 @@ var foes=func():return []
 var lunge_to=Vector3.ZERO
 var lunge_time=0.0
 var shake=0.0
+var finish_punch=0.0
 var hurt=0.0
 const TUNING=[{"speed":26,"flight":17,"soar":48,"damage":2},{"speed":21,"flight":20,"soar":54,"damage":3}]
 
@@ -78,6 +81,9 @@ func change_outfit(streetwear):
  visual.equip(visual.CIVILIAN if civilian else origin)
  flying=false
  length_limit=0
+ lunge_time=0
+ lunge_to=Vector3.ZERO
+ parry=0
  combat.clear()
  fx.clear()
  guard=false
@@ -100,6 +106,8 @@ func reset():
  camera_lag=Vector2.ZERO
  controls.look=Vector2.ZERO
  camera.fov=68
+ shake=0.0
+ finish_punch=0.0
  fast_vault=false
  state="Ground"
  position=spawn
@@ -111,6 +119,7 @@ func reset():
  if shield:shield.hide()
  pivot.rotation=Vector3(-0.19,0,0)
  guard=false
+ parry=0
  invulnerable=1
  dash_time=0
  jump_buffer=0
@@ -274,12 +283,14 @@ func step(dt):
       velocity.z*=.5
      state="Climb"
  if guard or dash_time>0 or carrying or civilian:lunge_time=0
- if lunge_time>0:
+ if lunge_time>0 and combat.move=="Comet":
+  intercept(dt)
+ elif lunge_time>0:
   lunge_time-=dt
   var gap=lunge_to-position
   gap.y=0
-  if gap.length()>1.4 and lunge_time>0:
-   var pull=gap.normalized()*minf(20.0,(gap.length()-1.3)/maxf(lunge_time,dt))
+  if gap.length()>STRIKE_GAP+.04 and lunge_time>0:
+   var pull=gap.normalized()*minf(20.0,(gap.length()-STRIKE_GAP)/maxf(lunge_time,dt))
    velocity.x=pull.x
    velocity.z=pull.z
   else:
@@ -317,8 +328,11 @@ func step(dt):
  if Input.is_action_just_pressed("blast"): request="blast"
  elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
  controls.mouse_strike=false
- if request!="" and not (civilian or dash_time>0 or guard or carrying):aim_at_foe(request)
- var fire=combat.step(dt,request,civilian or dash_time>0 or guard or carrying)
+ var busy=civilian or dash_time>0 or carrying
+ var aerial=flying or (not is_on_floor() and state in ["Air","Glide","Jump"])
+ var fire=combat.step(dt,request,busy or guard,aerial,guard and not busy)
+ # Resolve the target on the first frame of the committed move. Queuing cannot steer a live swing.
+ if combat.started:aim_at_foe("blast" if combat.ranged() else "strike")
  if lunge_to!=Vector3.ZERO and combat.move!="":
   var face=lunge_to-position
   visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-face.x,-face.z),1-exp(-dt*30))
@@ -326,8 +340,8 @@ func step(dt):
   visual.rotation.y=lerp_angle(visual.rotation.y,pivot.rotation.y,1-exp(-dt*26))
  visual.animate(self,dt,boost,carrying)
  if fire:
-  cue.emit("blast" if combat.move=="Blast" else "swing")
-  attack.emit("blast" if combat.move=="Blast" else "strike")
+  cue.emit("blast" if combat.ranged() else "swing")
+  attack.emit("blast" if combat.ranged() else "strike")
  fx.tick(self,dt)
  cable.visible=length_limit>0
  if cable.visible:
@@ -341,31 +355,56 @@ func step(dt):
  shake=move_toward(shake,0,dt*5)
  var pace=smoothstep(7.0,24.0,horizontal.length())
  var rush=smoothstep(26.0,50.0,horizontal.length()) # extra punch only above sprint speed
- camera.fov=lerpf(camera.fov,68+10*pace+12*rush,1-exp(-dt*6))
+ # Small optical push on a finishing blow. Keep stick control and spring-arm collision live.
+ finish_punch=maxf(0,finish_punch-dt) if cfg.get("effects",true) else 0.
+ var push=5.5*sin(PI*finish_punch/.32)
+ camera.fov=lerpf(camera.fov,68+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
  arm.spring_length=lerpf(arm.spring_length,4.35+.7*pace,1-exp(-dt*7))
 
-# Strike magnet: snap toward the nearest enemy in reach so touch players don't have to line up.
+# Pull the torso toward the target in three dimensions. Movement still goes through
+# move_and_slide, with a short braking phase to prevent overshooting during windup.
+func intercept(dt):
+ lunge_time=maxf(0,lunge_time-dt)
+ var gap=lunge_to-position-Vector3.UP*TARGET_HEIGHT
+ var flat=Vector3(gap.x,0,gap.z)
+ var remaining=gap-flat.normalized()*minf(STRIKE_GAP,flat.length())
+ if lunge_time<=0 or remaining.length()<.12:
+  velocity=Vector3.ZERO
+  lunge_time=0
+ else:
+  velocity=(remaining/maxf(lunge_time,dt)).limit_length(25.)
+
 func aim_at_foe(kind):
  lunge_to=Vector3.ZERO
- combat.next_hold=0.0
+ lunge_time=0
+ combat.hold=0
  if not controls.cfg.assists.get("combat targeting",true):return
- var reach=18.0 if kind=="blast" else 7.0
+ var dive=combat.move=="Comet"
+ var reach=18.0 if kind=="blast" else (9.0 if dive else 7.0)
  var aim=-pivot.global_basis.z
  var best=reach
  for p in foes.call():
-  var gap=p-position
-  gap.y=0
+  var gap=p-position-Vector3.UP
+  if not dive and kind=="strike" and absf(gap.y)>2.6:continue
   var d=gap.length()
-  if d>reach or (d>2.5 and gap.normalized().dot(aim)< -.2):continue
-  if d<best and not ray(position+Vector3.UP*1.35,p):
+  var cone=.12 if kind=="blast" else -.2
+  if d>3.0 and gap.normalized().dot(aim)<cone:continue
+  if d<=best and not ray(position+Vector3.UP*1.35,p):
    best=d
    lunge_to=p
- if lunge_to!=Vector3.ZERO:
-  lock=lunge_to
-  lock_time=4.0
- if lunge_to!=Vector3.ZERO and kind!="blast" and best>1.6:
-  lunge_time=clampf((best-1.3)/18.0,.03,.32)
-  if best>2.8:combat.next_hold=lunge_time # already in punching range: slide in without delaying the swing
+ if lunge_to==Vector3.ZERO:return
+ lock=lunge_to
+ lock_time=4.0
+ if kind=="blast":return
+ var flat=Vector2(position.x-lunge_to.x,position.z-lunge_to.z).length()
+ if dive:
+  var climb=lunge_to.y-position.y-TARGET_HEIGHT
+  var travel=Vector2(maxf(0,flat-STRIKE_GAP),climb).length()
+  lunge_time=clampf(travel/23.,.04,.36)
+  combat.hold=lunge_time
+ elif flat>STRIKE_GAP+.04:
+  lunge_time=clampf((flat-STRIKE_GAP)/18.0,.042,.35)
+  if best>2.8:combat.hold=lunge_time
 
 # Follow the locked foe as it moves and ease the camera round to keep it in view; looking around yourself wins.
 func track_lock(dt,look):

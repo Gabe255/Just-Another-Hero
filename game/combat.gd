@@ -1,10 +1,13 @@
 extends RefCounted
-## One buffered press, separate anticipation, contact and recovery for each move.
+## One buffered press. Each move owns its windup, contact tick, recovery and lead hand.
 const MOVES = {
  "Jab": [.065, .24, "L"],
  "Cross": [.083, .29, "R"],
  "Launcher": [.12, .43, "L"],
- "Blast": [.06, .45, "R"]
+ "Blast": [.06, .45, "R"],
+ "Pulse": [.105, .43, "R"],
+ "Counter": [.068, .32, "R"],
+ "Comet": [.092, .34, "R"]
 }
 const CHAIN = ["Jab","Cross","Launcher"]
 var move := ""
@@ -14,8 +17,10 @@ var window := 0.0
 var buffered := ""
 var buffer_time := 0.0
 var contacted := false
-var hold := 0.0 # pauses the swing while the hero dashes in
-var next_hold := 0.0
+var hold := 0.0
+var started := false
+var pulse_time := 0.0
+var counter_time := 0.0
 
 func clear():
  move = ""
@@ -26,50 +31,77 @@ func clear():
  buffer_time = 0
  contacted = false
  hold = 0.0
- next_hold = 0.0
+ started = false
+ pulse_time = 0
+ counter_time = 0
+
+func confirm(action: String):
+ if action=="Parry":
+  counter_time=.88
+ elif action in ["Jab","Cross","Comet"]:
+  pulse_time=.62
+
+func ranged() -> bool:
+ return move in ["Blast","Pulse"]
 
 func hand() -> String:
  return MOVES[move][2] if move!="" else "R"
 
 func extension() -> float:
- if move=="": return 0
+ if move=="":return 0
  var hit: float = MOVES[move][0]
  var finish: float = MOVES[move][1]
  return smoothstep(0,hit,elapsed)*(1.0-smoothstep(hit+.055,finish,elapsed))
 
-# 0..1 pull-back before the fist flies; peaks halfway to contact.
 func windup() -> float:
- if move=="" or contacted: return 0.0
+ if move=="" or contacted:return 0.0
  return sin(PI*clampf(elapsed/MOVES[move][0],0,1))*.9+(.1 if hold>0 else 0.0)
 
-func step(dt: float, request: String, cancel: bool) -> bool:
+func begin(request: String, aerial: bool):
+ started=true
+ if request=="blast":
+  move="Pulse" if pulse_time>0 else "Blast"
+  chain=0
+ elif counter_time>0:
+  move="Counter"
+  chain=0
+ elif aerial and chain==0:
+  move="Comet"
+  chain=1
+ else:
+  move=CHAIN[chain]
+  chain=(chain+1)%CHAIN.size()
+ window=.66 if chain else 0.0
+ contacted=false
+ pulse_time=0
+ counter_time=0
+ buffer_time=0
+ buffered=""
+
+func step(dt: float, request: String, cancel: bool, aerial=false, guarding=false) -> bool:
+ started=false
+ counter_time=maxf(0,counter_time-dt)
+ pulse_time=maxf(0,pulse_time-dt)
  if cancel:
+  var remaining=counter_time if guarding else 0.0
   clear()
+  counter_time=remaining
   return false
- window -= dt
- if window<=0: chain=0
- buffer_time -= dt
+ if hold<=0:window-=dt
+ if window<=0:chain=0
+ buffer_time-=dt
  if request!="":
   buffered=request
   buffer_time=.18
  if move!="":
-  if hold>0: hold -= dt
-  else: elapsed += dt
-  if elapsed>=MOVES[move][1]:
-   move=""
+  if hold>0:hold=maxf(0,hold-dt)
+  else:elapsed+=dt
+  # A confirmed hit may flow into the alternate finisher during recovery.
+  var link=buffer_time>0 and buffered=="blast" and pulse_time>0 and elapsed>=MOVES[move][0]+.067
+  if elapsed>=MOVES[move][1] or link:move=""
  if move=="" and buffer_time>0:
-  if buffered=="blast":
-   move="Blast"
-   chain=0
-  else:
-   move=CHAIN[chain]
-   chain=(chain+1)%CHAIN.size()
-   window=.66
+  begin(buffered,aerial)
   elapsed=dt
-  hold=next_hold
-  next_hold=0.0
-  contacted=false
-  buffer_time=0
  if move!="" and not contacted and elapsed>=MOVES[move][0]:
   contacted=true
   return true
