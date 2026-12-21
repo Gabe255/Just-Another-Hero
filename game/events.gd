@@ -130,6 +130,7 @@ func start_robbery():
  robber.state="flee"
  robber.say("OUT OF MY WAY!",2.5)
  gun=robber.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
+ robber.set_meta("armed",true)
  clerk=person(321,"Mr. Okafor",Vector3(-11.3,0,-1.2))
  clerk.state="react"
  clerk.timer=1e9
@@ -173,6 +174,7 @@ func robbery_down():
   keep(prop)
   gun.queue_free()
   gun=null
+  robber.remove_meta("armed")
  bag=keep(city.block.box(self,robber.position+Vector3(.6,.18,0),Vector3(.5,.36,.32),"3a7a3a"))
  city.block.tag(bag,Vector3(0,.55,0),"$","9cff6a").pixel_size=.006
  time=0
@@ -376,7 +378,7 @@ func tick_villain(dt):
  if villain==null:return
  var v=VILLAINS[villain_name]
  var to_hero=city.hero.position-villain.position
- villain.rotation.y=atan2(-to_hero.x,-to_hero.z)
+ villain.rotation.y=lerp_angle(villain.rotation.y,atan2(-to_hero.x,-to_hero.z),1-exp(-dt*7))
  villain_timer-=dt
  if villain_timer<=0:
   villain_timer=randf_range(3.2,4.6)

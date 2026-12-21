@@ -188,6 +188,10 @@ func animate(dt,v):
   if state=="flee":
    shoulder=(.9*cos(TAU*t))*stride
    elbow=-1.3
+  if has_meta("armed") and s==-1 and state in ["flee","wait"]:
+   # Gun hand: held low while running, raised at the hero when cornered.
+   shoulder=-1.45 if state=="wait" else -.45
+   elbow=-.12 if state=="wait" else -.7
   if state=="talk":
    # Talking hands.
    shoulder=-.35+.18*sin(clock*3.1+s*1.7)
