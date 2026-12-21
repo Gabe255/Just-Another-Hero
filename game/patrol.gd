@@ -151,6 +151,7 @@ func _ready():
  footer=label(panel,Vector2(32,528),14,"a8bcdf")
  if OS.has_feature("web") and OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args(): make_touch()
  Input.joy_connection_changed.connect(connection)
+ if lite():lighten(self)
  get_viewport().scaling_3d_scale=profile.data.resolution
  menu("select")
  if testing:
@@ -674,3 +675,14 @@ func _physics_process(dt):
   hints.text="%s Jump    %s Sprint    %s Assist / change    %s Phone    %s Pause" % [c.hint("jump"),c.hint("boost"),c.hint("use"),c.hint("phone"),c.hint("pause")]
   return
  hints.text="%s Jump / rise    %s Flight    %s Down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]
+
+static func lite():return OS.has_feature("web") or "--lite" in OS.get_cmdline_user_args()
+
+# Browser/iPad budget: small things vanish with distance (a bin at 30 m, a car at 60, towers stay).
+func lighten(node):
+ for g in node.find_children("*","GeometryInstance3D",true,false):
+  if hero.is_ancestor_of(g):continue
+  var b=g.global_transform.basis
+  var size=(g.get_aabb().size*b.get_scale()).length()
+  g.visibility_range_end=clampf(size*9.0,30.0,220.0)
+  g.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

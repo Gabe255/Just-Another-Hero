@@ -121,7 +121,7 @@ func build():
  sun=DirectionalLight3D.new()
  add_child(sun)
  sun.rotation_degrees=Vector3(-48,-28,0)
- sun.shadow_enabled=not OS.has_feature("web") # browser/iPad WebGL can't afford real-time shadows
+ sun.shadow_enabled=not preload("res://patrol.gd").lite() # browser/iPad WebGL can't afford real-time shadows
  sun.light_energy=.83
  var sky=WorldEnvironment.new()
  env=Environment.new()
@@ -145,7 +145,7 @@ func build():
  env.adjustment_enabled=true
  env.adjustment_saturation=1.14
  env.adjustment_contrast=1.06
- env.glow_enabled=not OS.has_feature("web")
+ env.glow_enabled=not preload("res://patrol.gd").lite()
  env.glow_intensity=.55
  env.glow_bloom=.04
  env.glow_hdr_threshold=.9
