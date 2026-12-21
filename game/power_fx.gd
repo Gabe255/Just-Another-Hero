@@ -67,6 +67,25 @@ func spark(a: Vector3,b: Vector3,width: float,seed_value: float,scatter: float):
   strip(last,next,width,width*.65,WHITE,CYAN)
   last=next
 
+# Cuffs follow the live hand bones. Segmented rings distinguish armor from the energy suit.
+func cuff(h,side,radius,clockwise):
+ var palm=h.visual.hand(side)
+ var axis=(palm-h.visual.joint("ForeArm."+side)).normalized()
+ var a=axis.cross(h.visual.global_basis.x).normalized()
+ var b=axis.cross(a)
+ var start=h.clock*clockwise*9.
+ for j in 16:
+  if h.origin==1 and j%4==3:continue
+  var t=start+TAU*j/16
+  var radial=a*cos(t)+b*sin(t)
+  var next=a*cos(t+TAU/16)+b*sin(t+TAU/16)
+  var point=palm+radial*radius
+  var end=palm+next*radius
+  strip(point,end,.033,.032,BLUE,CYAN)
+  strip(point,end,.011,.009,WHITE,WHITE)
+  if j%4==0:
+   strip(point,point+axis*.19,.022,0,WHITE,FADE)
+
 func tick(h,dt):
  lines.clear_surfaces()
  active=false
@@ -107,6 +126,10 @@ func tick(h,dt):
   var time=floor(h.clock*22)
   var back=h.visual.global_basis.z
   for side in ["L","R"]:
+   if h.combat.move=="Pulse":
+    cuff(h,side,.115+.12*h.combat.extension(),1 if side=="L" else -1)
+   elif side=="R" and (h.combat.counter_time>0 or h.combat.move in ["Comet","Counter"]):
+    cuff(h,side,.16+.075*h.combat.extension(),1)
    var foot=h.visual.joint("Foot."+side)
    var palm=h.visual.hand(side)
    if h.origin==1 and (h.flying or fast):

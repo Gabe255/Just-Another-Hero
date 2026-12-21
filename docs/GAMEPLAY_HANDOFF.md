@@ -131,3 +131,11 @@ export PATROL_CAPTURE="$(mktemp -d)"
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --resolution 832x468 --script "$PWD/tests/performance_reel.gd"
 ffmpeg -framerate 30 -i "$PATROL_CAPTURE/%04d.png" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$PATROL_CAPTURE/motion.mp4"
 ```
+
+## Map integration
+
+See [the environment handoff](MAP_HANDOFF.md) for the Westbrook passages, rooftop collision, kit import contract, district landmarks and native test evidence on `dev/map-overhaul`. Merge through review with Claude's integration branch. Keep the existing gameplay and hero assets.
+
+## Combat flow
+
+[Controls, timing, combat captures and validation](../tests/combat/README.md) for `dev/combat-flow`. The attack signal still emits `strike` or `blast`. Resolve the move name from `hero.combat.move` and call the existing landed handler only after a confirmed hit. Parry is a separate confirmed event. Attack targeting now commits when a buffered move actually starts. Keep Claude's traversal changes when integrating, including sprint leaps and overhang recovery.

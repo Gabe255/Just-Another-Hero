@@ -1,5 +1,6 @@
 extends Node3D
 # Prototype collision and street simulation.
+var borough=preload("res://borough.gd").new()
 var district=preload("res://westbrook.gd").new()
 var districts=preload("res://districts.gd").new()
 const NAVY="172343"
@@ -50,26 +51,7 @@ func at_booth(hero):
  return hero.position.distance_to(Vector3(-3,0,15))<2.35 and hero.is_on_floor() and not hero.flying and not carried
 
 func vehicle(x,z,paint):
- var car=box(self,Vector3(x,.53,z),Vector3(1.9,.65,3.9),paint)
- box(car,Vector3(0,.62,0),Vector3(1.71,.63,2.15),NAVY)
- box(car,Vector3(0,.95,0),Vector3(1.73,.09,2.17),paint)
- for side in [-1,1]:
-  box(car,Vector3(side*.86,.61,0),Vector3(.055,.65,.1),paint)
-  box(car,Vector3(0,-.21,side*1.96),Vector3(1.84,.16,.05),NAVY)
-  for end in [-1,1]:
-   box(car,Vector3(side*.65,.12,end*1.96),Vector3(.44,.17,.05),"ffedc9" if end==sign(x) else "ed253f")
-   var wheel=MeshInstance3D.new()
-   wheel.mesh=CylinderMesh.new()
-   wheel.mesh.top_radius=.34
-   wheel.mesh.bottom_radius=.34
-   wheel.mesh.height=.24
-   wheel.mesh.radial_segments=14
-   wheel.material_override=StandardMaterial3D.new()
-   wheel.material_override.albedo_color=Color("15182b")
-   car.add_child(wheel)
-   wheel.position=Vector3(side*.89,-.19,end*1.19)
-   wheel.rotation.z=PI/2
- return car
+ return borough.vehicle(self,x,z,paint)
 
 var sun:DirectionalLight3D
 var env:Environment
@@ -87,6 +69,8 @@ const DAY=[
 
 func daylight(clock_minutes:float):
  var h=fposmod(clock_minutes/60.0,24.0)
+ borough.lighting(h)
+ districts.set_time(clock_minutes)
  var i=0
  while DAY[i+1][0]<h:i+=1
  var a=DAY[i]
@@ -106,7 +90,13 @@ func daylight(clock_minutes:float):
  env.glow_intensity=lerpf(a[8],b[8],t)
 
 func build():
+ add_child(borough)
+ district.kit=borough
+ district.srgb=true
  sun=DirectionalLight3D.new()
+ sun.directional_shadow_max_distance=78
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+ sun.shadow_bias=.046
  add_child(sun)
  sun.rotation_degrees=Vector3(-48,-28,0)
  sun.shadow_enabled=not preload("res://patrol.gd").lite() # browser/iPad WebGL can't afford real-time shadows
@@ -125,14 +115,14 @@ func build():
  env.ambient_light_energy=0.58
  env.fog_enabled=true
  env.fog_light_color=Color("c8d6f2")
- env.fog_density=.0035
+ env.fog_density=.00215
  env.fog_sky_affect=0.0
  # Comic punch: filmic tonemap, a little extra saturation, bloom on signs, windows and power energy.
  env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
  env.tonemap_white=6.0
  env.adjustment_enabled=true
- env.adjustment_saturation=1.14
- env.adjustment_contrast=1.06
+ env.adjustment_saturation=1.09
+ env.adjustment_contrast=1.03
  env.glow_enabled=not preload("res://patrol.gd").lite()
  env.glow_intensity=.55
  env.glow_bloom=.04
@@ -140,16 +130,15 @@ func build():
  env.glow_blend_mode=Environment.GLOW_BLEND_MODE_SCREEN
  add_child(sky)
  daylight(1050.0)
- box(self,Vector3(0,-.52,0),Vector3(72,1,72),"8996ac",true)
- box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561")
+ borough.masonry(box(self,Vector3(0,-.52,0),Vector3(72,1,72),"8996ac",true),"b9b9bc",3)
+ borough.masonry(box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561"),"43475c",2)
  add_child(district)
  for s in [-1,1]:
   box(self,Vector3(s*8,.01,0),Vector3(.16,.02,70),"ffc55e")
   for i in range(7):
    var z=i*10-30
    var height=9+(i*7+3*s+12)%17
-   var x=s*19
-   box(self,Vector3(x,height*.5,z),Vector3(13,height,9.8),["42628e","ba6372","635b92","277989"][i%4],true)
+   borough.shell(self,s,i,z,height)
    district.frontage(s,i,z,height)
   parked.append(vehicle(s*7.6,14,"984ad8"))
   for z in [-25,9,30]:
@@ -162,6 +151,7 @@ func build():
   box(self,Vector3(0,.4 if i==1 else .64,8*i),Vector3(4,.8 if i==1 else 1.28,.5),"ff8159",true)
   box(self,Vector3(0,.83 if i==1 else 1.31,8*i),Vector3(4,.08,.5),"ffdf75")
  box(self,Vector3(0,5,-33),Vector3(22,10,6),"435681",true)
+ borough.dress(district)
  district.finish(self)
  districts.build(self)
  add_child(districts)

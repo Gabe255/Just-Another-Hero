@@ -384,7 +384,7 @@ func tick_villain(dt):
   if to_hero.length()<16 and clear_shot():
    streak(villain.position+Vector3.UP*.4,city.hero.position+Vector3.UP*.9,v.color)
    if city.hero.guard and city.hero.parry>0:
-    city.hero.fx.bolt(city.hero.visual.hand("L"),villain.position,true)
+    city.hero.fx.bolt(city.hero.visual.hand("L"),villain.position,city.hero.origin==0)
     villain_hit("counter")
     return
    city.hero.hit(v.bolt)
@@ -407,8 +407,10 @@ func villain_hit(kind):
   var cone=.12 if h.controls.cfg.assists.get("combat targeting",true) else .94
   if delta.length()>18 or (delta.length()>3 and delta.normalized().dot(-h.pivot.global_basis.z)<cone):return false
   h.fx.bolt(h.visual.hand("R"),villain.position,h.origin==0)
- city.game.landed(villain.position+Vector3.UP*.4,"Blast" if kind=="blast" else city.hero.combat.move)
- villain_hp-=1
+  if h.combat.move=="Pulse":h.fx.bolt(h.visual.hand("L"),villain.position,h.origin==0)
+ var action="Parry" if kind=="counter" else h.combat.move
+ city.game.landed(villain.position+Vector3.UP*.4,action)
+ villain_hp=maxi(0,villain_hp-(2 if action in ["Pulse","Counter"] else 1))
  var v=VILLAINS[villain_name]
  if villain_hp<=0:
   city.data.villains_beaten=int(city.data.get("villains_beaten",0))+1
