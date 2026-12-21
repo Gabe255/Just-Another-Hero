@@ -21,6 +21,26 @@ const LINES={
  "Gold Standard":"Always a pleasure, Westbrook!",
  "Rubberband":"Just stretching my legs. All the way across town."
 }
+const SOCIAL={
+ "Daybreak":["Keep your feet on the ground, even when you can fly.","A good hero knows when to ask for help.","You've been showing up. That matters more than a perfect record."],
+ "Echo":["Hey. New face on the circuit?","We should compare playlists sometime.","You bring a good rhythm to this city."],
+ "Overkill":["NEW HERO! Welcome to the team!","We make a pretty good team!","Whatever comes next, we've got your back!"],
+ "Flashpoint":["Nice suit. Does it come with free parking?","You again? This city's getting suspiciously small.","You're alright. Don't tell anyone I said that."],
+ "Frostbite":["Another rookie? Let's see what you've got.","You're getting quicker. I'll give you that.","One day we'll settle who's faster."],
+ "Astra":["Nice to see someone paying attention down here.","Things feel a little lighter with another hero around.","I trust your judgment. That's not something I say often."],
+ "Gold Standard":["Welcome to the spotlight. Try not to stare at it.","People are starting to notice your work.","You're earning a good name. Keep it honest."],
+ "Rubberband":["Hey! No pressure. I already stretched the welcome banner.","Look at us, stretching the definition of teamwork.","If you need backup, I'm flexible."]
+}
+const GROUP_CHAT={
+ "Daybreak":["Remember to check on the neighborhood, not just the headlines.","Take breaks. No one can be everywhere at once."],
+ "Echo":["Patrol playlist is officially a work in progress.","The Strip sounds different after dark."],
+ "Overkill":["Check-in! Everyone doing alright?","Today's goal: help people and remember lunch!"],
+ "Flashpoint":["I was late to my own portal. Don't ask.","Who keeps stealing my parking spot? I don't even own a car."],
+ "Frostbite":["Anyone up for a friendly race someday?","Clear skies. Good day to practice traversal."],
+ "Astra":["The park is peaceful today.","Taking the scenic route for a change."],
+ "Gold Standard":["Central's looking lively. Thanks to the volunteers.","Remember, the people matter more than the cameras."],
+ "Rubberband":["I've got a very flexible schedule.","My stretch goals have stretch goals."]
+}
 var city
 var partners={}
 var assigned=""
@@ -263,3 +283,80 @@ func portal(at):
  var tween=create_tween()
  tween.tween_property(ring,"scale",Vector3.ONE*.02,.5)
  tween.tween_callback(ring.queue_free)
+
+# Save only plain JSON data. No node references or identity links are serialized.
+func relationship(who):
+ if not partners.has(who):return {}
+ var raw=city.data.hero_relationships.get(who,{})
+ var r=raw if raw is Dictionary else {}
+ for key in ["trust","talks","teamups","last_day"]:
+  if not r.get(key,0) is int and not r.get(key,0) is float:r[key]=0
+  else:r[key]=maxi(0,int(r.get(key,0)))
+ r.trust=mini(100,r.trust)
+ city.data.hero_relationships[who]=r
+ return r
+
+func relationship_title(who):
+ var r=relationship(who)
+ var trust=int(r.get("trust",0))
+ if trust>=60:return "Trusted ally" if who!="Frostbite" else "Respected rival"
+ if trust>=25:return "Teammate"
+ if int(r.get("talks",0))>0 or int(r.get("teamups",0))>0:return "Acquainted"
+ return "Not met"
+
+func nearby_contact():
+ if not visible or city.inside.place!="" or city.hero.carrying:return ""
+ var nearest=""
+ var distance=2.8
+ for entry in ROSTER:
+  var p=partners[entry.name]
+  if p.state!="patrol" or p.actor.tier>=2:continue
+  var d=p.actor.position.distance_to(city.hero.position)
+  if d<distance:
+   distance=d
+   nearest=entry.name
+ return nearest
+
+func converse(who):
+ if not partners.has(who):return ""
+ # Ordinary civilian small talk cannot expose the hero's private identity.
+ if city.hero.civilian:return "Hey there. Hope you're having a good day."
+ var r=relationship(who)
+ var line=SOCIAL[who][0 if r.trust<10 else (1 if r.trust<25 else 2)]
+ if r.talks==0 or r.last_day!=int(city.data.day):
+  r.trust=mini(100,r.trust+5)
+  r.talks+=1
+  r.last_day=int(city.data.day)
+  city.game.save()
+ return line
+
+func record_teamup(who):
+ if not partners.has(who):return
+ var r=relationship(who)
+ r.teamups+=1
+ r.trust=mini(100,r.trust+10)
+ # Caller saves the completed incident and relationship atomically.
+
+func relationship_lines():
+ var lines=[]
+ for entry in ROSTER:
+  var who=entry.name
+  var r=relationship(who)
+  lines.append("%s / %s / %d trust"%[who,relationship_title(who),r.trust])
+ return lines
+
+func chat_lines():
+ var lines=[]
+ for i in ROSTER.size():
+  var who=ROSTER[i].name
+  var pool=GROUP_CHAT[who]
+  lines.append(who+": "+pool[posmod(int(city.data.day)+i,pool.size())])
+ for incident in city.data.event_history.slice(0,2):
+  if not incident is Dictionary:continue
+  if incident.get("result","")!="success":continue
+  var who=str(incident.get("resolver","player"))
+  if who!="player" and partners.has(who):
+   lines.append(who+": Finished a neighborhood request. All sorted.")
+  elif partners.has(str(incident.get("assistant",""))):
+   lines.append(str(incident.assistant)+": Nice teamwork on that last call.")
+ return lines

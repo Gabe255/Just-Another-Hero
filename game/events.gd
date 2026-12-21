@@ -81,7 +81,9 @@ func finish(result,line,resolver="player"):
  last_kind=active
  last_result=result
  var rep=city.game.profile.data
- if result=="success" and resolver=="player":rep.rep+=1
+ if result=="success" and resolver=="player":
+  rep.rep+=1
+  if assistant_name!="":city.hero_network.record_teamup(assistant_name)
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
  city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver})

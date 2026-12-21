@@ -17,7 +17,7 @@ var think=0.0
 var walk_light=false
 var jordan_hour=-1
 var hero_network=preload("res://hero_network.gd").new()
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{}}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"hero_relationships":{}}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -405,6 +405,11 @@ func find_prompt():
   action="jordan"
   target_npc=jordan
   return
+ var nearby_partner=hero_network.nearby_contact()
+ if nearby_partner!="":
+  prompt="Talk / "+nearby_partner
+  action="partner:"+nearby_partner
+  return
  for n in crowd:
   if n.tier==0 and n.state!="inside" and n.state!="flee" and hero.position.distance_to(n.position)<1.7:
    prompt="Talk   /   "+n.id
@@ -416,6 +421,12 @@ func use():
  if action=="":return false
  if action=="event":
   events.use(hero)
+  return true
+ if action.begins_with("partner:"):
+  var who=action.trim_prefix("partner:")
+  if hero_network.nearby_contact()==who:
+   var line=hero_network.converse(who)
+   game.dialog(who.to_upper(),[line],["Back to patrol"],func(_i,_a):game.menu(""))
   return true
  if action.begins_with("enter:"):
   var id=action.get_slice(":",1)
@@ -527,13 +538,29 @@ func hero_link(page=0):
  var lines=hero_network.status_lines()
  var page_count=maxi(1,ceili(float(lines.size())/4.0))
  var current=posmod(page,page_count)
- var options=["Request backup","Next page","Back to CityWatch"]
+ var options=["Request backup","Next page","Relationships","Group chat","Back to CityWatch"]
  game.dialog("HEROLINK",lines.slice(current*4,current*4+4),options,func(_i,a):
   if a=="Request backup":
    game.notify(hero_network.request())
    hero_link(current)
   elif a=="Next page":hero_link(current+1)
+  elif a=="Relationships":hero_contacts()
+  elif a=="Group chat":hero_chat()
   else:game.menu("phone"))
+
+func hero_contacts(page=0):
+ var lines=hero_network.relationship_lines()
+ var current=posmod(page,maxi(1,ceili(float(lines.size())/4.0)))
+ game.dialog("HERO RELATIONSHIPS",lines.slice(current*4,current*4+4),["Next page","Back to HeroLink"],func(_i,a):
+  if a=="Next page":hero_contacts(current+1)
+  else:hero_link())
+
+func hero_chat(page=0):
+ var lines=hero_network.chat_lines()
+ var current=posmod(page,maxi(1,ceili(float(lines.size())/4.0)))
+ game.dialog("HEROLINK GROUP CHAT",lines.slice(current*4,current*4+4),["Next page","Back to HeroLink"],func(_i,a):
+  if a=="Next page":hero_chat(current+1)
+  else:hero_link())
 
 func incident_archive():
  var lines=news()
