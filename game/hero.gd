@@ -21,6 +21,13 @@ var camera_lag=Vector2.ZERO
 var dash_side=0.0
 var bank=0.0
 var fast_vault=false
+var vault_time=0.0 # traversal pose timers read by avatar.gd
+var mantle_time=0.0
+var climbing=false
+var wall_run=0.0 # seconds spent on the current wall
+var wall_side=0.0
+var lock=Vector3.ZERO # soft lock-on: the foe you last attacked
+var lock_time=0.0
 var flying=false
 var state="Ground"
 var grace=0.0
@@ -80,6 +87,11 @@ func change_outfit(streetwear):
 func reset():
  lunge_time=0
  lunge_to=Vector3.ZERO
+ vault_time=0
+ mantle_time=0
+ lock_time=0
+ climbing=false
+ wall_run=0
  visual.reset_pose()
  combat.clear()
  fx.clear()
@@ -132,6 +144,7 @@ func step(dt):
  look*=cfg.camera*(cfg.flight if flying else 1.0)
  pivot.rotation.y-=look.x
  pivot.rotation.x=clamp(pivot.rotation.x-look.y,-1.12,0.75)
+ track_lock(dt,look)
  bank=lerpf(bank,clampf(-look.x/dt*.16,-.38,.38),1-exp(-7*dt))
  var stick=(Input.get_vector("left","right","forward","back",cfg.deadzone)+controls.touch).limit_length()
  var dir=Vector3(stick.x,0,stick.y).rotated(Vector3.UP,pivot.rotation.y)
@@ -145,6 +158,8 @@ func step(dt):
  landing=max(0.0,landing-dt)
  invulnerable-=dt
  roll-=dt
+ vault_time-=dt
+ mantle_time-=dt
  parry-=dt
  if Input.is_action_just_pressed("guard"): parry=0.2
  guard=not civilian and Input.is_action_pressed("guard")
@@ -197,7 +212,10 @@ func step(dt):
  elif jump_buffer>0 and grace>0:
   landing=0
   roll=0
-  velocity.y=10
+  # Sprint jumps go higher and carry forward momentum.
+  var sprint=smoothstep(9.0,tuning.speed,horizontal.length()) if not civilian else 0.0
+  velocity.y=10+1.6*sprint
+  velocity+=horizontal.normalized()*3.0*sprint
   grace=0
   jump_buffer=0
   state="Jump"
@@ -215,23 +233,45 @@ func step(dt):
    var low=position+Vector3.UP*0.42
    var high=position+Vector3.UP*1.55
    var obstacle=ray(low,low+ahead)
-   if obstacle and not ray(high,high+ahead):
+   var top=position+Vector3.UP*2.6
+   # While climbing, a window gap is not the top: keep climbing until the wall above is clear too.
+   if obstacle and not ray(high,high+ahead) and not (climbing and ray(top,top+ahead)):
     var tall=not ray(low+Vector3.UP*0.5,low+Vector3.UP*0.5+ahead).is_empty()
     var takeoff=maxf(1.15,.48+predicted*(.235 if tall else .174))
     if grounded and low.distance_to(obstacle.position)<=takeoff and assists.get("auto vault" if tall else "auto hurdle",true):
      fast_vault=approach>12
      velocity.y=(10.3 if fast_vault else 9.6) if tall else (8.25 if fast_vault else 7.6)
      state="Vault"
-    elif not grounded and velocity.y<0 and jump and assists.get("auto ledge grab",true):
-     velocity.y=7
+     vault_time=.34
+    elif not grounded and ((velocity.y<0 and jump) or climbing or mantle_time>0) and assists.get("auto ledge grab",true):
+     # Top of a climb or a caught ledge: keep pulling up until the feet clear the lip, then step over.
+     velocity.y=maxf(velocity.y,7.0)
+     velocity.x=dir.x*maxf(speed*.3,4.0)
+     velocity.z=dir.z*maxf(speed*.3,4.0)
      state="Mantle"
-   elif not civilian and is_on_wall() and jump and not grounded:
-    if jump_buffer>0:
+     if mantle_time<=0:mantle_time=.42
+   elif not civilian and (not grounded or (boost and is_on_wall())):
+    var into=is_on_wall() and dir.normalized().dot(-get_wall_normal())>.5
+    var side=Vector3(-horizontal.z,0,horizontal.x).normalized()
+    var chest=position+Vector3.UP*1.1
+    var wall=ray(chest,chest+side*.9)
+    if wall.is_empty():wall=ray(chest,chest-side*.9)
+    if is_on_wall() and jump_buffer>0:
      velocity+=get_wall_normal()*12
      velocity.y=10
      jump_buffer=0
-    elif assists.get("auto climb",true):
-     velocity.y=5.5
+     wall_run=0
+    elif boost and not grounded and not into and not wall.is_empty() and horizontal.length()>9 and wall_run<1.2:
+     # Wall run: sprinting alongside a wall in the air keeps you up on it for a moment.
+     wall_run+=dt
+     velocity.y=maxf(velocity.y,.8 if wall_run<.15 else -1.2)
+     wall_side=signf(wall.normal.dot(visual.global_basis.x))
+     state="WallRun"
+    elif (jump or (boost and into)) and is_on_wall() and assists.get("auto climb",true):
+     velocity.y=9.0 if boost else 5.5
+     if not is_on_ceiling(): # climb straight up; under an awning keep sliding sideways to get around it
+      velocity.x*=.5
+      velocity.z*=.5
      state="Climb"
  if guard or dash_time>0 or carrying or civilian:lunge_time=0
  if lunge_time>0:
@@ -247,6 +287,8 @@ func step(dt):
    lunge_time=0
    velocity.x=0
    velocity.z=0
+ if grounded:wall_run=0
+ climbing=state=="Climb"
  var fall=velocity.y
  move_and_slide()
  if is_on_floor() and not grounded and fall < -10.5:
@@ -262,6 +304,9 @@ func step(dt):
  if landing>0 and is_on_floor():
   state="Landing"
   if dir.length()>.1:landing=maxf(0,landing-dt*3)
+ if bounds==Vector3.ZERO and not flying: # invisible wall at the edge of the city ground (x -130..120 plus the bay, z -130..130)
+  position.x=clampf(position.x,-129,300)
+  position.z=clampf(position.z,-129,129)
  if position.y< -8 or (position-bounds).length()>(75 if bounds!=Vector3.ZERO else 230):
   reset()
   recovered.emit()
@@ -315,6 +360,23 @@ func aim_at_foe(kind):
   if d<best and not ray(position+Vector3.UP*1.35,p):
    best=d
    lunge_to=p
+ if lunge_to!=Vector3.ZERO:
+  lock=lunge_to
+  lock_time=4.0
  if lunge_to!=Vector3.ZERO and kind!="blast" and best>1.6:
   lunge_time=clampf((best-1.3)/18.0,.03,.32)
   if best>2.8:combat.next_hold=lunge_time # already in punching range: slide in without delaying the swing
+
+# Follow the locked foe as it moves and ease the camera round to keep it in view; looking around yourself wins.
+func track_lock(dt,look):
+ if lock_time<=0:return
+ lock_time-=dt
+ var near=null
+ for p in foes.call():
+  if p.distance_to(lock)<3.0 and (near==null or p.distance_to(lock)<near.distance_to(lock)):near=p
+ if near==null or near.distance_to(position)>25 or flying:
+  lock_time=0
+  return
+ lock=near
+ var to=lock-position
+ if look.length()<.002:pivot.rotation.y=lerp_angle(pivot.rotation.y,atan2(-to.x,-to.z),1-exp(-dt*3.5))

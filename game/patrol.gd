@@ -55,6 +55,7 @@ var combo=0
 var combo_time=0.0
 var combo_label
 var banner
+var reticle
 var banner_sub
 var banner_time=0.0
 var combo_sub
@@ -69,6 +70,7 @@ var dialog_cb
 var dialog_lines=[]
 const FLAGS=["auto vault","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting"]
 const SETTINGS=["deadzone","camera","flight","rumble","resolution"]
+const NAMES={"deadzone":"Stick dead zone","camera":"Camera speed","flight":"Flying camera speed","rumble":"Vibration","resolution":"Picture sharpness","Movement + targeting":"Auto moves + aim help"}
 
 func _ready():
  testing="--verify" in OS.get_cmdline_user_args()
@@ -133,6 +135,9 @@ func _ready():
  combo_sub.text="HIT COMBO"
  combo_label.hide()
  combo_sub.hide()
+ reticle=label(hud_layer,Vector2.ZERO,44,"ff4d5e")
+ reticle.text="◇"
+ reticle.hide()
  banner=label(hud_layer,Vector2(0,120),46,"ffe14a")
  banner_sub=label(hud_layer,Vector2(0,178),22,"ffffff")
  for b in [banner,banner_sub]:
@@ -299,6 +304,13 @@ func update_hud(goal,prompt,point,show_pin):
   hud_time=4
   zone_name=area
  visor.update_state(self,goal,point,show_pin,dt)
+ var lock_at=hero.lock+Vector3.UP*(1.1 if hero.lock.y<.5 else 0.0) # chest of people, center of drones
+ reticle.visible=hero.lock_time>0 and not hero.camera.is_position_behind(lock_at)
+ if reticle.visible:
+  reticle.position=hero.camera.unproject_position(lock_at)-reticle.size/2
+  reticle.rotation=0.0
+  reticle.scale=Vector2.ONE*(1.0+.12*sin(hero.clock*8))
+  reticle.pivot_offset=reticle.size/2
  voice_time-=dt
  speech.visible=voice_time>0
  toast.visible=message.text!="" and visor.boss==""
@@ -527,7 +539,7 @@ func draw_menu():
   if page=="assist" and a in FLAGS: suffix="    ON" if profile.data.assists.get(a,true) else "    OFF"
   if page=="settings" and a in SETTINGS:suffix="    %.2f"%profile.data[a]
   if page in ["bind","more"] and a in controls.bindings:suffix="    "+controls.hint(a)
-  l.text=a+suffix
+  l.text=NAMES.get(a,a.capitalize() if page=="assist" and a in FLAGS else a)+suffix
   l.add_theme_font_size_override("font_size",17 if l.text.length()>38 else (24 if a.begins_with("▶") else 19))
   l.modulate=Color("090f22") if index==i else Color.WHITE
   l.add_theme_constant_override("outline_size",0)
@@ -771,6 +783,7 @@ func _physics_process(dt):
  if timer<=0: message.text=""
  var goal=incident.objective()
  if incident.info.closed and city.events.active!="":goal=city.events.objective()
+ elif incident.info.closed and city.inside.place=="":goal="Patrol Westbrook   /   next call in %ds"%ceili(maxf(city.events.cool,1))
  if hero.civilian and incident.info.hp.max()>0:goal="Suit up at the booth"
  var car_prompt="" if city_used or city.events.hands_full() else block.lift(hero,not hero.civilian and not block.at_booth(hero) and (incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3))
  car_prompt=car_prompt.trim_prefix("Use   /   ")

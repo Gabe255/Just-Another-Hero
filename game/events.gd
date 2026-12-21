@@ -20,7 +20,7 @@ var city
 var active=""
 var stage=0
 var time=0.0
-var cool=50.0
+var cool=25.0
 var next_kind=0
 var reported=false
 var report_time=0.0
@@ -121,7 +121,7 @@ func finish(result,line,resolver="player"):
    if randf()<.5:n.say(["YES!","Thank you!!","Did you see that?","Westbrook!"][randi()%4] if result=="success" else ["That was close.","Is everyone okay?"][randi()%2],2.4)
  city.hero.carrying=false
  clear()
- cool=randf_range(70,120)
+ cool=randf_range(30,50) # keep the next call coming so patrol never goes quiet for long
  city.game.save()
 
 # ---------- robbery ----------

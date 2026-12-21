@@ -229,7 +229,8 @@ func animate(h,dt,boost,carrying):
  var speed=Vector2(h.velocity.x,h.velocity.z).length()
  var glide=h.state=="Glide"
  var soar=h.flying or glide
- var airborne=not h.is_on_floor() or soar
+ var walling=h.state=="WallRun"
+ var airborne=(not h.is_on_floor() or soar) and not walling # wall runs use the running legs
  var rolling=h.roll>0
  var run=smoothstep(2.5,7,speed)
  var turbo=smoothstep(9,23,speed)
@@ -286,7 +287,8 @@ func animate(h,dt,boost,carrying):
  var turn=wrapf(rotation.y-last_yaw,-PI,PI)/maxf(dt,.001)
  last_yaw=rotation.y
  turn_lean=lerpf(turn_lean,clampf(turn*.045*run*(1-air_mix),-.32,.32),1-exp(-dt*8))
- rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean,damp)
+ var vault=sin(PI*clampf(1-h.vault_time/.34,0,1)) if h.vault_time>0 else 0.0
+ rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean+(h.wall_side*.42 if walling else 0.0)+.32*vault,damp)
  # Eyes on the enemy during a fight.
  var want=0.0
  if h.lunge_to!=Vector3.ZERO and fight_mix>0:
@@ -301,6 +303,9 @@ func animate(h,dt,boost,carrying):
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch+.24*recoil+.19*takeoff
  if rolling:trunk=-.43
+ if h.climbing:trunk=-.18
+ var mantle=clampf(1-h.mantle_time/.42,0,1) if h.mantle_time>0 else -1.0
+ if mantle>=0:trunk=lerpf(-.55,-.1,mantle)
  bend("Spine",trunk*.57)
  bend("Spine1",trunk*.43-.025*breath,-rock*.6,twist+.17*swing)
  bend("Neck",.11*cruise+.07*takeoff,0,look_yaw*.3)
@@ -351,6 +356,26 @@ func animate(h,dt,boost,carrying):
    knee=2.19
    shoulder=-.98
    elbow=-1.35
+  # Parkour poses: hand-over-hand climb, side vault with one hand planted, push-up-and-step mantle.
+  if h.climbing:
+   var c=sin(h.clock*9+(PI if s<0 else 0.0))
+   thigh=-.95+.45*c
+   knee=1.25-.3*c
+   shoulder=-2.55+.45*c
+   elbow=-.35-.25*(1-c)
+   spread=.15
+  if vault>0:
+   thigh=lerpf(thigh,-1.35,vault)
+   knee=lerpf(knee,1.7,vault)
+   shoulder=lerpf(shoulder,-.85 if s==1 else -1.6,vault)
+   elbow=lerpf(elbow,-.1 if s==1 else -.6,vault)
+   spread=lerpf(spread,.15 if s==1 else .9,vault)
+  if mantle>=0:
+   shoulder=lerpf(-2.5,.25,smoothstep(0,.7,mantle))
+   elbow=lerpf(-1.3,-.15,mantle)
+   spread=.25
+   thigh=lerpf(-1.4 if s==1 else -.3,-.2,smoothstep(.4,1,mantle))
+   knee=lerpf(1.8 if s==1 else .6,.3,smoothstep(.4,1,mantle))
   # Dodge: legs split wide in a quick side-step.
   thigh-=soft*.38
   knee+=soft*.62
