@@ -539,6 +539,20 @@ func apartment_enter():
 func apartment_tick(dt,tt):
  game.city.inside.tick(dt)
  if origin==0:hero.position.y=.15+.02*sin(tt*2)
+ # Alternate restrained conversational gestures on the existing approved rigs.
+ var hero_talking=(tt>=3.2 and tt<5.6) or tt>=8.0
+ var gesture=.5+.5*sin(tt*4.0)
+ if hero_talking:
+  hero.visual.bend("UpperArm.R",-.24-.30*gesture)
+  hero.visual.bend("ForeArm.R",-.65-.25*gesture)
+ for n in game.city.inside.people:
+  if n.id=="Jordan" and not hero_talking:
+   n.visual.bend("UpperArm.L",-.28-.2*gesture)
+   n.visual.bend("ForeArm.L",-.65)
+ if shot==4 and tt>=5.6 and tt<8.0:
+  var a=game.city.inside.ORIGIN
+  cam.position=a+Vector3(3.3,1.65,3.1)
+  cam.look_at(a+Vector3(1.5,1.1,4.3))
 
 func phone_enter():phone.show()
 

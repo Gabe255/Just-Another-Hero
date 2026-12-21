@@ -50,6 +50,10 @@ var touch_buttons={}
 var cutscene=preload("res://cutscene.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var story=preload("res://story_case.gd").new()
+var phone_detail
+var phone_app
+var phone_description
+var phone_status
 var combo=0
 var combo_time=0.0
 var combo_moves=[]
@@ -156,6 +160,17 @@ func _ready():
  for i in 10:
   rows.append(label(panel,Vector2(36,110+i*40),19))
  footer=label(panel,Vector2(32,528),14,"a8bcdf")
+ phone_detail=plate(hud,Vector2(584,80),Vector2(520,482),"0a1329f2","5ce1ef",2,24)
+ label(phone_detail,Vector2(28,22),16,"80d4e9").text="CITYWATCH  /  WESTBROOK"
+ phone_app=label(phone_detail,Vector2(28,78),34,"ffe14a")
+ phone_app.custom_minimum_size.x=464
+ phone_app.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ phone_description=label(phone_detail,Vector2(28,170),22,"e2edff")
+ phone_description.custom_minimum_size.x=464
+ phone_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ phone_status=label(phone_detail,Vector2(28,400),17,"9bc4de")
+ phone_status.custom_minimum_size.x=464
+ phone_detail.hide()
  if OS.has_feature("web") and OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args(): make_touch()
  Input.joy_connection_changed.connect(connection)
  get_viewport().scaling_3d_scale=profile.data.resolution
@@ -247,7 +262,7 @@ func update_hud(goal,prompt):
  hp_fill.size.x=236.0*clampf(hero.hp/100.0,0,1)
  hp_fill.get_theme_stylebox("panel").bg_color=Color("59e9ff" if hero.hp>50 else ("ffd24a" if hero.hp>25 else "ff4a5a"))
  hp_text.text=str(hero.hp)
- var area=city.inside.PLACES[city.inside.place][0] if city.inside.place!="" else block.districts.zone(hero.position)
+ var area="UNIVERSITY LAB" if chapter.lab_active else (city.inside.PLACES[city.inside.place][0] if city.inside.place!="" else block.districts.zone(hero.position))
  if area!=zone_name:
   if zone_name!="" and city.inside.place=="":notify("Entering   "+area)
   zone_name=area
@@ -365,6 +380,8 @@ func intro(origin):
 
 func play_origin(origin):
  page="cutscene"
+ phone_detail.hide()
+ marker.hide()
  panel.hide()
  hud_layer.hide()
  touch_ui.hide()
@@ -379,6 +396,7 @@ func menu(next):
   return
  resume_wait=2
  page=next
+ phone_detail.visible=page=="phone"
  waiting=""
  index=0
  options=[]
@@ -414,7 +432,7 @@ func menu(next):
    if hero.origin==1 and not hero.civilian:
     options.append("Close helmet" if hero.visual.helmet_open else "Retract helmet")
   "phone":
-   title.text="CITYWATCH   /   "+city.time_text()
+   title.text="YOUR PHONE   /   "+city.time_text()
    options=["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
    options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Story journal","Back to patrol"]
@@ -467,11 +485,11 @@ func draw_menu():
    preview=hero.visual.CIVILIAN
   hero.visual.equip(preview)
   hero.visual.rotation.y=PI-.26
-  rows[5].text="CARGO THEFT    /    Westbrook crossing"
-  rows[6].text="Stop two drones and free the courier."
-  rows[7].text="Use CityWatch to dispatch medics."
-  rows[8].text="Use the booth by spawn to change."
-  rows[9].text="Prototype   •   placeholder geometry" if not profile.error else profile.error
+  rows[5].text="CHAPTER 1   /   Just a Regular Tuesday"
+  rows[6].text="Two origins. One city."
+  rows[7].text="A superhero adventure."
+  rows[8].text="Continue or choose your origin."
+  rows[9].text="Development build" if not profile.error else profile.error
  if page=="messages" or page=="city":
   var at=options.size()+1
   for line in dialog_lines:
@@ -479,6 +497,7 @@ func draw_menu():
    rows[at].text=line
    rows[at].modulate=Color("cfe0ff")
    at+=1
+ if page=="phone":update_phone_detail()
  if page=="done":
   rows[4].text="WESTBROOK NEWS    /    Theft stopped"
   rows[5].text="Medics have taken over at the crossing."
@@ -713,3 +732,17 @@ func _physics_process(dt):
   hints.text="%s Jump    %s Sprint    %s Assist / change    %s Phone    %s Pause" % [c.hint("jump"),c.hint("boost"),c.hint("use"),c.hint("phone"),c.hint("pause")]
   return
  hints.text="%s Jump / rise    %s Flight    %s Down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]
+
+func update_phone_detail():
+ if options.is_empty() or index>=options.size():return
+ var selected=options[index]
+ phone_app.text=selected
+ var description="Return to the city."
+ if selected.begins_with("Report") or selected=="Medics dispatched":description="CityWatch / Check the current neighborhood alert and report requests."
+ elif selected.begins_with("Messages"):description="Read Jordan's messages and keep up with civilian life."
+ elif selected.begins_with("Bag"):description="Your belongings, snacks and gifts."
+ elif selected=="Westbrook News":description="Local stories and the results of recent neighborhood incidents."
+ elif selected=="HeroLink":description="Patrolling heroes, relationships, messages and team-up invitations."
+ elif selected=="Story journal":description="Track active leads and review your completed story investigations."
+ phone_description.text=description
+ phone_status.text="DAY %d   •   REP %d   •   $%d"%[city.data.day,profile.data.rep,city.data.money]
