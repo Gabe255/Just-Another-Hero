@@ -14,6 +14,8 @@ var window := 0.0
 var buffered := ""
 var buffer_time := 0.0
 var contacted := false
+var hold := 0.0 # pauses the swing while the hero dashes in
+var next_hold := 0.0
 
 func clear():
  move = ""
@@ -23,6 +25,8 @@ func clear():
  buffered = ""
  buffer_time = 0
  contacted = false
+ hold = 0.0
+ next_hold = 0.0
 
 func hand() -> String:
  return MOVES[move][2] if move!="" else "R"
@@ -44,7 +48,8 @@ func step(dt: float, request: String, cancel: bool) -> bool:
   buffered=request
   buffer_time=.18
  if move!="":
-  elapsed += dt
+  if hold>0: hold -= dt
+  else: elapsed += dt
   if elapsed>=MOVES[move][1]:
    move=""
  if move=="" and buffer_time>0:
@@ -56,6 +61,8 @@ func step(dt: float, request: String, cancel: bool) -> bool:
    chain=(chain+1)%CHAIN.size()
    window=.66
   elapsed=dt
+  hold=next_hold
+  next_hold=0.0
   contacted=false
   buffer_time=0
  if move!="" and not contacted and elapsed>=MOVES[move][0]:

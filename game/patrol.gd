@@ -20,6 +20,7 @@ var waiting=""
 var timer=0.0
 var touch_ui=Node2D.new()
 var stick_ui
+var move_label
 var finger=-1
 var camera_finger=-1
 var rise_label
@@ -84,6 +85,7 @@ func _ready():
  city.setup(self)
  city.load_state(profile.data.get("city",{}))
  hero.attack.connect(city.events.hit)
+ hero.foes=foes
  add_child(portrait)
  portrait.position=Vector3(-.95,1.08,18.85)
  portrait.fov=33
@@ -151,6 +153,8 @@ func _ready():
  footer=label(panel,Vector2(32,528),14,"a8bcdf")
  if OS.has_feature("web") and OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args(): make_touch()
  Input.joy_connection_changed.connect(connection)
+ get_viewport().size_changed.connect(fit)
+ fit()
  if lite():lighten(self)
  get_viewport().scaling_3d_scale=profile.data.resolution
  menu("select")
@@ -178,6 +182,10 @@ func landed(_at,_move):
  combo=combo+1 if combo_time>0 else 1
  combo_time=2.4
  controls.vibrate()
+ hero.shake=1.0 if _move in ["Launcher","Blast"] else .55
+ # Hit-stop: a few frames of near-freeze sells the impact.
+ Engine.time_scale=.12
+ get_tree().create_timer(.007).timeout.connect(func():Engine.time_scale=1.0)
  if combo>=2:
   combo_label.text="%d"%combo
   combo_label.scale=Vector2.ONE*1.45
@@ -248,12 +256,12 @@ func update_hud(goal,prompt):
  goal_card.size.y=34+goal_text.get_line_count()*22
  toast.visible=message.text!=""
  toast.size.x=minf(600,message.get_minimum_size().x+34)
- toast.position.x=clampf(576-toast.size.x/2,400,1004-toast.size.x)
+ toast.position.x=clampf(screen().x/2-toast.size.x/2,400,screen().x-148-toast.size.x)
  pill.visible=prompt!=""
  pill_text.text=prompt
  pill_glyph.text="USE" if touch_ui.get_child_count()>0 and controls.pad<0 else controls.hint("use")
  pill.size.x=pill_text.get_minimum_size().x+90
- pill.position.x=576-pill.size.x/2
+ pill.position.x=screen().x/2-pill.size.x/2
  if touch_buttons.has("use"):touch_buttons.use.set_lit(prompt!="")
 
 # action: [caption, position, radius, accent]. Thumb arc around JUMP; system buttons top right.
@@ -277,7 +285,8 @@ func make_touch():
    button.pressed.connect(func():set_touch_boost(not controls.touch_boost))
  rise_label=touch_buttons.jump
  flight_label=touch_buttons.fly
- label(touch_ui,Vector2(112,594),15,"bcd0ee").text="MOVE"
+ move_label=label(touch_ui,Vector2(112,594),15,"bcd0ee")
+ move_label.text="MOVE"
 
 func on_button(p):
  for b in touch_buttons.values():
@@ -667,8 +676,8 @@ func _physics_process(dt):
  if incident.info.rescued and incident.info.hp.max()>0:
   target=incident.drones[0 if incident.info.hp[0]>0 else 1].position+Vector3.UP*1.3
  var point=hero.camera.unproject_position(target) if not hero.camera.is_position_behind(target) else Vector2(522,502)
- if abs(point.x-576)<108 and point.y>250 and point.y<470:point.y=222
- marker.position=point.clamp(Vector2(35,135),Vector2(1000,512))
+ if abs(point.x-screen().x/2)<108 and point.y>250 and point.y<470:point.y=222
+ marker.position=point.clamp(Vector2(35,135),screen()-Vector2(152,136))
  marker.text="V  %d m"%hero.position.distance_to(target)
  var c=controls
  if hero.civilian:
@@ -686,3 +695,31 @@ func lighten(node):
   var size=(g.get_aabb().size*b.get_scale()).length()
   g.visibility_range_end=clampf(size*9.0,30.0,220.0)
   g.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func screen():return get_viewport().get_visible_rect().size
+
+# Stretch aspect is "expand": layout is authored at 1152x648; bottom/right pieces follow the real edges.
+func fit():
+ var extra=screen()-Vector2(1152,648)
+ for action in touch_buttons:
+  var base=TOUCH[action][1]
+  touch_buttons[action].position=base+Vector2(extra.x,extra.y if base.y>200 else 0.0)
+ if move_label:move_label.position.y=594+extra.y
+ if stick_ui:
+  stick_ui.rest=Vector2(136,508+extra.y)
+  if not stick_ui.held:stick_ui.position=stick_ui.rest
+ pill.position.y=500+extra.y
+ hints.position.y=618+extra.y
+ combo_label.position.x=880+extra.x
+ combo_sub.position.x=880+extra.x
+ cutscene.fit(screen())
+
+func foes():
+ var out=[]
+ if incident and not incident.info.closed:
+  for i in incident.drones.size():
+   if incident.info.hp[i]>0:out.append(incident.drones[i].position)
+ var ev=city.events
+ if ev.active=="robbery" and ev.stage==0 and ev.robber:out.append(ev.robber.position)
+ if ev.active=="villain" and ev.villain:out.append(ev.villain.position)
+ return out

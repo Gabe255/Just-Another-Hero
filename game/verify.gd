@@ -94,6 +94,16 @@ func run(game):
  check(g.page=="done" and g.profile.data.rep==1,"medics close incident once")
  g.start(0)
  await frames(4)
+ var dr=g.incident.drones[0]
+ var home=dr.position
+ dr.position=Vector3(0,1.6,8)
+ h.position=Vector3(4.2,0.05,9)
+ h.pivot.rotation.y=atan2(4.2,1.0)
+ await tap("strike")
+ await frames(24)
+ check(g.incident.info.hp[0]==3 and Vector2(h.position.x,h.position.z-8).length()<2,"strike dashes in from 4 m and connects")
+ dr.position=home
+ await frames(30)
  h.position=Vector3(0,0,-5)
  for i in 8:
   await tap("blast")

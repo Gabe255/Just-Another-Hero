@@ -17,6 +17,7 @@ var title_card
 var title_sub
 var flash=ColorRect.new()
 var skip_hint
+var bars=[]
 var phone
 var shots=[]
 var shot=-1
@@ -46,6 +47,7 @@ func setup(g):
   bar.color=Color.BLACK
   bar.position=Vector2(0,y)
   bar.size=Vector2(1152,64)
+  bars.append(bar)
  var style=StyleBoxFlat.new()
  style.bg_color=Color("ffe14a")
  style.set_border_width_all(3)
@@ -544,3 +546,16 @@ func title_tick(dt,tt):
  title_sub.visible=tt>1.4
  title_card.modulate.a=smoothstep(.8,1.6,tt)
  title_sub.modulate.a=smoothstep(1.4,2.2,tt)
+
+# Layout authored at 1152x648; stretch to the real screen (iPad 4:3, wide phones).
+func fit(size):
+ var extra=size-Vector2(1152,648)
+ bars[1].position.y=size.y-64
+ for bar in bars:bar.size.x=size.x
+ subtitle.position=Vector2((size.x-960)/2,508+extra.y)
+ for l in [title_card,title_sub]:l.custom_minimum_size.x=size.x
+ title_card.position.y=232+extra.y/2
+ title_sub.position.y=330+extra.y/2
+ phone.position.x=760+extra.x
+ skip_hint.position=Vector2(900,600)+extra
+ flash.size=size

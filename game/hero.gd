@@ -35,6 +35,10 @@ var shield
 var spawn=Vector3(0,0.05,15)
 # Centre of the playable area: the street, or an interior while inside one.
 var bounds=Vector3.ZERO
+var foes=func():return []
+var lunge_to=Vector3.ZERO
+var lunge_time=0.0
+var shake=0.0
 const TUNING=[{"speed":26,"flight":17,"damage":2},{"speed":21,"flight":20,"damage":3}]
 
 func setup(input):
@@ -221,6 +225,19 @@ func step(dt):
     elif assists.get("auto climb",true):
      velocity.y=5.5
      state="Climb"
+ if lunge_time>0:
+  lunge_time-=dt
+  var gap=lunge_to-position
+  gap.y=0
+  if gap.length()>1.4 and lunge_time>0:
+   var pull=gap.normalized()*minf(20.0,(gap.length()-1.3)/maxf(lunge_time,dt))
+   velocity.x=pull.x
+   velocity.z=pull.z
+  else:
+   # Arrived: plant the feet instead of sliding past the target.
+   lunge_time=0
+   velocity.x=0
+   velocity.z=0
  var fall=velocity.y
  move_and_slide()
  if is_on_floor() and not grounded and fall < -10.5:
@@ -243,8 +260,12 @@ func step(dt):
  if Input.is_action_just_pressed("blast"): request="blast"
  elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
  controls.mouse_strike=false
+ if request!="" and not (civilian or dash_time>0 or guard or carrying):aim_at_foe(request)
  var fire=combat.step(dt,request,civilian or dash_time>0 or guard or carrying)
- if combat.move!="" or guard:
+ if lunge_to!=Vector3.ZERO and combat.move!="":
+  var face=lunge_to-position
+  visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-face.x,-face.z),1-exp(-dt*30))
+ elif combat.move!="" or guard:
   visual.rotation.y=lerp_angle(visual.rotation.y,pivot.rotation.y,1-exp(-dt*26))
  visual.animate(self,dt,boost,carrying)
  if fire:attack.emit("blast" if combat.move=="Blast" else "strike")
@@ -256,6 +277,27 @@ func step(dt):
   cable.scale=Vector3(.045,.045,from.distance_to(hook))
   cable.look_at(hook,Vector3.UP)
   cable.material_override.albedo_color=Color("a7b7d1" if origin else "13edff")
+ camera.h_offset=randf_range(-1,1)*shake*.09
+ camera.v_offset=randf_range(-1,1)*shake*.09
+ shake=move_toward(shake,0,dt*5)
  var pace=smoothstep(7.0,24.0,horizontal.length())
  camera.fov=lerpf(camera.fov,68+10*pace,1-exp(-dt*6))
  arm.spring_length=lerpf(arm.spring_length,4.35+.7*pace,1-exp(-dt*7))
+
+# Strike magnet: snap toward the nearest enemy in reach so touch players don't have to line up.
+func aim_at_foe(kind):
+ lunge_to=Vector3.ZERO
+ var reach=18.0 if kind=="blast" else 7.0
+ var aim=-pivot.global_basis.z
+ var best=reach
+ for p in foes.call():
+  var gap=p-position
+  gap.y=0
+  var d=gap.length()
+  if d>reach or (d>2.5 and gap.normalized().dot(aim)< -.2):continue
+  if d<best:
+   best=d
+   lunge_to=p
+ if lunge_to!=Vector3.ZERO and kind!="blast" and best>1.6:
+  lunge_time=clampf((best-1.3)/18.0,.03,.32)
+  if best>2.8:combat.next_hold=lunge_time # already in punching range: slide in without delaying the swing

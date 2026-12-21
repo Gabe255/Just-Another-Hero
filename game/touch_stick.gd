@@ -2,11 +2,11 @@ extends Node2D
 
 var value:=Vector2.ZERO
 var held:=false
-const REST=Vector2(136,508)
+var rest=Vector2(136,508)
 
 func place(center: Vector2, axis: Vector2, down: bool):
  held=down
- position=center if down else REST
+ position=center if down else rest
  value=axis
  queue_redraw()
 
