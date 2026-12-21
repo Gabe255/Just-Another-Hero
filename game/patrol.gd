@@ -51,6 +51,7 @@ var cutscene=preload("res://cutscene.gd").new()
 var tutorial=preload("res://tutorial.gd").new()
 var speed_lines=preload("res://speed_lines.gd").new()
 var sfx=preload("res://sfx.gd").new()
+var chapter=preload("res://chapter_one.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_label
@@ -155,6 +156,8 @@ func _ready():
  hero.cue.connect(func(sound):sfx.play(sound))
  tutorial.setup(self)
  cutscene.finished.connect(func():start(cutscene.origin))
+ add_child(chapter)
+ chapter.setup(self)
  hud.add_child(touch_ui)
  hud.add_child(panel)
  panel.add_child(legend)
@@ -403,6 +406,8 @@ func refresh_touch():
    item.visible=item.action=="" or not hero.civilian or item.action in ["use","phone","pause","boost","jump"]
 
 func save():
+ # Do not overwrite an existing checkpoint during the unsaved civilian prologue.
+ if chapter.active:return
  profile.data.city=city.data
  if incident:
   profile.data.origin=hero.origin
@@ -425,6 +430,7 @@ func leave_interior():
  hero.arm.spring_length=4.35
 
 func start(origin,resume=false):
+ if chapter.active:chapter.cleanup()
  leave_interior()
  city.events.clear()
  city.hero_network.reset_dispatch()
@@ -461,12 +467,15 @@ func start(origin,resume=false):
  if not testing and not profile.data.get("tutorial_done",false):tutorial.begin()
  save()
 
-# New games open with the origin cutscene; tests go straight to play.
+# New games open with a playable civilian chapter; tests retain direct patrol entry.
 func intro(origin):
  if profile.error!="":profile.discard_broken()
  if testing:
   start(origin)
   return
+ chapter.begin(origin)
+
+func play_origin(origin):
  page="cutscene"
  panel.hide()
  hud_layer.hide()
@@ -474,6 +483,12 @@ func intro(origin):
  cutscene.play(origin)
 
 func menu(next):
+ if chapter.active and next=="phone":
+  chapter.phone()
+  return
+ if chapter.active and next=="pause":
+  chapter.pause_menu()
+  return
  resume_wait=2
  page=next
  waiting=""
@@ -769,6 +784,9 @@ func _physics_process(dt):
   return
  hero.carrying=block.carried!=null or city.events.hands_full()
  hero.step(dt)
+ if chapter.active:
+  chapter.tick(dt)
+  return
  tutorial.tick(dt)
  speed_lines.set_amount(smoothstep(30.0,50.0,Vector2(hero.velocity.x,hero.velocity.z).length()))
  speed_lines.set_pain(maxf(hero.hurt/.34,(1.0-hero.hp/35.0)*(.6+.4*sin(hero.clock*5))) if hero.hp<35 else hero.hurt/.34)

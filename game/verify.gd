@@ -625,7 +625,64 @@ func city_checks():
  g.index=g.options.find("HeroLink")
  g.choose()
  check(g.title.text=="HEROLINK","HeroLink opens from phone")
+ check(g.options.has("Relationships") and g.options.has("Group chat"),"HeroLink social menus are available")
+ g.index=g.options.find("Group chat")
+ g.choose()
+ check(g.title.text=="HEROLINK GROUP CHAT" and g.dialog_lines.size()<=4,"group chat opens with bounded page")
+ check(c.hero_network.chat_lines().size()>=8,"group chat includes all eight partners")
  g.menu("")
+ var was_civilian=h.civilian
+ h.change_outfit(false)
+ var social=c.hero_network.relationship("Frostbite")
+ var old_trust=int(social.trust)
+ c.hero_network.converse("Frostbite")
+ check(social.trust==mini(100,old_trust+5),"first suited conversation builds trust")
+ c.hero_network.converse("Frostbite")
+ check(social.trust==mini(100,old_trust+5),"repeat same-day conversation cannot farm trust")
+ h.change_outfit(true)
+ c.hero_network.converse("Frostbite")
+ check(social.trust==mini(100,old_trust+5),"civilian chat does not reveal hero identity")
+ c.hero_network.record_teamup("Frostbite")
+ check(social.trust==mini(100,old_trust+15),"successful team-up builds trust")
+ var saved_social=JSON.parse_string(JSON.stringify(c.data.hero_relationships))
+ check(saved_social is Dictionary and int(saved_social.Frostbite.trust)==int(social.trust),"relationship data survives JSON serialization")
+ h.change_outfit(was_civilian)
+ # Invitations must be tied to the live incident and must not award trust on acceptance.
+ c.events.next_kind=3
+ c.events.spawn()
+ c.events.report(false)
+ c.events.time=9.0
+ c.hero_network.reset_dispatch()
+ check(c.hero_network.offer_invitation() and c.hero_network.invitation_available(),"reported incident creates team-up invitation")
+ check(not c.hero_network.offer_invitation(),"only one invitation per incident")
+ var echo_trust=int(c.hero_network.relationship("Echo").trust)
+ c.hero_network.answer_invitation(false)
+ check(not c.hero_network.invitation_available(),"decline closes invitation")
+ check(int(c.hero_network.relationship("Echo").trust)==echo_trust,"declining does not cost trust")
+ c.events.time=25.0
+ c.hero_network.tick(.1,true)
+ check(c.hero_network.assigned=="Echo","declined invitation does not prevent independent response")
+ c.events.clear()
+ c.hero_network.reset_dispatch()
+ check(c.hero_network.current_invitation().is_empty(),"ended incident clears invitation")
+ c.events.next_kind=3
+ c.events.spawn()
+ c.events.report(false)
+ c.events.time=9.0
+ check(c.hero_network.offer_invitation(),"next incident can offer new invitation")
+ c.hero_network.answer_invitation(true)
+ check(c.hero_network.accepted_teamup("Echo") and c.hero_network.assigned=="Echo","accept assigns matching partner")
+ check(int(c.hero_network.relationship("Echo").trust)==echo_trust,"acceptance alone grants no trust")
+ check(not c.hero_network.invitation_available(),"accepted invitation cannot be repeated")
+ for _invite_step in range(300):
+  if c.hero_network.assigned=="":break
+  c.hero_network.tick(.1,true)
+ check(c.events.assistant_name=="Echo","accepted partner physically arrives")
+ # Complete through the existing outcome path, not by awarding invitation-specific XP.
+ c.events.finish("success","Verification: shared neighborhood assistance.")
+ check(int(c.hero_network.relationship("Echo").trust)==mini(100,echo_trust+10),"completed shared objective grants normal team-up trust")
+ check(c.data.event_history[0].get("invited_teamup",false),"completed invitation recorded in history")
+ c.hero_network.reset_dispatch()
  c.events.cool=1e9
  # Interiors: enter, shop with a controller, leave.
  g.menu("")
@@ -719,6 +776,23 @@ func city_checks():
  check(g.combo==0 and not g.combo_label.visible,"combo times out")
 
 func intro_checks():
+ for which in [0,1]:
+  g.chapter.begin(which)
+  await frames(3)
+  check(g.chapter.active and g.hero.civilian and g.city.inside.place=="apartment","playable civilian apartment opening (origin %d)"%which)
+  g.hero.position=g.chapter.target()
+  check(g.chapter.use() and g.title.text=="JORDAN","chapter Jordan conversation opens")
+  g.choose()
+  check(g.chapter.stage==1,"Jordan advances apartment objective")
+  g.hero.position=g.chapter.target()
+  g.chapter.use()
+  check(g.chapter.stage==2 and g.city.inside.place=="","chapter apartment exit opens campus objective")
+  g.hero.position=g.chapter.target()
+  g.chapter.use()
+  g.choose()
+  check(g.chapter.stage==3 and g.chapter.target()==g.chapter.STATIONS[which],"origin-specific university assignment")
+  g.chapter.cleanup()
+  g.menu("select")
  for which in [0,1]:
   g.page="cutscene"
   g.cutscene.play(which)
