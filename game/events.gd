@@ -104,7 +104,9 @@ func finish(result,line,resolver="player"):
  last_kind=active
  last_result=result
  var rep=city.game.profile.data
- if result=="success" and resolver=="player":rep.rep+=1
+ if result=="success" and resolver=="player":
+  rep.rep+=1
+  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!"}.get(active,"CRIME STOPPED!"),time)
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
  city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver})

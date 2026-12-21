@@ -54,6 +54,9 @@ var sfx=preload("res://sfx.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_label
+var banner
+var banner_sub
+var banner_time=0.0
 var combo_sub
 var last_hp=100
 var seen_hud=""
@@ -69,7 +72,11 @@ const SETTINGS=["deadzone","camera","flight","rumble","resolution"]
 
 func _ready():
  testing="--verify" in OS.get_cmdline_user_args()
- hero.recovered.connect(func():notify("Back on your feet. The rescue is still active."))
+ hero.recovered.connect(func():
+  # Dying indoors used to leave the interior loaded and the street hidden (endless respawn loop).
+  leave_interior()
+  city.events.carried=null # drop the cash bag where you fell
+  notify("Back on your feet."))
  if testing: profile.path="user://test-"+str(Time.get_ticks_usec())+".json"
  profile.read()
  controls.setup(profile.data)
@@ -126,6 +133,14 @@ func _ready():
  combo_sub.text="HIT COMBO"
  combo_label.hide()
  combo_sub.hide()
+ banner=label(hud_layer,Vector2(0,120),46,"ffe14a")
+ banner_sub=label(hud_layer,Vector2(0,178),22,"ffffff")
+ for b in [banner,banner_sub]:
+  b.custom_minimum_size.x=1152
+  b.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  b.add_theme_constant_override("outline_size",12 if b==banner else 6)
+  b.add_theme_color_override("font_outline_color",Color("101018"))
+  b.hide()
  add_child(cutscene)
  cutscene.setup(self)
  add_child(tutorial)
@@ -211,7 +226,30 @@ func landed(_at,_move):
   combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
   combo_sub.show()
 
+# Crime-stopped banner: faster means a better grade and more XP; every 300 XP is a new hero rank.
+func reward(headline,seconds):
+ var grade="S" if seconds<60 else ("A" if seconds<100 else ("B" if seconds<150 else "C"))
+ var xp={"S":200,"A":150,"B":100,"C":60}[grade]
+ var rank=1+int(profile.data.get("xp",0))/300
+ profile.data.xp=int(profile.data.get("xp",0))+xp
+ var now=1+int(profile.data.xp)/300
+ banner.text=headline
+ banner_sub.text="Grade %s     +%d XP     %s"%[grade,xp,("RANK UP!  Hero Rank %d" if now>rank else "Hero Rank %d")%now]
+ banner.scale=Vector2.ONE*1.3
+ banner.pivot_offset=Vector2(banner.custom_minimum_size.x/2,30)
+ banner.show()
+ banner_sub.show()
+ banner_time=3.2
+ sfx.play("success")
+
 func tick_combo(dt):
+ banner_time-=dt
+ banner.scale=banner.scale.lerp(Vector2.ONE,1-exp(-dt*10))
+ banner.modulate.a=clampf(banner_time/.5,0,1)
+ banner_sub.modulate.a=banner.modulate.a
+ if banner_time<=0 and banner.visible:
+  banner.hide()
+  banner_sub.hide()
  combo_time-=dt
  if hero.hp<last_hp:
   combo_time=0
@@ -347,16 +385,22 @@ func save():
   profile.data.incident=incident.info.duplicate(true)
   if incident.info.closed and wallet==0:
    wallet=1
-   profile.data.rep+=1
+   if not profile.data.get("patrol_rewarded",false): # replays don't farm rep/XP
+    profile.data.patrol_rewarded=true
+    profile.data.rep+=1
+    reward("DRONES DOWN!",hero.clock)
  if not profile.write(): notify("Checkpoint unavailable. "+profile.error)
 
+func leave_interior():
+ if city.inside.place=="":return
+ city.inside.close()
+ city.street(true)
+ hero.collision_mask=1
+ hero.bounds=Vector3.ZERO
+ hero.arm.spring_length=4.35
+
 func start(origin,resume=false):
- if city.inside.place!="":
-  city.inside.close()
-  city.street(true)
-  hero.collision_mask=1
-  hero.bounds=Vector3.ZERO
-  hero.arm.spring_length=4.35
+ leave_interior()
  city.events.clear()
  city.hero_network.reset_dispatch()
  voice_time=0
@@ -392,6 +436,7 @@ func start(origin,resume=false):
 
 # New games open with the origin cutscene; tests go straight to play.
 func intro(origin):
+ if profile.error!="":profile.discard_broken()
  if testing:
   start(origin)
   return
@@ -506,7 +551,7 @@ func draw_menu():
   rows[8].text="Change suits in the blue booth on the left."
   rows[9].text=profile.error
  if page=="phone":
-  rows[8].text=city.time_text()+"    /    REP "+str(profile.data.rep)
+  rows[8].text=city.time_text()+"    /    HERO RANK %d    /    %d XP"%[1+int(profile.data.get("xp",0))/300,int(profile.data.get("xp",0))]
   rows[8].modulate=Color("63efff")
   rows[9].text=zone_name
   rows[9].modulate=Color("cfe0ff")
@@ -782,6 +827,8 @@ func fit():
  hints.position.y=618+extra.y
  combo_label.position.x=880+extra.x
  combo_sub.position.x=880+extra.x
+ banner.custom_minimum_size.x=screen().x
+ banner_sub.custom_minimum_size.x=screen().x
  cutscene.fit(screen())
 
 func foes():

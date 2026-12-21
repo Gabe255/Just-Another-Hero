@@ -113,7 +113,7 @@ func run(game):
  await tap("use")
  g.incident.report()
  await frames(430)
- check(g.page=="done" and g.profile.data.rep==2,"reverse order completed")
+ check(g.page=="done" and g.profile.data.rep==1,"reverse order completed, replay gives no extra rep")
  g.start(0)
  await frames(8)
  Input.action_press("forward")

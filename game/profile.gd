@@ -2,7 +2,7 @@ extends RefCounted
 
 var path = "user://patrol-v1.json"
 var error = ""
-var data = {"version":1,"origin":-1,"rep":0,"incident":{},"bindings":{},"assists":{},
+var data = {"version":1,"origin":-1,"rep":0,"xp":0,"patrol_rewarded":false,"incident":{},"bindings":{},"assists":{},
  "deadzone":0.2,"camera":1.0,"flight":1.0,"rumble":0.4,"resolution":0.7 if OS.has_feature("web") else 1.0}
 
 func decode(file):
@@ -13,6 +13,9 @@ func decode(file):
  d.get_or_add("streetwear",false)
  if not d.get("effects",true) is bool:return null
  d.get_or_add("effects",true)
+ # Added after release: older saves get defaults instead of being rejected.
+ d.get_or_add("xp",0)
+ d.get_or_add("patrol_rewarded",false)
  # Living-city state (wallet, bag, clock, suspicion, Jordan): older saves start fresh, wrong types are rejected.
  if not d.get("city",{}) is Dictionary:return null
  d.get_or_add("city",{})
@@ -51,3 +54,9 @@ func write():
  if FileAccess.file_exists(path):
   if not decode(path) or DirAccess.rename_absolute(path,path+".bak")!=OK: return false
  return DirAccess.rename_absolute(path+".tmp",path)==OK
+
+# Starting a new game over an unreadable save: keep the broken files (renamed, never deleted) and save again.
+func discard_broken():
+ for suffix in ["",".tmp",".bak"]:
+  if FileAccess.file_exists(path+suffix):DirAccess.rename_absolute(path+suffix,path+suffix+".broken")
+ error=""
