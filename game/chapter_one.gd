@@ -117,13 +117,7 @@ func tick(dt):
  if game.page!="":return
  game.timer-=dt
  if game.timer<=0:game.message.text=""
- game.goal_time=2.0
- game.update_hud(objective(),prompt())
- var point=target()+Vector3.UP*1.7
- game.marker.visible=true
- var screen=h.camera.unproject_position(point) if not h.camera.is_position_behind(point) else Vector2(522,502)
- game.marker.position=screen.clamp(Vector2(35,135),Vector2(1000,512))
- game.marker.text="V  %d m"%h.position.distance_to(target())
+ game.update_hud(objective(),prompt(),target()+Vector3.UP*1.7,h.position.distance_to(target())>2) # HUD API from dev/gameplay-ui
 
 func phone():
  var line="Jordan: Text me when you get to campus." if stage<2 else "Jordan: Please don't bring another weird science project home."

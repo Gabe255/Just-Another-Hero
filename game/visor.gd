@@ -85,7 +85,8 @@ func update_state(game,objective,point,show_pin,dt):
  area=game.zone_name
  goal=objective
  title="FIRST PATROL"
- if game.incident.info.closed:title="CITYWATCH"
+ if game.incident==null:title="CHAPTER ONE" # civilian prologue runs before the patrol exists
+ elif game.incident.info.closed:title="CITYWATCH"
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""
  navigate(h,point,show_pin)
@@ -100,7 +101,7 @@ func update_state(game,objective,point,show_pin,dt):
  pips=0
  var battle=game.incident
  boss=""
- if battle.info.closed:
+ if battle==null or battle.info.closed:
   battle=null
   var event=game.city.events
   if event.active=="villain" and event.villain and game.city.inside.place=="":

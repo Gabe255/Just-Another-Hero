@@ -961,11 +961,14 @@ func traversal_checks():
   Input.action_press("boost")
   var seen={}
   var top=0.0
-  for i in 260:
+  var leapt=false
+  for i in 420:
    await frames(1)
    seen[h.state]=true
    top=maxf(top,h.position.y)
+   leapt=leapt or (seen.has("Mantle") and h.state=="Air" and h.velocity.y>9)
   check(seen.has("Climb") and seen.has("Mantle") and top>8,"traversal %d: sprint into a wall climbs it and mantles over the top"%origin)
+  check(leapt,"traversal %d: sprinting off the roof edge leaps"%origin)
   # Wall run: sprint parallel to the same wall, jump, then kick off it.
   var along=Vector3(-n.z,0,n.x)
   h.reset()
