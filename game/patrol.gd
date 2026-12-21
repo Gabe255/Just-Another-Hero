@@ -213,7 +213,9 @@ func landed(_at,_move):
 
 func tick_combo(dt):
  combo_time-=dt
- if hero.hp<last_hp:combo_time=0
+ if hero.hp<last_hp:
+  combo_time=0
+  sfx.play("hit",.7,-2)
  last_hp=hero.hp
  combo_label.scale=combo_label.scale.lerp(Vector2.ONE,1-exp(-dt*14))
  combo_label.modulate.a=clampf(combo_time/.4,0,1)
@@ -384,7 +386,7 @@ func start(origin,resume=false):
  incident.checkpoint.connect(save)
  wallet=int(incident.info.closed)
  menu("")
- if not resume:notify("Jordan   /   Two drones just hit the courier. Is he okay?")
+ if not resume:notify("Jordan   /   Drones are robbing the courier! Get over there and smash them!")
  if not testing and not profile.data.get("tutorial_done",false):tutorial.begin()
  save()
 
@@ -428,8 +430,8 @@ func menu(next):
    hero.shield.hide()
    hero.cable.hide()
    portrait.make_current()
-   options=["Powered Human    /    super speed","Armored Hero    /    glide + heavy fists","Starting outfit","Settings"]
-   if profile.data.origin>=0:options.push_front("Continue checkpoint")
+   options=["▶  PLAY   Powered Human","▶  PLAY   Armored Hero","Starting outfit","Settings"]
+   if profile.data.origin>=0:options.push_front("▶  CONTINUE")
   "pause":
    title.text="PATROL PAUSED"
    options=["Resume","Settings","Save and return to title"]
@@ -481,7 +483,7 @@ func draw_menu():
   if page=="settings" and a in SETTINGS:suffix="    %.2f"%profile.data[a]
   if page in ["bind","more"] and a in controls.bindings:suffix="    "+controls.hint(a)
   l.text=a+suffix
-  l.add_theme_font_size_override("font_size",17 if l.text.length()>38 else 19)
+  l.add_theme_font_size_override("font_size",17 if l.text.length()>38 else (24 if a.begins_with("▶") else 19))
   l.modulate=Color("090f22") if index==i else Color.WHITE
   l.add_theme_constant_override("outline_size",0)
  sel_bar.visible=index<options.size()
@@ -489,10 +491,10 @@ func draw_menu():
  footer.text="Tap an option to choose" if touch_ui.get_child_count()>0 and controls.pad<0 else ("%s  Confirm        %s  Back        Stick / D-pad  Choose"%(["Cross","Circle"] if controls.ps else ["A","B"]) if controls.pad>=0 else "W S / Arrows  Choose        Enter / E  Confirm        Esc  Back")
  if page=="select":
   var selected=options[index]
-  if selected.begins_with("Armored") or selected.begins_with("Powered"):
-   last_origin=int(selected.begins_with("Armored"))
+  if selected.contains("PLAY"):
+   last_origin=int(selected.contains("Armored"))
   var preview=last_origin
-  if selected=="Continue checkpoint":
+  if selected=="▶  CONTINUE":
    preview=hero.visual.CIVILIAN if profile.data.get("streetwear",false) else int(profile.data.origin)
   elif street_start:
    preview=hero.visual.CIVILIAN
@@ -537,8 +539,8 @@ func choose():
    elif a=="Starting outfit":
     street_start=not street_start
     draw_menu()
-   elif a=="Continue checkpoint":start(int(profile.data.origin),true)
-   else:intro(int(a.begins_with("Armored")))
+   elif a=="▶  CONTINUE":start(int(profile.data.origin),true)
+   else:intro(int(a.contains("Armored")))
   "pause","done":
    if index==3:
     hero.visual.helmet_open=not hero.visual.helmet_open
@@ -698,6 +700,7 @@ func _physics_process(dt):
  hero.step(dt)
  tutorial.tick(dt)
  speed_lines.set_amount(smoothstep(30.0,50.0,Vector2(hero.velocity.x,hero.velocity.z).length()))
+ speed_lines.set_pain(maxf(hero.hurt/.34,(1.0-hero.hp/35.0)*(.6+.4*sin(hero.clock*5))) if hero.hp<35 else hero.hurt/.34)
  sfx.set_speed(hero.velocity.length())
  sfx.set_music(not incident.info.closed or city.events.active!="",dt)
  if rise_label:

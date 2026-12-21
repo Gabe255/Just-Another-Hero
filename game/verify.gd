@@ -171,7 +171,7 @@ func run(game):
  g.index=g.options.find("Starting outfit")
  g.choose()
  check(g.street_start and h.visual.outfit==2 and g.portrait.current,"streetwear preview")
- g.index=g.options.find("Armored Hero    /    glide + heavy fists")
+ g.index=g.options.find("▶  PLAY   Armored Hero")
  g.choose()
  await frames(8)
  check(h.civilian and h.origin==1 and h.camera.current,"civilian start keeps selected hero and restores follow camera")

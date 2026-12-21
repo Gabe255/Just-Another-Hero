@@ -110,10 +110,12 @@ func play(which):
  next_shot()
  set_process(true)
 
-# Any press arms the skip; a second press within 2.5 s skips.
+# A press jumps to the next shot and arms the skip; a second press within 2.5 s skips the rest.
 func press():
  if armed>0:stop()
- else:armed=2.5
+ else:
+  armed=2.5
+  next_shot()
 
 func next_shot():
  shot+=1
@@ -147,7 +149,7 @@ func _process(dt):
  dt=minf(dt,.05)
  t+=dt
  armed=maxf(0,armed-dt)
- skip_hint.text="TAP AGAIN TO SKIP  ▶▶" if armed>0 else "Tap twice to skip  ▶▶"
+ skip_hint.text="TAP AGAIN TO SKIP ALL  ▶▶" if armed>0 else "Tap: next  ▶     Double-tap: skip  ▶▶"
  var s=shots[shot]
  var k=smoothstep(0,s.len,t)
  var c=s.cam
