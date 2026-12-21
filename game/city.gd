@@ -218,9 +218,11 @@ func tick(dt,allow_events):
  var view=hero.camera.global_position
  var inside_now=inside.place!=""
  if inside_now:inside.tick(dt)
+ var near=12.0 if preload("res://patrol.gd").lite() else 20.0 # browser/iPad: full animation only close up
+ var far=30.0 if preload("res://patrol.gd").lite() else 42.0
  for n in crowd:
   var d=view.distance_to(n.global_position)
-  n.set_tier(2 if inside_now else (0 if d<20 else (1 if d<42 else 2)))
+  n.set_tier(2 if inside_now else (0 if d<near else (1 if d<far else 2)))
   if not n.has_meta("district_route") and n.state=="wait" and n.has_meta("crossing"):
    if not walk_light:
     n.timer=maxf(n.timer,1.0)
