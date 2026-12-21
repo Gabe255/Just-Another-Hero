@@ -734,6 +734,23 @@ func city_checks():
 
 func intro_checks():
  for which in [0,1]:
+  g.chapter.begin(which)
+  await frames(3)
+  check(g.chapter.active and g.hero.civilian and g.city.inside.place=="apartment","playable civilian apartment opening (origin %d)"%which)
+  g.hero.position=g.chapter.target()
+  check(g.chapter.use() and g.title.text=="JORDAN","chapter Jordan conversation opens")
+  g.choose()
+  check(g.chapter.stage==1,"Jordan advances apartment objective")
+  g.hero.position=g.chapter.target()
+  g.chapter.use()
+  check(g.chapter.stage==2 and g.city.inside.place=="","chapter apartment exit opens campus objective")
+  g.hero.position=g.chapter.target()
+  g.chapter.use()
+  g.choose()
+  check(g.chapter.stage==3 and g.chapter.target()==g.chapter.STATIONS[which],"origin-specific university assignment")
+  g.chapter.cleanup()
+  g.menu("select")
+ for which in [0,1]:
   g.page="cutscene"
   g.cutscene.play(which)
   await frames(2)

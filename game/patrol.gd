@@ -48,6 +48,7 @@ var sel_bar
 var footer
 var touch_buttons={}
 var cutscene=preload("res://cutscene.gd").new()
+var chapter=preload("res://chapter_one.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_label
@@ -127,6 +128,8 @@ func _ready():
  add_child(cutscene)
  cutscene.setup(self)
  cutscene.finished.connect(func():start(cutscene.origin))
+ add_child(chapter)
+ chapter.setup(self)
  marker=label(hud,Vector2.ZERO,19,"ffe072")
  hud.add_child(touch_ui)
  hud.add_child(panel)
@@ -297,6 +300,8 @@ func refresh_touch():
    item.visible=item.action=="" or not hero.civilian or item.action in ["use","phone","pause","boost","jump"]
 
 func save():
+ # Do not overwrite an existing checkpoint during the unsaved civilian prologue.
+ if chapter.active:return
  profile.data.city=city.data
  if incident:
   profile.data.origin=hero.origin
@@ -308,6 +313,7 @@ func save():
  if not profile.write(): notify("Checkpoint unavailable. "+profile.error)
 
 func start(origin,resume=false):
+ if chapter.active:chapter.cleanup()
  if city.inside.place!="":
   city.inside.close()
   city.street(true)
@@ -340,11 +346,14 @@ func start(origin,resume=false):
  notify("Jordan   /   Two drones just knocked a courier down at the crossing.")
  save()
 
-# New games open with the origin cutscene; tests go straight to play.
+# New games open with a playable civilian chapter; tests retain direct patrol entry.
 func intro(origin):
  if testing:
   start(origin)
   return
+ chapter.begin(origin)
+
+func play_origin(origin):
  page="cutscene"
  panel.hide()
  hud_layer.hide()
@@ -352,6 +361,12 @@ func intro(origin):
  cutscene.play(origin)
 
 func menu(next):
+ if chapter.active and next=="phone":
+  chapter.phone()
+  return
+ if chapter.active and next=="pause":
+  chapter.pause_menu()
+  return
  resume_wait=2
  page=next
  waiting=""
@@ -625,6 +640,9 @@ func _physics_process(dt):
   return
  hero.carrying=block.carried!=null
  hero.step(dt)
+ if chapter.active:
+  chapter.tick(dt)
+  return
  if rise_label:
   var rise="RISE" if hero.flying else "JUMP"
   var fly="LAND" if hero.flying else "FLY"
