@@ -15,6 +15,9 @@ var eta=7.0
 var active=false
 var age=0.0
 var stun=[0.0,0.0]
+var status_lights=[]
+var status_materials=[]
+var pulses=[0.0,0.0]
 
 func setup(world,h,saved):
  block=world
@@ -22,7 +25,13 @@ func setup(world,h,saved):
  if not saved.is_empty(): info=saved.duplicate(true)
  for s in [-1,1]:
   var drone=block.box(self,Vector3(s*3,1.7,-13),Vector3(1.3,.66,.7),"ef3159")
-  block.box(drone,Vector3(0,0,.38),Vector3(.66,.16,.1),"ffed72")
+  var strip=block.box(drone,Vector3(0,0,.38),Vector3(.66,.16,.1),"ffed72")
+  var lamp=StandardMaterial3D.new()
+  lamp.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  lamp.albedo_color=Color("ffed72")
+  strip.material_override=lamp
+  status_lights.append(strip)
+  status_materials.append(lamp)
   labels.append(block.tag(drone,Vector3(0,.82,0),""))
   drones.append(drone)
   drone.visible=info.hp[drones.size()-1]>0
@@ -87,6 +96,7 @@ func beam(a,b,color):
 
 func damage(i,amount):
  info.hp[i]=max(0,info.hp[i]-amount)
+ pulses[i]=.22
  active=true
  hero.controls.vibrate()
  if info.hp[i]==0:
@@ -121,18 +131,32 @@ func tick(dt):
   var n=drones[i]
   var delta=hero.position+Vector3.UP-n.position
   var distance=delta.length()
-  labels[i].text="DRONE   "+"+".repeat(int(info.hp[i]))
+  pulses[i]=maxf(0.0,float(pulses[i])-dt)
+  var state="Standby"
+  var color=Color("ffed72")
+  if active and distance<=23:
+   state="Alert"
+   color=Color("ff9955")
+   if stun[i]>0:
+    state="Staggered"
+    color=Color("73eaff")
+   elif timers[i]<=.65:
+    state="Warning"
+    color=Color("ff5272")
+  status_materials[i].albedo_color=Color.WHITE if pulses[i]>0 else color
+  labels[i].modulate=color
+  labels[i].text="DRONE %d / %d   •   %s"%[int(info.hp[i]),4,state]
   if not active or distance>23:continue
   if stun[i]>0:
    stun[i]-=dt
-   labels[i].text="STAGGER"
+   labels[i].text="STAGGERED / %d HP"%int(info.hp[i])
    continue
   timers[i]-=dt
   if timers[i]>.65:
    if distance>2.7:n.position+=delta.normalized()*dt*(3.6 if i==0 else 2.7)
    n.position.y=clamp(n.position.y,1.45,9)
   else:
-   labels[i].text="!   GUARD   !"
+   labels[i].text="!   INCOMING   !"
   if timers[i]<=0:
    timers[i]=2.7
    if distance<9 and not hero.ray(n.position,hero.position+Vector3.UP*1.45):

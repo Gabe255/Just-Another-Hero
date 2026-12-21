@@ -134,7 +134,7 @@ func tick(dt):
    professor.set_tier(0 if h.position.distance_to(professor.position)<30 else 2)
    professor.tick(dt)
  if Input.is_action_just_pressed("use"):use()
- if game.page!="":return
+ if not active or game.page!="":return
  game.timer-=dt
  if game.timer<=0:game.message.text=""
  game.goal_time=2.0

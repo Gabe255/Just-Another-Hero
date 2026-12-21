@@ -729,6 +729,8 @@ func city_checks():
  g.landed(h.position+Vector3(0,1,-2),"Jab")
  g.landed(h.position+Vector3(0,1,-2),"Cross")
  check(g.combo==2 and g.combo_label.visible and g.combo_label.text=="2","hits count the combo")
+ g.landed(h.position+Vector3(0,1,-2),"Blast")
+ check(g.combo_moves.size()==3 and g.combo_sub.text=="STYLE / VARIETY","distinct fictional moves receive cosmetic style feedback")
  for i in 200:await frames(1)
  check(g.combo==0 and not g.combo_label.visible,"combo times out")
 

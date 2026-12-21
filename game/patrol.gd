@@ -52,6 +52,7 @@ var chapter=preload("res://chapter_one.gd").new()
 var story=preload("res://story_case.gd").new()
 var combo=0
 var combo_time=0.0
+var combo_moves=[]
 var combo_label
 var combo_sub
 var last_hp=100
@@ -180,6 +181,8 @@ func label(parent,p,size,color="ffffff"):
  return l
 
 func landed(_at,_move):
+ if combo_time<=0:combo_moves.clear()
+ if _move not in combo_moves:combo_moves.append(_move)
  combo=combo+1 if combo_time>0 else 1
  combo_time=2.4
  controls.vibrate()
@@ -187,7 +190,7 @@ func landed(_at,_move):
   combo_label.text="%d"%combo
   combo_label.scale=Vector2.ONE*1.45
   combo_label.show()
-  combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
+  combo_sub.text="STYLE / VARIETY" if combo_moves.size()>=3 else ("HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!"))
   combo_sub.show()
 
 func tick_combo(dt):
@@ -199,6 +202,7 @@ func tick_combo(dt):
  combo_sub.modulate.a=combo_label.modulate.a
  if combo_time<=0:
   combo=0
+  combo_moves.clear()
   combo_label.hide()
   combo_sub.hide()
 
@@ -341,6 +345,8 @@ func start(origin,resume=false):
  incident.notice.connect(notify)
  incident.landed.connect(landed)
  combo=0
+ combo_time=0.0
+ combo_moves.clear()
  hud_time=6.0
  goal_time=8.0
  hint_time=12.0
