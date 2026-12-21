@@ -63,6 +63,7 @@ func setup(g):
   var n=NPC.new()
   add_child(n)
   n.setup(100+i,NAMES[i],-1,NPC.crowd_asset(100+i))
+  n.said.connect(speak)
   var s=-1 if i%2 else 1
   n.position=Vector3(s*lane(s,1),0,-26+i*3.0)
   n.home=str(s)
@@ -74,6 +75,7 @@ func setup(g):
   var n=NPC.new()
   add_child(n)
   n.setup(200+i,entry[1],-1,NPC.crowd_asset(200+i))
+  n.said.connect(speak)
   n.home=entry[0]
   n.set_meta("district_route",i)
   n.position=entry[2].lerp(entry[3],.25 if i%2==0 else .75)
@@ -86,6 +88,11 @@ func setup(g):
  jordan.position=Vector3(-10.9,0,-27.2)
  jordan.state="phone"
  jordan.timer=1e9
+
+func speak(n,line,duration):
+ if inside.place!="" or hero.position.distance_to(n.position)>9:return
+ var rank=3 if n.state=="talk" else (1 if n.get_parent()!=self else 0)
+ game.subtitle(n.id,line,maxf(duration,3),rank)
 
 func load_state(saved):
  data=DEFAULTS.duplicate(true)
@@ -373,6 +380,7 @@ func find_prompt():
  prompt=""
  action=""
  target_npc=null
+ if block.carried:return
  if hero.carrying or not hero.is_on_floor():
   var p=events.use_prompt(hero)
   if p!="":

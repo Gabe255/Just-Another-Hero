@@ -13,7 +13,7 @@ const VILLAINS={
  "TheDirector":{"hp":7,"hover":0.0,"color":"1c1c22","bolt":10,
   "lines":["Places, everyone.","Your performance lacks... conviction.","The show must go on."],
   "win":"The Director takes a bow and melts into ink. Curtain.","lose":"The Director's show ends without you."}}
-const VILLAIN_SPOTS=[Vector3(0,0,8),Vector3(-6,0,16),Vector3(6,0,2),Vector3(0,0,22)]
+const VILLAIN_SPOTS=[Vector3(2.9,0,9.4),Vector3(-3.5,0,16),Vector3(3.3,0,2),Vector3(0,0,22)]
 const PARTNERS="res://assets/supporting/%s.glb"
 const LOST_SPOTS=[Vector3(10.5,0,10),Vector3(10.5,0,29),Vector3(-10.5,0,-19)]
 var city
@@ -95,6 +95,7 @@ func person(seed_id,name_id,p,look=-1):
  var n=keep(NPC.new())
  add_child(n)
  n.setup(seed_id,name_id,look)
+ n.said.connect(city.speak)
  n.position=p
  return n
 
@@ -176,7 +177,7 @@ func robbery_down():
   gun=null
   robber.remove_meta("armed")
  bag=keep(city.block.box(self,robber.position+Vector3(.6,.18,0),Vector3(.5,.36,.32),"3a7a3a"))
- city.block.tag(bag,Vector3(0,.55,0),"$","9cff6a").pixel_size=.006
+ city.block.box(bag,Vector3.ZERO,Vector3(.095,.37,.33),"ffd454")
  time=0
  city.game.notify("Suspect down. Grab the cash bag and return it to Mr. Okafor.")
 
@@ -189,10 +190,10 @@ func start_rescue():
  var h=rescue_height()
  var rig=keep(Node3D.new())
  add_child(rig)
- var plank=city.block.box(rig,Vector3(13.25,h-3.2,RESCUE_Z+1.5),Vector3(.7,.12,3.4),"9aa4b0")
+ var plank=city.block.box(rig,Vector3(11.28,h-3.2,RESCUE_Z+1.5),Vector3(.7,.12,3.4),"9aa4b0")
  plank.rotation.x=.55
- for z in [RESCUE_Z,RESCUE_Z+3]:city.block.box(rig,Vector3(13.25,h-1.4,z),Vector3(.03,3.2 if z==RESCUE_Z else 1.6,.03),"22273a")
- worker=person(902,"Window washer",Vector3(13.1,h-2.9,RESCUE_Z))
+ for z in [RESCUE_Z,RESCUE_Z+3]:city.block.box(rig,Vector3(11.28,h-1.4,z),Vector3(.03,3.2 if z==RESCUE_Z else 1.6,.03),"22273a")
+ worker=person(902,"Window washer",Vector3(11.1,h-2.9,RESCUE_Z))
  worker.state="react"
  worker.timer=1e9
  worker.focus=Vector3(0,h-3,RESCUE_Z)
@@ -244,7 +245,7 @@ func start_accident():
  alert("CRASH   /   Two-car collision on the avenue. Passenger trapped.")
 
 func tick_accident(dt):
- if medic_van:
+ if is_instance_valid(medic_van):
   medic_van.position.z=minf(medic_van.position.z+dt*9,CRASH_Z-5.5)
   if medic_van.position.z>=CRASH_Z-5.6 and freed and aided:
    finish("success","Medics have both of them. Clean work, hero.")
@@ -252,7 +253,7 @@ func tick_accident(dt):
  if reported and not medic_van and time-report_time>=6.0:
   medic_van=keep(city.block.box(self,Vector3(-5,.82,-30),Vector3(2.3,1.6,4),"f6ffff"))
   city.block.box(medic_van,Vector3(0,.88,0),Vector3(1.8,.2,.43),"ff3a3a")
-  city.block.tag(medic_van,Vector3(0,2.2,0),"CITY MEDICS","79ffda")
+
  if time>150:
   finish("fail","Firefighters cut the passenger out. Everyone's okay, no thanks to us.")
 
@@ -275,8 +276,11 @@ func tick_lost_property(_dt):
 
 # ---------- shared ----------
 func alert(text):
- city.game.notify("CityWatch ALERT   /   "+text.get_slice("   /   ",1))
+ city.game.notify(text.get_slice("   /   ",1))
  city.game.alert_text=text
+
+func hands_full():
+ return carried!=null or (active=="rescue" and stage==1) or (active=="lost_property" and stage==2)
 
 func tick(dt,allowed):
  if active=="":
@@ -372,7 +376,10 @@ func place_villain():
  villain.player.play("Hover" if v.hover>0 and villain.player.has_animation("Hover") else "Idle")
 
 func villain_say(text):
- city.game.notify(display_name()+": \""+text+"\"")
+ city.game.subtitle(display_name(),text,3.4)
+
+func clear_shot():
+ return villain!=null and not city.hero.ray(villain.position+Vector3.UP*.4,city.hero.position+Vector3.UP*1.2)
 
 func tick_villain(dt):
  if villain==null:return
@@ -386,8 +393,12 @@ func tick_villain(dt):
    villain.player.play("Blast")
    villain.player.queue("Hover" if v.hover>0 else "Idle")
   # Attacks only ever target the hero; civilians (and especially children) are never hit.
-  if to_hero.length()<16:
+  if to_hero.length()<16 and clear_shot():
    streak(villain.position+Vector3.UP*.4,city.hero.position+Vector3.UP*.9,v.color)
+   if city.hero.guard and city.hero.parry>0:
+    city.hero.fx.bolt(city.hero.visual.hand("L"),villain.position,true)
+    villain_hit("counter")
+    return
    city.hero.hit(v.bolt)
  if time>150:
   finish("fail",v.lose)
@@ -400,7 +411,14 @@ func streak(a,b,color):
  tween.tween_callback(trail.queue_free)
 
 func villain_hit(kind):
- if villain==null or city.hero.position.distance_to(villain.position)>3.4:return false
+ if villain==null or not clear_shot():return false
+ var h=city.hero
+ var delta=villain.position-h.position-Vector3.UP
+ if kind=="strike" and delta.length()>3.4:return false
+ if kind=="blast":
+  var cone=.12 if h.controls.cfg.assists.get("combat targeting",true) else .94
+  if delta.length()>18 or (delta.length()>3 and delta.normalized().dot(-h.pivot.global_basis.z)<cone):return false
+  h.fx.bolt(h.visual.hand("R"),villain.position,h.origin==0)
  city.game.landed(villain.position+Vector3.UP*.4,"Blast" if kind=="blast" else city.hero.combat.move)
  villain_hp-=1
  var v=VILLAINS[villain_name]
@@ -432,22 +450,21 @@ func marker():
   "robbery":
    if stage==0:return robber.position+Vector3.UP*2.4
    return bag.position+Vector3.UP if carried==null else clerk.position+Vector3.UP*2.4
-  "rescue":return worker.position+Vector3.UP*1.2
-  "accident":return Vector3(0,2.5,CRASH_Z)
+  "rescue":return worker.position+Vector3.UP*1.2 if stage==0 else Vector3(9,0,RESCUE_Z)
+  "accident":return driver.position+Vector3.UP*2 if not aided else wreck.position+Vector3.UP*2
   "lost_property":return search_pos+Vector3.UP if stage==1 else owner_npc.position+Vector3.UP*2.2
  return null
 
 func objective():
  match active:
-  "villain":return ("Suit up and stop " if city.hero.civilian else "Defeat ")+display_name()+"   %d left"%villain_hp
+  "villain":return "Suit up at the booth" if city.hero.civilian else "Counter the attack or strike back"
   "robbery":return ["Stop the fleeing robber","Return the cash to Mr. Okafor" if carried==bag else "Grab the dropped cash bag"][stage]
   "rescue":return "Reach the dangling worker   %ds"%max(0,int(70-time)) if stage==0 else "Set him down on solid ground"
   "accident":
-   var todo=[]
-   if not aided:todo.append("check the driver")
-   if not reported:todo.append("request medics on CityWatch")
-   if not freed:todo.append("lift the wreck")
-   return "Crash   /   "+(", ".join(todo) if todo.size()>0 else "wait for medics")
+   if not aided:return "Check on the driver"
+   if not reported:return "Request medics on CityWatch"
+   if not freed:return "Lift the wreck" if not city.hero.civilian else "Suit up to lift the wreck"
+   return "Wait for the medics"
   "lost_property":return ["Talk to the student","Find the missing bag near the benches","Return the bag to the student"][stage]
  return ""
 
@@ -529,9 +546,11 @@ func use(hero):
      finish("success","Bag returned. A small win for the neighborhood.")
 
 func hit(kind):
- if active=="villain":
-  villain_hit(kind)
-  return
+ if active=="villain" and villain_hit(kind):return
+ if city.game.incident.info.closed and kind=="blast":
+  var h=city.hero
+  var start=h.visual.hand("R")
+  h.fx.bolt(start,start-h.pivot.global_basis.z*12,h.origin==0)
  if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:
   city.game.landed(robber.position+Vector3.UP*1.2,"Blast" if kind=="blast" else city.hero.combat.move)
   robbery_down()

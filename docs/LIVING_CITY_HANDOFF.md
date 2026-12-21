@@ -31,3 +31,7 @@ WASD move, mouse or arrow keys camera, E use/confirm, Tab phone, Esc pause. Cont
 - Headless 300-tick time rose from ~105 ms to ~200 ms with the crowd. Rendered FPS has not been measured on target hardware.
 - Rescue grabs need the suit. Civilians can tackle the robber and give first aid.
 - No web build was made (director instruction).
+
+## UI integration after Claude b8c3f69
+
+The comic hit words and floating NPC speech notes above are historical. Characters now emit speech to a shared subtitle area. The district, objective, waypoint and combat feedback live in the HUD. See [gameplay handoff](GAMEPLAY_HANDOFF.md) and [native screenshots](../tests/hud). The rooftop rescue now sits outside the wall and keeps the player's hands occupied until the worker reaches street level. Reusable geometry helpers create a train only when building the station.

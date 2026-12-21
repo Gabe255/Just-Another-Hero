@@ -189,6 +189,7 @@ func run(game):
  await motion_checks()
  await city_checks()
  await intro_checks()
+ await hud_checks()
  var t=Time.get_ticks_usec()
  await frames(300)
  print("300 headless physics ticks wall ms ",(Time.get_ticks_usec()-t)/1000.0)
@@ -377,7 +378,7 @@ func city_checks():
  check(not hit.is_empty() and hit.position.y>-.1,"far districts have solid ground")
  h.position=Vector3(0,1,90)
  await frames(3)
- check(g.zone_name=="EVERGREEN PARK" and g.info.text.begins_with("EVERGREEN PARK"),"HUD names the district")
+ check(g.zone_name=="EVERGREEN PARK" and g.visor.area=="EVERGREEN PARK","HUD names the district")
  h.position=Vector3(0,1,22)
  await frames(3)
  check(c.crowd.size()>=16 and g.block.people.is_empty() and c.crowd.all(func(n):return n.visual.model.scene_file_path.ends_with("Civilian.glb") or n.visual.model.scene_file_path.begins_with("res://assets/street_npcs/Ped")),"box pedestrians replaced by rigged humanoids")
@@ -433,7 +434,7 @@ func city_checks():
  fan.set_tier(0)
  fan.remove_meta("saw_hero")
  c.react()
- check(fan.state=="react" and fan.bubble.text!="","NPC recognises the suited hero")
+ check(fan.state=="react" and fan.last_line!="","NPC recognises the suited hero")
  var before=int(c.data.hero_met.get(fan.id,0))
  c.talk_line(fan)
  check(int(c.data.hero_met.get(fan.id,0))==before+1,"NPC remembers suited encounters")
@@ -722,3 +723,61 @@ func intro_checks():
   g._input(press)
   await frames(3)
   check(g.page=="" and g.incident and not g.cutscene.layer.visible and g.city.inside.place=="" and g.hero.visible and g.get_viewport().get_camera_3d()==g.hero.camera and g.hero.origin==which,"second press skips into gameplay (origin %d)"%which)
+
+func hud_checks():
+ g.start(0)
+ await frames(6)
+ var h=g.hero
+ var ui=g.visor
+ var c=g.city
+ check(ui.opacity>.9 and ui.meters.ends_with(" m") and ui.arrow.is_zero_approx(),"objective distance and on-screen waypoint")
+ ui.navigate(h,h.camera.to_global(Vector3(14,0,9)),true)
+ check(ui.arrow.x>0 and ui.arrow.y>0 and Rect2(Vector2.ZERO,g.screen()).has_point(ui.pin),"off-screen cue stays in viewport")
+ ui.navigate(h,h.position+Vector3.UP,true)
+ check(ui.opacity==0,"waypoint fades at objective")
+ g.subtitle("Jordan","Keep the receipt.",3.0)
+ g.subtitle("Bystander","Hey!",2.5,0)
+ check(g.spoken.text.contains("Keep the receipt."),"ambient speech cannot overwrite dialogue")
+ check(h.visual.find_children("*","Label3D").is_empty() and c.crowd[0].find_children("*","Label3D").is_empty(),"no floating character labels")
+ g.menu("pause")
+ if g.touch_buttons.size()>0:
+  check(g.legend.visible and g.legend.get_child_count()==18 and not g.touch_ui.visible,"pause shows nine touch controls and captions")
+ g.menu("")
+ await frames(5)
+ h.position=Vector3(-3,0,-10)
+ h.velocity=Vector3.ZERO
+ g.incident.active=true
+ g.incident.timers=[.55,1.4]
+ await frames(3)
+ check(ui.warning<.65 and ui.pips==4 and ui.opacity==0,"drone windup replaces waypoint with combat cues")
+ var assist=g.profile.data.assists.get("combat targeting",true)
+ g.profile.data.assists["combat targeting"]=false
+ h.aim_at_foe("strike")
+ check(h.lunge_to==Vector3.ZERO,"turning off targeting disables automatic melee lunge")
+ g.profile.data.assists["combat targeting"]=assist
+ g.incident.info.merge({"hp":[0,0],"closed":true,"rescued":true,"reported":true},true)
+ c.data.clock=12*60
+ c.events.spawn_villain()
+ var ev=c.events
+ h.position=Vector3(2.9,0,15)
+ h.pivot.rotation=Vector3(-.08,0,0)
+ h.velocity=Vector3.ZERO
+ h.invulnerable=0
+ ev.villain_timer=.16
+ await frames(2)
+ check(ui.boss=="THE DIRECTOR" and ui.pips==7 and ui.warning<.2,"boss meter and parry window")
+ Input.action_press("guard")
+ await frames(16)
+ Input.action_release("guard")
+ check(h.hp==100 and ev.villain_hp==6,"timed guard reflects a boss attack")
+ h.position=ev.villain.position+Vector3(0,-.9,8)
+ h.pivot.rotation=Vector3(-.08,0,0)
+ h.velocity=Vector3.ZERO
+ await frames(3)
+ await tap("blast")
+ await frames(12)
+ check(ev.villain_hp==5,"blast hits a visible boss outside melee range")
+ h.position=Vector3(16,1,2)
+ check(not ev.villain_hit("blast") and ev.villain_hp==5,"wall blocks boss targeting")
+ ev.clear()
+ h.reset()

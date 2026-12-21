@@ -96,3 +96,20 @@ Both lanes now queue at the crossing at z = −3 m and move again on green. Traf
 
 ## Living city · 0.6 (dev/living-city)
 Swinging has been removed from the ability roster. The swing notes above are historical. A crowd, interiors, Jordan, three emergencies, comic hit words with a combo counter, and a decluttered HUD and touch layout were added. See `docs/LIVING_CITY_HANDOFF.md`.
+
+## Gameplay UI · dev/gameplay-ui
+
+Based on Claude integration b8c3f69. Keep the existing hero rigs, boss encounters, lighting and screen expansion. This branch changes gameplay presentation and combat feedback. It adds no districts or new missions.
+
+- `visor.gd` draws health, district, current task, distance, waypoint and combat cues in viewport coordinates. A gold diamond points toward the objective and fades within 6 m. Target brackets take over in drone combat. A contracting red arc indicates the incoming direction and turns cyan for the last 200 ms. Tap Guard at that point to reflect a drone or boss shot. An early held guard still blocks. The boss meter is separate from the enemy model.
+- `drone_pair.gd` owns the drone attack cycle and targeting. `sentinel.gd` is a procedural prototype. `incident.gd` retains the First Patrol rescue, checkpoint and dispatch. Boss blasts check aim, range and line of sight. Turning off combat targeting also disables the automatic melee lunge.
+- `patrol.gd` owns subtitles, menu rows, touch legend, prompts and the phone. Call `subtitle(speaker,line,seconds,priority)` for dialogue. Ambient lines have priority 0. Interaction captions take precedence. Use the pause screen to identify the touch icons. The phone holds time, wallet and reputation. Physical shop and transit lettering stays on its sign.
+- Open Sans is bundled locally under Apache 2.0 in `game/assets/fonts`. Use the existing Godot import step after checkout. No online font dependencies.
+
+[Staged 4:3 gameplay screenshots and test logs](../tests/hud) use native Linux Godot 4.7.2. To reproduce the shots, set PATROL_CAPTURE to an existing absolute directory on a graphical host and run the following from the checkout root.
+
+```sh
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1024x768 --script "$PWD/tests/hud_capture.gd" -- --touch --lite
+```
+
+The script uses an isolated checkpoint, places the hero and adjusts encounter timing. These are native captures with software OpenGL and touch UI enabled. No physical iPad, gamepad or device performance measurement was available.

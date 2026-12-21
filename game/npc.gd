@@ -25,7 +25,8 @@ var memory={}
 var focus=Vector3.ZERO
 var phase=0.0
 var stride=0.0
-var bubble
+signal said(speaker,line,duration)
+var last_line=""
 var tier=0
 var skip=0
 var home=""
@@ -58,15 +59,6 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  if look>=0:colors=look_for(look)
  if not custom:tint(colors)
  visual.scale=Vector3.ONE*r.randf_range(.92,1.05)
- bubble=Label3D.new()
- add_child(bubble)
- bubble.position=Vector3(0,1.55 if child else 2.15,0)
- bubble.billboard=BaseMaterial3D.BILLBOARD_ENABLED
- bubble.font_size=34
- bubble.outline_size=10
- bubble.pixel_size=.006
- bubble.no_depth_test=false
- bubble.visibility_range_end=18
  phase=r.randf()
 
 ## Fixed outfits for named characters (0 = Jordan, 1 = masked robber, 2 = medic).
@@ -91,9 +83,9 @@ func tint(colors):
    mi.set_surface_override_material(i,_tints[key])
 
 func say(text,time=3.0):
- bubble.text=text
+ last_line=text
  timer=maxf(timer,time) if state in ["talk","react"] else timer
- bubble.set_meta("until",Time.get_ticks_msec()+int(time*1000))
+ said.emit(self,text,time)
 
 func go(points,next_speed=-1.0):
  path=points.duplicate()
@@ -107,7 +99,6 @@ func face(p,dt):
 
 ## Returns true when the current path is finished.
 func tick(dt):
- if bubble.has_meta("until") and Time.get_ticks_msec()>int(bubble.get_meta("until")):bubble.text=""
  var moving=0.0
  match state:
   "walk","flee":
@@ -219,7 +210,6 @@ func set_tier(t):
  if t==tier:return
  tier=t
  visual.visible=t<2
- bubble.visible=t<2
 
 func remember(what,amount=1):
  memory[what]=memory.get(what,0)+amount

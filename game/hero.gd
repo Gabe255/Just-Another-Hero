@@ -77,6 +77,8 @@ func change_outfit(streetwear):
  cable.hide()
 
 func reset():
+ lunge_time=0
+ lunge_to=Vector3.ZERO
  visual.reset_pose()
  combat.clear()
  fx.clear()
@@ -228,6 +230,7 @@ func step(dt):
     elif assists.get("auto climb",true):
      velocity.y=5.5
      state="Climb"
+ if guard or dash_time>0 or carrying or civilian:lunge_time=0
  if lunge_time>0:
   lunge_time-=dt
   var gap=lunge_to-position
@@ -292,6 +295,8 @@ func step(dt):
 # Strike magnet: snap toward the nearest enemy in reach so touch players don't have to line up.
 func aim_at_foe(kind):
  lunge_to=Vector3.ZERO
+ combat.next_hold=0.0
+ if not controls.cfg.assists.get("combat targeting",true):return
  var reach=18.0 if kind=="blast" else 7.0
  var aim=-pivot.global_basis.z
  var best=reach
@@ -300,7 +305,7 @@ func aim_at_foe(kind):
   gap.y=0
   var d=gap.length()
   if d>reach or (d>2.5 and gap.normalized().dot(aim)< -.2):continue
-  if d<best:
+  if d<best and not ray(position+Vector3.UP*1.35,p):
    best=d
    lunge_to=p
  if lunge_to!=Vector3.ZERO and kind!="blast" and best>1.6:

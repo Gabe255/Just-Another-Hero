@@ -8,7 +8,7 @@ const SIGNS=["ALL CITY RECORDS","RELAY  •  BIKE SHOP","NIGHT OWL BOOKS","SUNRI
  "UNION PRINT","PIXEL PALACE ARCADE","LOOP ST PHARMACY","PARKSIDE MARKET","KIM'S HARDWARE","MIDNIGHT NOODLE","FLEX GYM"]
 const PAINT=["f36443","16aaac","8357be","ed9b31","cb4951","3075c2","45916e"]
 var pieces=[]
-var train=Node3D.new()
+var train:Node3D
 var lights=[]
 var clock=0.0
 var watcher
@@ -61,15 +61,26 @@ func batch(parent,foliage=false):
   node.multimesh=mesh
  pieces.clear()
 
-func signboard(at,yaw,caption,scale_px):
+const LETTERS=preload("res://assets/fonts/OpenSans-ExtraBoldItalic.ttf")
+
+# Fit lettering to its physical backing, including long shop names.
+func lettering(label,width,scale_px):
+ label.font=LETTERS
+ var widest=1.0
+ for line in label.text.split("\n"):
+  widest=maxf(widest,LETTERS.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,label.font_size).x)
+ label.pixel_size=minf(scale_px,width/widest)
+ label.outline_size=0
+ label.double_sided=false
+
+func signboard(at,yaw,caption,scale_px,width=8.55):
  var label=Label3D.new()
  add_child(label)
  label.position=at
  label.rotation.y=yaw
- label.pixel_size=scale_px
  label.text=caption
  label.font_size=64
- label.outline_size=8
+ lettering(label,width,scale_px)
  label.modulate=Color("ffefd0")
  label.visibility_range_end=48
  label.double_sided=false
@@ -145,7 +156,7 @@ func finish(block):
    detail(s*(1.22+i*2.65),3,-29.8,2.25,.12,.12,INK)
  detail(0,5.98,-29.7,21,1.9,.7,INK)
  detail(0,4.97,-29.35,21,.16,1.44,"ec7846")
- signboard(Vector3(0,6,-29.3),0,"W   /   WESTBROOK  STATION",.019)
+ signboard(Vector3(0,6,-29.3),0,"WESTBROOK STATION",.019,17)
  for i in range(-8,9):
   detail(i*1.23,8.28,-30,1.03,2.29,.28,GLASS)
  detail(0,9.52,-32,61,.8,5,INK)
@@ -161,6 +172,7 @@ func finish(block):
     var width=2.24-.08*j
     detail(s*(9.17+.67*sin(a)),3.1+j*.25,z+cos(a),width,1.76,width,["0e564c","19714e","298454","58aa54"][j/2])
  batch(self,true)
+ train=Node3D.new()
  add_child(train)
  for i in range(-1,2):
   var x=i*10
@@ -192,9 +204,8 @@ func poster(at,yaw,text,color,px=.0055):
  l.position=at+Vector3(cos(yaw),0,-sin(yaw)).rotated(Vector3.UP,PI/2)*0.0+Vector3(sin(yaw),0,cos(yaw))*.03
  l.rotation.y=yaw
  l.text=text
- l.pixel_size=px
  l.font_size=40
- l.outline_size=6
+ lettering(l,.81,px)
  l.modulate=Color(CREAM)
  l.visibility_range_end=40
  l.double_sided=false
@@ -287,7 +298,8 @@ func furnish(block):
  detail(11.2,.5,18,.4,.08,2.2,"8a5a3c")
  poster(Vector3(11.44,1.3,18),PI/2,"NOVA COLA\nTASTE THE SPARK","1b9bd1",.008)
  detail(9.4,1.5,20.2,.07,3,.07,INK)
- tagline(Vector3(9.4,2.9,20.2),"BUS 14  •  HARBOR LINE")
+ detail(9.4,2.85,20.2,.09,.52,2.1,INK)
+ signboard(Vector3(9.33,2.85,20.2),-PI/2,"14   HARBOR LINE",.005,1.87)
  # Bike rack and planters on the west side.
  for k in 4:detail(-11.7,.42,27.5+k*.55,.05,.7,.5,"aeb6c7","box",PI/2)
  for z in [-12,24]:
@@ -301,18 +313,6 @@ func furnish(block):
   detail(s*4.5,.025,zc-s*1.2,.7,.02,.22,CREAM,"box",-PI/4)
  graffiti(Vector3(-6,1.8,-29.98),0,"WESTBROOK FOREVER","ffd24d",.016)
  graffiti(Vector3(7,1.4,-29.98),0,"wb","5ff0c8",.02)
-
-func tagline(at,text):
- var l=Label3D.new()
- add_child(l)
- l.position=at
- l.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
- l.text=text
- l.pixel_size=.006
- l.font_size=40
- l.outline_size=8
- l.modulate=Color(CREAM)
- l.visibility_range_end=35
 
 ## Lived-in layer: window life, wear on the street, small-business frontage, wires, construction, pigeons and steam.
 func clutter():
@@ -379,11 +379,11 @@ func clutter():
   detail(sx*9.0,1.7,-.4,.08,3.4,.08,"6c7486")
   detail(sx*9.0,3.25,-.4,.04,.26,1.5,"1f7a4a")
   detail(sx*9.0,3.6,-.4,1.5,.26,.04,"1f7a4a")
-  signboard(Vector3(sx*9.0-sx*.04,3.25,-.4),-sx*PI/2,"LOOP ST",.006)
-  signboard(Vector3(sx*9.0,3.6,-.4+.04),0,"WESTBROOK AVE",.006)
+  signboard(Vector3(sx*9.0-sx*.04,3.25,-.4),-sx*PI/2,"LOOP ST",.004,1.36)
+  signboard(Vector3(sx*9.0,3.6,-.4+.04),0,"WESTBROOK AVE",.004,1.36)
  # Harbor Coffee: A-frame board and a table out front. Parkside Market: produce crates.
  for e in [-1,1]:detail(-10.9,.45,7.6+e*.16,.6,.9,.04,"2b2f3a","box")
- signboard(Vector3(-10.9,.55,7.82),0,"COLD BREW\n$3",.004)
+ signboard(Vector3(-10.9,.55,7.82),0,"COLD BREW\n$3",.004,.54)
  detail(-11.2,.72,13.2,.7,.05,.7,"e8e2d0","cyl")
  detail(-11.2,.36,13.2,.08,.72,.08,INK,"cyl")
  for e in [-1,1]:
@@ -398,17 +398,8 @@ func clutter():
   for k in 2:detail(0,7.6+k*.45+zw*.01,zw,24.6,.025,.025,INK)
  detail(0,6.4,-17.4,7.4,1.1,.06,"f36443")
  for e in [-1,1]:detail(e*3.7,6.9,-17.4,.03,1.1,.03,INK)
- signboard(Vector3(0,6.4,-17.36),0,"WESTBROOK STREET FAIR  •  SAT",.009)
- var back=Label3D.new()
- add_child(back)
- back.position=Vector3(0,6.4,-17.44)
- back.rotation.y=PI
- back.text="WESTBROOK STREET FAIR  •  SAT"
- back.pixel_size=.009
- back.font_size=64
- back.outline_size=8
- back.modulate=Color("ffefd0")
- back.double_sided=false
+ for side in [-1,1]:
+  signboard(Vector3(0,6.4,-17.4+side*.047),0 if side==1 else PI,"STREET FAIR   /   SATURDAY",.008,6.82)
  # Scaffolding and a cone line on the east facade at z 10.
  for zp in [6.2,10,13.8]:
   for xp in [10.9,11.9]:detail(xp,4.6,zp,.07,9.2,.07,"c9ced6","cyl")
@@ -420,7 +411,7 @@ func clutter():
  for e in [-1,1]:
   detail(10.2,.55,10+e*4.3,.12,.55,1.6,"f2f2f2")
   detail(10.2,.55,10+e*4.3,.13,.16,1.62,"f36a2c")
- signboard(Vector3(10.1,.62,10+4.3),-PI/2,"SIDEWALK CLOSED",.004)
+ signboard(Vector3(10.1,.62,10+4.3),-PI/2,"SIDEWALK CLOSED",.004,1.4)
  life()
 
 const PIGEON_HOMES=[Vector3(-9.8,0,10.5),Vector3(9.9,0,-19.4),Vector3(-10.2,0,-6)]
@@ -610,8 +601,8 @@ func architecture():
      ad.position=Vector3(s*19,mid,wz+e*.02)
      ad.rotation.y=0.0 if e>0 else PI
      ad.text=GHOSTS[(i*3+int(s>0))%GHOSTS.size()]
-     ad.pixel_size=.02
      ad.font_size=64
+     lettering(ad,9.4,.02)
      ad.modulate=Color("fff4dc",.85)
      ad.outline_size=0
      ad.double_sided=false

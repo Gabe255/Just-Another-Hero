@@ -29,18 +29,6 @@ func box(parent,p,size,color,solid=false):
   body.add_child(shape)
  return n
 
-func tag(parent,p,title,color="ffffff"):
- var label=Label3D.new()
- parent.add_child(label)
- label.position=p
- label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
- label.font_size=42
- label.outline_size=12
- label.pixel_size=0.009
- label.text=title
- label.modulate=Color(color)
- return label
-
 func avatar(h):
  h.cable=box(self,Vector3.ZERO,Vector3.ONE,ICE)
  h.cable.hide()
@@ -56,7 +44,9 @@ func avatar(h):
  # Temporary changing booth beside the patrol spawn.
  box(self,Vector3(-3,1.25,15),Vector3(1.5,2.5,1.45),NAVY,true)
  box(self,Vector3(-3,2.38,15),Vector3(1.54,.12,1.5),ICE)
- tag(self,Vector3(-3,2.75,15),"SUIT CHANGE",ICE).pixel_size=.005
+ for s in [-1,1]:
+  var stripe=box(self,Vector3(-2.23,1.36+s*.22,15),Vector3(.04,.55,.15),ICE)
+  stripe.rotation.x=.65*s
 
 func at_booth(hero):
  return hero.position.distance_to(Vector3(-3,0,15))<2.35 and hero.is_on_floor() and not hero.flying and not carried
