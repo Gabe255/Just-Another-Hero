@@ -1,23 +1,27 @@
 extends Node3D
-## Opening cutscene, played in the real world with its own camera: letterbox, comic captions, subtitles.
-## A shot: len, cam [from, look from, to, look to], cap [[at, text]], say [[at, who, text]], enter, tick(dt, t).
+## Story cutscenes, staged in the real world and laid out as comic pages (comic_page.gd).
+## A shot: len, cam [from, look from, to, look to], fov, cap [[at, text]], say [[at, who, text]], key [pos, colour, energy],
+## hour (time of day), panels [[polygon, cam from, look, cam to, look, fov], ...], cut (no wipe), enter, tick(dt, t).
 signal finished
 const LAB=Vector3(0,0,-400)
 const FLAT=preload("res://power_fx.gd")
 const AVATAR=preload("res://avatar.gd")
-const SPEAKERS={"YOU":"63efff","JORDAN":"ffb45c"}
 var game
 var hero
 var cam=Camera3D.new()
 var layer=CanvasLayer.new()
 var caption_box=PanelContainer.new()
 var caption=Label.new()
-var subtitle=RichTextLabel.new()
+var page=preload("res://comic_page.gd").new()
+var key=OmniLight3D.new()
+var stage=Node3D.new() # props and guest actors of the current shot
+var cast={}
+var act="origin"
+var poses={}
 var title_card
 var title_sub
 var flash=ColorRect.new()
 var skip_hint
-var bars=[]
 var phone
 var shots=[]
 var shot=-1
@@ -31,7 +35,6 @@ var core_light
 var suit
 var shake=0.0
 var flash_at=-9.0
-var transition=ColorRect.new()
 
 func setup(g):
  game=g
@@ -42,13 +45,11 @@ func setup(g):
  g.add_child(layer)
  layer.layer=5
  layer.hide()
- for y in [0,584]:
-  var bar=ColorRect.new()
-  layer.add_child(bar)
-  bar.color=Color.BLACK
-  bar.position=Vector2(0,y)
-  bar.size=Vector2(1152,64)
-  bars.append(bar)
+ add_child(key)
+ add_child(stage)
+ key.omni_range=7
+ key.hide()
+ layer.add_child(page)
  var style=StyleBoxFlat.new()
  style.bg_color=Color("ffe14a")
  style.set_border_width_all(3)
@@ -64,15 +65,6 @@ func setup(g):
  caption.add_theme_color_override("font_color",Color("101018"))
  caption.custom_minimum_size.x=420
  caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- layer.add_child(subtitle)
- subtitle.bbcode_enabled=true
- subtitle.fit_content=true
- subtitle.scroll_active=false
- subtitle.position=Vector2(96,508)
- subtitle.size=Vector2(960,70)
- subtitle.add_theme_font_size_override("normal_font_size",22)
- subtitle.add_theme_constant_override("outline_size",8)
- subtitle.add_theme_color_override("font_outline_color",Color("05081a"))
  title_card=g.label(layer,Vector2(0,232),78,"ffe14a")
  title_card.text="JUST ANOTHER HERO"
  title_sub=g.label(layer,Vector2(0,330),20,"ffffff")
@@ -83,29 +75,26 @@ func setup(g):
   l.add_theme_constant_override("outline_size",16 if l==title_card else 7)
   l.add_theme_color_override("font_outline_color",Color("101018"))
  phone=g.plate(layer,Vector2(760,150),Vector2(300,128),"0b1430f4","ff5a6a",3,16)
- g.label(phone,Vector2(18,12),13,"ff5a6a").text="CITYWATCH   •   ALERT"
+ g.label(phone,Vector2(18,12),13,"ff5a6a").text="ALARM   •   8:52 AM"
  var body=g.label(phone,Vector2(18,38),17)
- body.text="Drones attacking a courier at the Loop St crossing. Westbrook."
+ body.text="PHYS LAB   9:00 AM\nYou have snoozed this 6 times."
  body.custom_minimum_size.x=264
  body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- skip_hint=g.label(layer,Vector2(900,600),18,"dbe7ff")
- skip_hint.custom_minimum_size.x=230
+ skip_hint=g.label(layer,Vector2(792,604),15,"ffffff")
+ skip_hint.custom_minimum_size.x=330
  skip_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
  layer.add_child(flash)
  flash.size=Vector2(1152,648)
  flash.mouse_filter=Control.MOUSE_FILTER_IGNORE
- layer.add_child(transition)
- transition.size=Vector2(1152,648)
- transition.mouse_filter=Control.MOUSE_FILTER_IGNORE
- transition.color=Color(0,0,0,0)
  set_process(false)
 
-func play(which):
+func play(which,scene="origin"):
+ act=scene
  origin=which
  hero.origin=which
  hero.reset()
  game.city.events.clear()
- shots=script_for(which)
+ shots=morning() if scene=="morning" else script_for(which)
  shot=-1
  t=0.0
  armed=0.0
@@ -131,18 +120,43 @@ func next_shot():
   return
  var s=shots[shot]
  shake=0.0
- transition.color=Color(0,0,0,1)
  caption_box.hide()
- subtitle.text=""
+ page.words=""
+ page.tail=null
+ page.close_panels()
+ poses.clear()
+ cast.clear()
+ for n in stage.get_children():n.queue_free()
+ hero.visual.position=Vector3.UP*.9
+ hero.visual.rotation=Vector3(0,hero.visual.rotation.y,0)
+ cam.fov=s.get("fov",55)
+ key.visible=s.has("key")
+ if key.visible:light(s.key[0],s.key[1],s.key[2])
  title_card.hide()
  title_sub.hide()
  phone.hide()
  if s.has("enter"):s.enter.call()
+ if s.has("hour"):game.block.daylight(s.hour*60.0)
+ cam.make_current()
+ if s.has("panels"):
+  var shapes=[]
+  for p in s.panels:shapes.append(p[0])
+  page.open_panels(shapes)
 
 func stop():
  playing=false
  set_process(false)
  layer.hide()
+ page.close_panels()
+ page.words=""
+ page.wipe=0
+ key.hide()
+ for n in stage.get_children():n.queue_free()
+ cast.clear()
+ poses.clear()
+ hero.visual.position=Vector3.UP*.9
+ hero.visual.rotation=Vector3(0,hero.visual.rotation.y,0)
+ game.block.daylight(game.city.data.clock)
  bolts.lines.clear_surfaces()
  outdoors()
  if set_root:
@@ -159,39 +173,134 @@ func _process(dt):
  armed=maxf(0,armed-dt)
  skip_hint.text="TAP AGAIN TO SKIP ALL  ▶▶" if armed>0 else "Tap: next  ▶     Double-tap: skip  ▶▶"
  var s=shots[shot]
- transition.color=Color(0,0,0,maxf(1.0-smoothstep(0,.25,t),smoothstep(s.len-.2,s.len,t)))
+ page.wipe=0.0
+ if t<.2 and shot>0 and not s.has("cut"):page.wipe=1.0+t/.2
+ elif t>s.len-.16 and not (shot+1<shots.size() and shots[shot+1].has("cut")):page.wipe=clampf((t-s.len+.16)/.15,.01,1)
  var k=smoothstep(0,s.len,t)
- var c=s.cam
- cam.position=c[0].lerp(c[2],k)
- var look=c[1].lerp(c[3],k)
- if shake>0:
-  shake=maxf(0,shake-dt*1.6)
-  cam.position+=Vector3(randf()-.5,randf()-.5,0)*shake*.25
- if cam.position.distance_to(look)>.01:cam.look_at(look)
+ if s.has("cam"):
+  aim(cam,s.cam,k)
+  if shake>0:
+   shake=maxf(0,shake-dt*1.6)
+   cam.position+=Vector3(randf()-.5,randf()-.5,0)*shake*.25
+ for i in page.panels.size():
+  var spec=s.panels[i]
+  var p=page.panels[i]
+  aim(p.cam,spec.slice(1,5),k)
+  p.cam.fov=spec[5]
+  if t<.12+i*.45:p.age=-.001
  for line in s.get("cap",[]):
   if t>=line[0]:
    caption.text=line[1]
    caption_box.show()
+ var speaker=""
  for line in s.get("say",[]):
   if t>=line[0]:
+   speaker=line[1]
    if t-dt<line[0]:
-    var duration=clampf(line[2].length()*.05,.58,2.65)
-    if line[1]=="YOU":hero.visual.say(duration)
-    if line[1]=="JORDAN":
-     for actor in game.city.inside.people:
-      if actor.id=="Jordan":actor.visual.say(duration)
-   var color=SPEAKERS.get(line[1],"ffffff")
-   subtitle.text="[center][color=#%s]%s[/color]   %s[/center]"%[color,line[1],line[2]]
- flash.color=Color(1,1,1,clampf(1.0-(t-flash_at)/.6,0,1) if t>=flash_at else 0.0)
+    page.speak(line[2],speaker=="SPEAKER" or line[2].ends_with("!"))
+    var v=voice_of(speaker)
+    if v:v.say(clampf(line[2].length()*.05,.58,2.65))
+ flash.color=Color(1,1,1,clampf(1.0-(t-flash_at)/.28,0,1) if t>=flash_at else 0.0)
  if hero.visible:
   hero.visual.idle(dt)
-  if hero.visual.outfit==AVATAR.CIVILIAN:hero.visual.converse()
  bolts.lines.clear_surfaces()
  bolts.active=false
- bolts.eye=cam.global_position
+ bolts.eye=cam.global_position if page.panels.is_empty() else page.panels[0].cam.global_position
  if s.has("tick"):s.tick.call(dt,t)
  if bolts.active:bolts.lines.surface_end()
+ for v in cast.values():v.idle(dt)
+ var v=voice_of(speaker)
+ page.keep_below=caption_box.get_rect().end.y if caption_box.visible else 0.0
+ page.tail=null
+ if v and page.panels.is_empty():
+  var mouth=v.joint("Head")+Vector3.UP*.06
+  if not cam.is_position_behind(mouth) and Rect2(Vector2.ZERO,page.size).has_point(cam.unproject_position(mouth)):page.tail=cam.unproject_position(mouth)
  if t>=s.len:next_shot()
+
+func aim(c,path,k):
+ c.global_position=path[0].lerp(path[2],k)
+ var look=path[1].lerp(path[3],k)
+ if c.global_position.distance_to(look)<.01:return
+ var up=Vector3.UP if absf((look-c.global_position).normalized().y)<.98 else Vector3.FORWARD
+ c.look_at(look,up)
+
+func voice_of(who):
+ if who=="YOU":return hero.visual
+ if who=="JORDAN":
+  for n in game.city.inside.people:
+   if n.id=="Jordan":return n.visual
+ return cast.get(who)
+
+func light(p,color,energy):
+ key.global_position=p
+ key.light_color=Color(color)
+ key.light_energy=energy
+
+# A guest hero or villain standing on p, facing `toward`, looping a clip.
+func guest(who,p,toward,clip="Idle"):
+ var v=AVATAR.new()
+ stage.add_child(v)
+ v.equip_npc("res://assets/supporting/%s.glb"%who)
+ v.position=p+Vector3.UP*.9
+ v.rotation.y=atan2(p.x-toward.x,p.z-toward.z)
+ v.player.play(clip)
+ cast[who]=v
+ return v
+
+func prop(p,size,color,yaw=0.0):
+ var n=game.block.box(stage,p,size,color)
+ n.rotation.y=yaw
+ return n
+
+# Acting: named body poses on the locked rigs, always eased so a change of pose is a movement. [forward/back, side, twist]
+# Negative = forward or up for every bone except the knees, which only bend back (positive). No side means both.
+const POSES={
+ "work":{"Spine":[-.2],"Spine1":[-.12],"Head":[-.22],"UpperArm.L":[-.75,.05],"ForeArm.L":[-.85],"UpperArm.R":[-.62,.05],"ForeArm.R":[-1.15]},
+ "alarm":{"Spine":[.12],"Head":[.05,0,.25],"UpperArm.L":[-.95,.35],"ForeArm.L":[-1.0],"UpperArm.R":[-.55,.5],"ForeArm.R":[-1.35],"UpLeg.R":[.35],"Leg.R":[.25],"UpLeg.L":[-.22],"Leg.L":[.3]},
+ "fling":{"Spine":[-.4],"Spine1":[-.3],"Head":[-.45],"UpperArm":[-1.45,.45],"ForeArm":[-.35],"UpLeg.L":[-1.15,.1],"UpLeg.R":[-.7,.15],"Leg.L":[.45],"Leg.R":[.8]},
+ "lie":{"Head":[.05,.1,.5],"UpperArm.L":[-.15,1.1],"ForeArm.L":[-.5],"UpperArm.R":[.05,.6],"ForeArm.R":[-.2],"UpLeg.L":[-.45,.12],"Leg.L":[.85],"UpLeg.R":[0,.14],"Leg.R":[.08]},
+ "sleep":{"Head":[.05,.15,.7],"UpperArm.L":[-2.6,.35],"ForeArm.L":[-1.2],"UpperArm.R":[-.3,.5],"ForeArm.R":[-1.3],"UpLeg.L":[-.3,.2],"Leg.L":[.7],"UpLeg.R":[0,.1]},
+ "sit":{"Spine":[-.12],"Head":[-.05],"UpperArm":[.55,.2],"ForeArm":[-.12],"UpLeg.L":[-1.95,.1],"Leg.L":[1.35],"UpLeg.R":[-1.5,.12],"Leg.R":[.25]},
+ "hands":{"Spine":[-.22],"Head":[-.4],"UpperArm":[-.72,-.05],"ForeArm":[-1.45],"UpLeg.L":[-1.95,.1],"Leg.L":[1.35],"UpLeg.R":[-1.5,.12],"Leg.R":[.25]},
+ "flail":{"Spine":[.2],"Head":[-.35],"UpperArm.L":[-1.3,1.0],"ForeArm.L":[-.5],"UpperArm.R":[-.5,1.3],"ForeArm.R":[-.7],"UpLeg.L":[-1.0,.2],"Leg.L":[1.3],"UpLeg.R":[.2,.25],"Leg.R":[.9]},
+ "ceiling":{"Spine":[.1],"Head":[.5],"UpperArm":[-.35,.95],"ForeArm":[-.75],"UpLeg":[.12,.18],"Leg":[.35]},
+ "fists":{"Spine":[.06],"Spine1":[.06],"Head":[-.1],"UpperArm":[.1,.24],"ForeArm":[-.62],"UpLeg.L":[-.1,.12],"UpLeg.R":[.1,.12],"Leg":[.05]},
+ "brace":{"Spine":[-.25],"Head":[.1],"UpperArm":[.35,.55],"ForeArm":[-.35],"UpLeg.L":[-.55,.1],"Leg.L":[.75],"UpLeg.R":[.1,.12],"Leg.R":[.6]},
+ "leap":{"Spine":[-.1],"Head":[-.2],"UpperArm.L":[-2.75,.05],"ForeArm.L":[-.1],"UpperArm.R":[.7,.3],"ForeArm.R":[-.4],"UpLeg.L":[-1.15],"Leg.L":[1.5],"UpLeg.R":[.5],"Leg.R":[.55]},
+ "slump":{"Spine":[-.12],"Head":[-.28],"UpperArm":[.05,.06],"ForeArm":[-.18]}
+}
+const BONES=["Spine","Spine1","Head","UpperArm.L","UpperArm.R","ForeArm.L","ForeArm.R","UpLeg.L","UpLeg.R","Leg.L","Leg.R"]
+func pose(v,name_of,dt,rate=9.0):
+ var goal=POSES[name_of]
+ var now=poses.get_or_add(v,{})
+ for bone in BONES:
+  var side=1.0 if bone.ends_with(".L") else (-1.0 if bone.ends_with(".R") else 0.0)
+  var a=goal.get(bone,goal.get(bone.get_slice(".",0),[]))
+  var want=Vector3((a[0] if a.size()>0 else 0.0)*(-1.0 if bone in ["Spine","Spine1","Head"] else 1.0),(a[1] if a.size()>1 else 0.0)*(side if side!=0 else 1.0),a[2] if a.size()>2 else 0.0)
+  now[bone]=now[bone].lerp(want,1-exp(-dt*rate)) if now.has(bone) else want
+  v.bend(bone,now[bone].x,now[bone].y,now[bone].z)
+
+func run_cycle(v,phase,run=1.0):
+ v.bend("Spine",.3*run)
+ v.bend("Head",-.2)
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  var q=fposmod(phase+(.5 if s<0 else 0.0),1)
+  var a=v.leg_cycle(q,run,.42,.05)
+  v.bend("UpLeg"+side,a.x,-s*.1)
+  v.bend("Leg"+side,a.y)
+  v.bend("UpperArm"+side,.55*cos(TAU*q)*(.5+run)+.25*run,.06*s)
+  v.bend("ForeArm"+side,-.4-.85*run)
+
+# Lay the hero's body: hip height above the stand point, pitch (PI/2 = flat on the back, -PI/2 = face down), roll.
+func body(hip,pitch=0.0,roll=0.0):
+ hero.visual.position.y=hip
+ hero.visual.rotation.x=pitch
+ hero.visual.rotation.z=roll
+
+func roof(x,z):
+ var h=hero.ray(Vector3(x,150,z),Vector3(x,-1,z))
+ return h.position if h else Vector3(x,20,z)
 
 func boom(_at):
  flash_at=t
@@ -436,160 +545,430 @@ func blink(tt):
  for l in leds:l[0].material_override.albedo_color=Color(l[2]) if fmod(tt*1.7+l[1],3.0)>.6 else Color("1b2a22")
 
 func apartment():
+ if set_root:
+  set_root.queue_free()
+  set_root=null
  var inside=game.city.inside
- inside.open("apartment",hero)
+ if inside.place!="apartment":inside.open("apartment",hero)
+ for n in inside.people:n.queue_free()
+ inside.people.clear()
  game.city.street(false)
- var jordan=inside.person(7,"Jordan",Vector3(1.5,0,4.3),"sit",Vector3(-.4,0,3),0)
- jordan.position.y=0
- stand(inside.ORIGIN+Vector3(-.5,.05,2.6),inside.ORIGIN+Vector3(1.5,0,4.3))
+ hero.visible=true
+ hero.change_outfit(true)
+
+const THREE=[[Vector2(.018,.03),Vector2(.37,.03),Vector2(.3,.97),Vector2(.018,.97)],
+ [Vector2(.385,.03),Vector2(.7,.03),Vector2(.63,.97),Vector2(.315,.97)],
+ [Vector2(.715,.03),Vector2(.982,.03),Vector2(.982,.97),Vector2(.645,.97)]]
+const TWO=[[Vector2(.018,.03),Vector2(.56,.03),Vector2(.46,.97),Vector2(.018,.97)],
+ [Vector2(.575,.03),Vector2(.982,.03),Vector2(.982,.97),Vector2(.475,.97)]]
+
+# Prologue, before the player wakes up: the city's famous heroes, then the one nobody has heard of.
+func morning():
+ var A=game.city.inside.ORIGIN
+ var R=roof(-19,22)
+ var S=Vector3(-1.5,0,-6)
+ return [
+  {"len":5.6,"hour":7.2,"cam":[Vector3(6,31,58),Vector3(-4,20,0),Vector3(1,27,44),Vector3(0,22,-20)],
+   "cap":[[.4,"WESTBROOK. EIGHT MILLION PEOPLE."],[3.0,"ABOUT FORTY OF THEM CAN DO THAT."]],"enter":dawn_enter,"tick":dawn_tick},
+  {"len":5.0,"hour":7.6,"cap":[[.5,"THEY GET THE STATUES. THE CEREAL BOXES. THE THEME SONGS."]],
+   "panels":[
+    [THREE[0],S+Vector3(.6,.5,4.3),S+Vector3(0,1.3,0),S+Vector3(.3,.6,3.7),S+Vector3(0,1.35,0),50],
+    [THREE[1],R+Vector3(8.7,1.25,-.5),R+Vector3(5.9,1.35,-1.6),R+Vector3(8.2,1.2,-.8),R+Vector3(5.9,1.4,-1.6),42],
+    [THREE[2],R+Vector3(9.4,.5,3.4),R+Vector3(6,1.4,2.2),R+Vector3(8.6,.9,3.0),R+Vector3(6,1.55,2.2),40]],
+   "enter":famous_enter,"tick":famous_tick},
+  {"len":4.6,"hour":7.6,"cam":[Vector3(0,1.2,30),Vector3(0,5,-10),Vector3(0,2.6,24),Vector3(0,7,-12)],"enter":title_enter,"tick":title_tick},
+  {"len":5.2,"fov":44,"key":[A+Vector3(-5.6,2.0,-4.2),"ffd9a0",1.1],"cam":[A+Vector3(-5.0,1.9,-4.0),A+Vector3(-7,.75,-6.0),A+Vector3(-5.5,1.55,-4.9),A+Vector3(-7,.8,-6.1)],
+   "cap":[[.4,"THIS ONE HAS A NINE O'CLOCK LAB."]],"say":[[3.0,"YOU","Five more minutes..."]],"enter":bed_enter,"tick":bed_tick},
+  {"len":4.4,"cut":true,"fov":50,"key":[A+Vector3(-5.2,2.0,-3.6),"ffe2b8",1.2],"cam":[A+Vector3(-7.9,1.5,-2.6),A+Vector3(-5.4,1.1,-3.4),A+Vector3(-8.1,1.55,-2.4),A+Vector3(-5.2,1.1,-3.4)],
+   "say":[[.2,"JORDAN","It is eight fifty-two!"],[2.0,"YOU","I'm up! I'm up!"]],"enter":late_enter,"tick":late_tick}]
 
 func script_for(which):
  var A=game.city.inside.ORIGIN
- var floating=which==0
- var shots=[{"len":6.5,"cam":[Vector3(-34,46,52),Vector3(0,6,-14),Vector3(-12,33,30),Vector3(0,8,-26)],
-  "cap":[[.4,"WESTBROOK. EIGHT MILLION PEOPLE."],[3.2,"ONE OF THEM HAS A VERY WEIRD SECRET."]],
-  "enter":street_enter,"tick":street_tick}]
- if floating:shots+=[
-  {"len":7.0,"cam":[Vector3(6,2.4,5)+LAB,Vector3(1,1.2,-1)+LAB,Vector3(3.6,1.7,3.2)+LAB,Vector3(.8,1.3,-1.6)+LAB],
-   "cap":[[.3,"UNIVERSITY DISTRICT  •  PHYSICS WING  •  2:14 AM"]],
-   "say":[[1.2,"YOU","In and out. Nobody needs to know I live on vending machine pretzels."],[4.6,"SPEAKER","Warning. Containment field unstable."]],
-   "enter":lab_enter,"tick":core_tick},
-  {"len":5.2,"cam":[Vector3(.6,1.6,3.8)+LAB,Vector3(1,1.3,-1.2)+LAB,Vector3(1,1.5,3)+LAB,Vector3(1,1.35,-1.4)+LAB],
-   "say":[[.2,"YOU","...That sounds bad."]],
-   "cap":[[2.4,"I WOKE UP THREE HOURS LATER. THE PRETZELS DID NOT MAKE IT."]],
-   "tick":blast_tick},
-  {"len":5.0,"cam":[Vector3(.6,1.3,-2.4)+LAB,Vector3(2.2,1.5,.4)+LAB,Vector3(1,1.7,-1.8)+LAB,Vector3(2.2,1.9,.4)+LAB],
-   "cap":[[.4,"BUT I DID. AND NOW I CAN DO THIS."]],"tick":hover_tick}]
- else:shots+=[
-  {"len":7.0,"cam":[Vector3(5,2.3,4.5)+LAB,Vector3(.4,1.2,-2.8)+LAB,Vector3(3.2,1.8,2.6)+LAB,Vector3(.4,1.3,-3)+LAB],
-   "cap":[[.3,"UNIVERSITY DISTRICT  •  ENGINEERING LAB B  •  3:40 AM"]],
-   "say":[[1.0,"YOU","Version nine. Versions one through eight were... learning experiences."],[4.6,"YOU","Nobody's here. Moment of truth."]],
-   "enter":lab_enter,"tick":weld_tick},
-  {"len":5.4,"cam":[Vector3(1.5,1.8,-1.4)+LAB,Vector3(1.5,1.65,-3.6)+LAB,Vector3(1.5,1.72,-2.1)+LAB,Vector3(1.5,1.7,-3.6)+LAB],
-   "cap":[[1.4,"NANOTECH PLATING. THRUSTERS. A HELMET THAT ONLY PINCHES A LITTLE."]],
-   "say":[[3.0,"YOU","Thruster test in three, two..."]],"tick":seal_tick},
-  {"len":5.0,"cam":[Vector3(4.2,1.3,-.4)+LAB,Vector3(1.5,1.2,-3.6)+LAB,Vector3(3.4,1.5,-1)+LAB,Vector3(1.5,1.8,-3.6)+LAB],
-   "cap":[[.4,"THE CEILING TILES DID NOT MAKE IT. THE SUIT DID."]],"enter":hide_hero,"tick":thrust_tick}]
- shots+=[
-  {"len":10.0,"cam":[Vector3(3.6,1.7,.6)+A,Vector3(.6,1.1,3.7)+A,Vector3(2.9,1.6,1.2)+A,Vector3(.5,1.1,3.7)+A],
-   "cap":[[.3,"THREE WEEKS LATER  •  WESTBROOK APARTMENTS 4B"]],
-   "say":[[1.0,"JORDAN","You're floating again."],[3.2,"YOU","I'm standing. Aggressively."],[5.6,"JORDAN","You're four inches off the rug, man."],[8.0,"YOU","...Three."]] if floating else
-    [[1.0,"JORDAN","Why is there a jet engine in the bathtub?"],[3.4,"YOU","Thruster. It's a thruster."],[5.6,"JORDAN","Why is there a thruster in the bathtub?"],[8.0,"YOU","...Cooling."]],
-   "enter":apartment_enter,"tick":apartment_tick},
-  {"len":6.4,"cam":[Vector3(.9,1.6,1.4)+A,Vector3(-.5,1.4,2.6)+A,Vector3(.6,1.55,1.8)+A,Vector3(-.5,1.35,2.6)+A],
-   "say":[[1.8,"JORDAN","Go. If the landlord asks, that was a pigeon." if floating else "Go. I'll tell the landlord the scorch marks were a candle."],[4.4,"YOU","A huge pigeon." if floating else "A really ambitious candle."]],
-   "enter":phone_enter,"tick":phone_tick},
-  {"len":6.0,"cam":[Vector3(0,1.8,25),Vector3(0,2,-10),Vector3(0,3.4,15),Vector3(0,2.6,-12)],
-   "enter":street_enter,"tick":title_tick}]
- return shots
+ var R=roof(19,22)
+ var out=accident() if which==0 else prototype()
+ if which==0:out+=[
+  {"len":7.2,"fov":58,"hour":15,"key":[A+Vector3(.2,1.3,1.6),"ffdcae",1.3],"cam":[A+Vector3(-1.9,.75,1.2),A+Vector3(1.2,1.9,3.6),A+Vector3(-1.5,.7,1.5),A+Vector3(1.2,1.95,3.6)],
+   "cap":[[.2,"THREE WEEKS LATER"]],"say":[[.9,"JORDAN","How long have you been up there?"],[3.0,"YOU","Since lunch."],[5.0,"JORDAN","It's Thursday."]],"enter":ceiling_enter,"tick":ceiling_tick},
+  {"len":3.6,"cut":true,"fov":36,"key":[A+Vector3(.4,1.6,2.4),"ffdcae",1.2],"cam":[A+Vector3(.35,1.25,2.2),A+Vector3(1.5,1.12,4.3),A+Vector3(.5,1.25,2.5),A+Vector3(1.5,1.15,4.3)],
+   "say":[[.2,"JORDAN","You need a suit. And a hobby."],[2.0,"JORDAN","Actually, that's one thing."]],"enter":ceiling_enter,"tick":ceiling_tick}]
+ else:out+=[
+  {"len":7.2,"fov":50,"hour":15,"key":[A+Vector3(.2,1.7,2.0),"ffdcae",1.2],"cam":[A+Vector3(-1.6,1.45,1.0),A+Vector3(.6,1.05,4.0),A+Vector3(-1.2,1.4,1.4),A+Vector3(.7,1.1,4.0)],
+   "cap":[[.2,"THREE WEEKS LATER"]],"say":[[.9,"JORDAN","Why is the toaster in pieces?"],[2.9,"YOU","I needed a heating coil."],[4.6,"JORDAN","And the microwave?"],[5.9,"YOU","Also a heating coil."]],"enter":parts_enter,"tick":parts_tick},
+  {"len":3.6,"cut":true,"fov":36,"key":[A+Vector3(.4,1.6,2.4),"ffdcae",1.2],"cam":[A+Vector3(.35,1.25,2.2),A+Vector3(1.5,1.12,4.3),A+Vector3(.5,1.25,2.5),A+Vector3(1.5,1.15,4.3)],
+   "say":[[.2,"JORDAN","Go save somebody with it, then."],[2.0,"JORDAN","And bring back a toaster."]],"enter":parts_enter,"tick":parts_tick}]
+ var tint="6fe6ff" if which==0 else "8fd0ff"
+ out+=[
+  {"len":4.4,"hour":21.3,"fov":50,"key":[R+Vector3(1.6,1.6,-1.5),"9fb8ff",1.6],"cam":[R+Vector3(1.7,1.5,-.9),R+Vector3(-.3,1.5,-6),R+Vector3(1.25,1.45,-1.3),R+Vector3(-.3,1.5,-6)],
+   "cap":[[.3,"THAT NIGHT"]],"say":[[1.5,"YOU","This is a terrible idea."]],"enter":roof_enter,"tick":roof_tick},
+  {"len":3.0,"hour":21.3,"key":[R+Vector3(-.9,1.6,-4.9),tint,2.6],
+   "panels":[
+    [THREE[0],R+Vector3(.9,1.05,-4.4),R+Vector3(.32,.92,-3.55),R+Vector3(.75,1.0,-4.2),R+Vector3(.32,.95,-3.55),34],
+    [THREE[1],R+Vector3(-.7,.35,-4.9),R+Vector3(0,.3,-3.5),R+Vector3(-.5,.3,-4.6),R+Vector3(0,.28,-3.5),40],
+    [THREE[2],R+Vector3(-.35,1.62,-4.6),R+Vector3(0,1.62,-3.5),R+Vector3(-.2,1.64,-4.35),R+Vector3(0,1.64,-3.5),36]],
+   "enter":suited,"tick":suited_tick},
+  {"len":3.8,"cut":true,"hour":21.3,"fov":48,"key":[R+Vector3(-1.5,2.2,-5.2),tint,2.2],"cam":[R+Vector3(-1.1,.25,-6.2),R+Vector3(0,1.15,-3.5),R+Vector3(-.7,.3,-5.7),R+Vector3(0,1.3,-3.5)],
+   "say":[[1.4,"YOU","Okay. That looks kind of good." if which==0 else "Okay. Nobody scratch it."]],"enter":suited,"tick":suited_tick},
+  {"len":3.4,"cut":true,"hour":21.3,"fov":62,"key":[R+Vector3(-3,3,-4),tint,1.6],"cam":[R+Vector3(.6,1.2,3.4),R+Vector3(-1.5,1.3,-2),R+Vector3(-1.6,2.8,2.4),R+Vector3(-12,1.0,-9)],
+   "cap":[[1.7,"JUST ANOTHER HERO."]],"enter":suited,"tick":leap_tick}]
+ return out
 
-func street_enter():
+# Powered origin: the core goes, he gets hit, wakes up hours later and cannot stay on the floor.
+func accident():
+ return [
+  {"len":4.8,"hour":2,"fov":40,"key":[LAB+Vector3(-1.2,1.5,-1.9),"7fe9ff",2.0],"cam":[LAB+Vector3(-.35,1.55,-1.75),LAB+Vector3(-1.95,1.42,-.75),LAB+Vector3(-.6,1.55,-1.6),LAB+Vector3(-1.95,1.45,-.75)],
+   "cap":[[.3,"UNIVERSITY PHYSICS WING. 2:14 AM."]],"say":[[1.4,"YOU","Last reading of the night. Then dinner."]],"enter":lab_enter,"tick":read_tick},
+  {"len":4.6,"fov":52,"key":[LAB+Vector3(-.4,2.4,-1.9),"ff4a4a",2.4],"cam":[LAB+Vector3(-3.4,1.9,1.5),LAB+Vector3(-.6,1.6,-3.4),LAB+Vector3(-2.9,1.8,.9),LAB+Vector3(-.4,1.7,-3.4)],
+   "say":[[.3,"SPEAKER","Containment at ninety percent. Sixty. Eleven."],[2.8,"YOU","Why would you skip numbers?"]],"enter":alarm_enter,"tick":alarm_tick},
+  {"len":3.0,"cut":true,"fov":60,"key":[LAB+Vector3(0,1.9,-2.2),"8ff2ff",5.0],"cam":[LAB+Vector3(1.6,.45,1.4),LAB+Vector3(-1.4,1.3,-1.6),LAB+Vector3(1.2,.5,2.0),LAB+Vector3(-2.2,.9,1.6)],"enter":alarm_enter,"tick":blast_tick},
+  {"len":5.0,"cut":true,"fov":46,"key":[LAB+Vector3(-1.2,2.2,3.2),"ff5a4a",1.4],"cam":[LAB+Vector3(-2.5,3.6,2.4),LAB+Vector3(-2.3,0,2.3),LAB+Vector3(-2.4,2.7,2.4),LAB+Vector3(-2.3,0,2.35)],
+   "cap":[[.9,"THREE HOURS LATER."]],"say":[[3.2,"YOU","...Ow."]],"enter":out_cold,"tick":cold_tick},
+  {"len":4.2,"fov":38,"key":[LAB+Vector3(-2.2,1.2,.7),"6fe6ff",2.4],"cam":[LAB+Vector3(-1.2,.75,.2),LAB+Vector3(-2.25,.72,2.1),LAB+Vector3(-1.45,.8,.45),LAB+Vector3(-2.25,.78,2.1)],
+   "say":[[1.6,"YOU","Okay. That's new."]],"enter":out_cold,"tick":wake_tick},
+  {"len":5.4,"fov":58,"key":[LAB+Vector3(-1.6,1.0,.6),"6fe6ff",2.6],"cam":[LAB+Vector3(-.3,.35,-.4),LAB+Vector3(-2.2,1.6,2.0),LAB+Vector3(-.5,.3,-.1),LAB+Vector3(-2.2,2.5,2.0)],
+   "cap":[[.3,"SOME PEOPLE GET A MENTOR."],[3.5,"I GOT A CEILING."]],"say":[[1.2,"YOU","Nope. Nope nope nope!"]],"enter":out_cold,"tick":float_tick}]
+
+# Armored origin: he builds it, seals it, and the thrusters fire early.
+func prototype():
+ return [
+  {"len":5.0,"hour":3.6,"fov":40,"key":[LAB+Vector3(-1.0,1.35,-2.6),"ffb060",2.2],"cam":[LAB+Vector3(.1,1.5,-3.2),LAB+Vector3(-1.05,1.42,-1.75),LAB+Vector3(-.15,1.55,-3.0),LAB+Vector3(-1.05,1.45,-1.75)],
+   "cap":[[.3,"ENGINEERING LAB B. 3:40 AM."]],"say":[[1.4,"YOU","Version nine. We don't talk about one through eight."]],"enter":bench_enter,"tick":weld_tick},
+  {"len":3.8,"fov":46,"key":[LAB+Vector3(2.4,1.0,-1.9),"6fd8ff",2.8],"cam":[LAB+Vector3(2.7,.35,-1.0),LAB+Vector3(1.5,1.5,-3.6),LAB+Vector3(2.2,.5,-1.5),LAB+Vector3(1.5,1.9,-3.6)],
+   "cap":[[.3,"ONE SCHOLARSHIP. TWO MAXED-OUT CREDIT CARDS."],[2.3,"ZERO ADULT SUPERVISION."]],"tick":seal_tick},
+  {"len":3.0,"key":[LAB+Vector3(.4,1.7,-1.6),"8fd0ff",3.0],
+   "panels":[
+    [THREE[0],LAB+Vector3(2.3,1.15,-1.9),LAB+Vector3(1.85,1.0,-2.6),LAB+Vector3(2.15,1.1,-2.0),LAB+Vector3(1.85,1.02,-2.6),36],
+    [THREE[1],LAB+Vector3(1.1,1.35,-1.3),LAB+Vector3(1.5,1.32,-2.6),LAB+Vector3(1.2,1.35,-1.5),LAB+Vector3(1.5,1.35,-2.6),34],
+    [THREE[2],LAB+Vector3(1.0,1.7,-1.6),LAB+Vector3(1.5,1.7,-2.6),LAB+Vector3(1.15,1.7,-1.75),LAB+Vector3(1.5,1.72,-2.6),36]],
+   "enter":wear_enter,"tick":wear_tick},
+  {"len":4.2,"cut":true,"fov":60,"key":[LAB+Vector3(.4,1.2,-1.0),"8fd0ff",2.6],"cam":[LAB+Vector3(-.9,.5,.5),LAB+Vector3(1.5,1.5,-2.6),LAB+Vector3(-.6,.35,.2),LAB+Vector3(1.5,2.4,-2.6)],
+   "say":[[.3,"YOU","Thruster test in three. Two..."]],"enter":wear_enter,"tick":launch_tick},
+  {"len":4.6,"fov":48,"key":[LAB+Vector3(.2,2.2,.6),"9fc4ff",1.8],"cam":[LAB+Vector3(1.4,3.5,-.3),LAB+Vector3(1.4,0,-.4),LAB+Vector3(1.4,2.8,-.3),LAB+Vector3(1.4,0,-.4)],
+   "cap":[[.3,"THE CEILING LOST."]],"say":[[2.0,"YOU","...It flies."]],"enter":crater_enter,"tick":crater_tick}]
+
+func dawn_enter():
+ outdoors()
+ hero.visible=false
+ guest("Daybreak",Vector3(9,34,64),Vector3(-6,30,0),"FlyFast")
+
+func dawn_tick(dt,tt):
+ game.block.tick(dt,false)
+ # Rockets past the lens, banks between the towers and is gone.
+ var k=pow(clampf((tt-1.4)/3.4,0,1),2.4)
+ var v=cast.Daybreak
+ v.visible=k>0 and k<1
+ var p=Vector3(6.2,28.6,45).lerp(Vector3(-5,24,-70),k)+Vector3(-6*sin(PI*k),-5*sin(PI*k),0)
+ v.rotation=Vector3(-.12,.1+.3*sin(PI*k),-.7*sin(TAU*k))
+ v.position=p
+ if tt>=1.45 and tt-dt<1.45:
+  shake=.9
+  game.sfx.play("boom",1.4,-6)
+
+func famous_enter():
+ outdoors()
+ hero.visible=false
+ var S=Vector3(-1.5,0,-6)
+ guest("Heavyweight",S+Vector3(.75,0,0),S+Vector3(-3,0,0),"Idle")
+ guest("Overkill",S+Vector3(-.95,0,0),S+Vector3(3,0,0),"Punch")
+ var R=roof(-19,22)
+ guest("Frostbite",R+Vector3(5.9,0,-1.6),R+Vector3(12,0,-1.2),"Idle")
+ guest("GoldStandard",R+Vector3(5.9,0,2.2),R+Vector3(12,0,3.4),"Idle")
+
+func famous_tick(dt,tt):
+ game.block.tick(dt,false)
+ var v=cast.Heavyweight
+ var beat=fmod(tt,1.1)
+ if beat-dt<0 and tt>.1:
+  cast.Overkill.player.play("Punch",.08)
+  v.player.play("Hit",.05)
+
+func title_enter():
  outdoors()
  hero.visible=false
 
-func street_tick(dt,_tt):game.block.tick(dt,false)
+func bed_enter():
+ apartment()
+ var A=game.city.inside.ORIGIN
+ stand(A+Vector3(-7,.05,-5.15),A+Vector3(-7,0,0))
+ prop(A+Vector3(-7,.93,-4.5),Vector3(1.9,.2,2.0),"6f7fe0")
+ prop(A+Vector3(-7,.95,-5.45),Vector3(1.95,.2,.22),"eef1ff")
 
-func hide_hero():hero.visible=false
+func bed_tick(dt,tt):
+ var stir=smoothstep(2.8,3.2,tt)
+ body(.72+.012*sin(tt*2.2),PI/2)
+ pose(hero.visual,"sleep",dt,5)
+ hero.visual.bend("Head",.05,.15,.7-.9*stir)
+ phone.visible=tt>1.0
+ phone.position=Vector2(page.size.x-350+(6*sin(tt*70) if fmod(tt,1.1)<.55 else 0.0),page.size.y-220)
+
+func late_enter():
+ apartment()
+ var A=game.city.inside.ORIGIN
+ stand(A+Vector3(-6.5,.05,-3.9),A+Vector3(-3,0,-3.0))
+ var j=game.city.inside.person(7,"Jordan",Vector3(-3.3,0,-2.7),"wait",Vector3(-7,0,-3.6),0)
+ j.visual.idle(.01)
+
+func late_tick(dt,tt):
+ phone.hide()
+ game.city.inside.tick(dt)
+ var up=smoothstep(1.7,2.1,tt)
+ body(lerpf(.72,.9,up),lerpf(.15,0,up))
+ pose(hero.visual,"sit" if tt<1.7 else "alarm",dt,13)
+ var j=voice_of("JORDAN")
+ if j:pose(j,"alarm" if tt<1.9 else "slump",dt,8)
+
+func title_tick(dt,tt):
+ game.block.tick(dt,false)
+ title_card.visible=tt>.5
+ title_sub.visible=tt>1.3
+ title_card.modulate.a=smoothstep(.5,.7,tt)
+ title_sub.modulate.a=smoothstep(1.3,1.8,tt)
+ title_card.pivot_offset=title_card.size/2
+ title_card.scale=Vector2.ONE*(1.0+.5*pow(1.0-clampf((tt-.5)/.22,0,1),2))
 
 func lab_enter():
  build_lab()
  game.city.street(false)
  hero.visible=true
  hero.change_outfit(true)
- if origin==0:stand(LAB+Vector3(2.2,.05,.4),LAB+Vector3(0,0,-3.6))
- else:stand(LAB+Vector3(-.3,.05,-2.3),LAB+Vector3(1.5,0,-3.6))
+ stand(LAB+Vector3(-1.95,.05,-.7),LAB+Vector3(-1.9,0,-2))
 
-func core_tick(_dt,tt):
- core_light.light_energy=2.2+sin(tt*9)*.6*smoothstep(3,7,tt)
+func read_tick(dt,tt):
  blink(tt)
+ pose(hero.visual,"work",dt)
+ hero.visual.bend("ForeArm.R",-1.15+.12*sin(tt*11))
+ hero.visual.bend("ForeArm.L",-.85+.1*sin(tt*9+1))
+ key.light_energy=2.0+.7*sin(tt*13)*smoothstep(3.2,4.4,tt)
 
+func alarm_enter():
+ stand(LAB+Vector3(-1.95,.05,-.7),LAB+Vector3(0,0,-3.6))
+
+func alarm_tick(dt,tt):
+ blink(tt)
+ core_light.light_energy=2.4+1.6*sin(tt*14)
+ key.light_energy=2.2+1.8*sin(tt*6)
+ pose(hero.visual,"slump" if tt<.8 else "alarm",dt,7)
+
+const FLOOR=Vector3(-2.2,.05,2.4) # where he lands
+# The arc hits his chest, holds him for a beat, then throws him across the lab in slow motion.
 func blast_tick(dt,tt):
  blink(tt)
- if tt>=1.0 and tt-dt<1.0:boom(LAB+Vector3(1.1,1.8,-1.4))
- core_light.light_energy=6.0 if tt>1 and tt<1.4 else 2.6
- if tt>.9 and tt<2.2:
-  for side in ["L","R"]:bolts.spark(LAB+Vector3(0,1.8,-3.1),hero.visual.hand(side),.03,floor(tt*26)+(3 if side=="L" else 0),.35)
+ var hold=smoothstep(.2,.7,tt)
+ var k=clampf((tt-.95)/1.15,0,1)
+ var from=LAB+Vector3(-1.95,.05,-.7)
+ hero.position=from.lerp(LAB+FLOOR,1.0-pow(1.0-k,1.6))+Vector3.UP*(.12*hold*(1-k)+1.15*sin(PI*k))
+ body(lerpf(.9,.2,smoothstep(.55,1,k)),lerpf(.15*hold,PI/2,smoothstep(0,.85,k)),.35*sin(PI*k))
+ pose(hero.visual,"alarm" if tt<.25 else "fling",dt,16)
+ if tt>=.95 and tt-dt<.95:
+  boom(LAB)
+  game.sfx.play("boom")
+ if tt>.2 and tt<1.35:
+  var chest=hero.visual.joint("Spine1")
+  for i in 4:bolts.spark(LAB+Vector3(.1*i-.2,1.2+.35*i,-3.1),chest,.05-.008*i,floor(tt*28)+i*3,.42)
+ core_light.light_energy=7.0 if tt<1.4 else 2.0
 
-func hover_tick(_dt,tt):
+func out_cold():
+ alarm_enter()
+ hero.position=LAB+FLOOR
+ for i in 7:prop(LAB+Vector3(-3.6+i*.45,.03,1.0+fmod(i*1.7,2.6)),Vector3(.24,.01,.32),"f4f6f8",i*1.1)
+ hero.reset_physics_interpolation()
+
+func cold_tick(dt,tt):
  blink(tt)
- var lift=.5*smoothstep(.8,3.2,tt)
- hero.position.y=.05+lift
+ body(.2,PI/2)
+ pose(hero.visual,"lie",dt)
+ key.light_energy=1.3+1.1*maxf(0,sin(tt*3.2))
+ if tt>1.6:
+  var a=hero.visual.hand("L")
+  if fmod(tt,.9)<.35:bolts.spark(a,hero.visual.joint("UpperArm.L"),.014,floor(tt*24),.1)
+  if fmod(tt+.4,1.1)<.3:bolts.spark(hero.visual.hand("R"),hero.visual.joint("Spine1"),.014,floor(tt*24)+4,.12)
+ if tt>2.9:hero.visual.bend("Head",.3*smoothstep(2.9,3.4,tt),.1,.5-.5*smoothstep(2.9,3.4,tt))
+
+func wake_tick(dt,tt):
+ blink(tt)
+ var up=smoothstep(0,.7,tt)
+ body(lerpf(.2,.17,up),lerpf(PI/2,.2,up))
+ pose(hero.visual,"sit" if tt<.9 else "hands",dt,7)
+ if tt>1.0:
+  for side in ["L","R"]:bolts.spark(hero.visual.hand(side),hero.visual.joint("ForeArm."+side),.016,floor(tt*26)+(0 if side=="L" else 7),.1)
+  if fmod(tt,.6)<.4:bolts.spark(hero.visual.hand("L"),hero.visual.hand("R"),.014,floor(tt*30)+3,.12)
+
+func float_tick(dt,tt):
+ blink(tt)
+ var k=smoothstep(.2,3.3,tt)
+ body(lerpf(.17,3.55,k),lerpf(.2,-.35,smoothstep(.4,2,tt))+.25*sin(tt*3)*(1-k),.25*sin(tt*2.3))
+ pose(hero.visual,"hands" if tt<.5 else "flail",dt,8)
  for side in ["L","R"]:
-  var palm=hero.visual.hand(side)
-  bolts.spark(palm,hero.visual.joint("UpperArm."+side),.016,floor(tt*24)+(0 if side=="L" else 5),.09)
-  bolts.spark(palm,palm+Vector3(0,-.4-lift,0),.012,floor(tt*30)+9,.12)
+  hero.visual.bend("UpperArm."+side,-1.0+.7*sin(tt*9+(0 if side=="L" else 2)),1.1 if side=="L" else -1.1)
+  hero.visual.bend("Leg."+side,1.0+.5*sin(tt*8+(0 if side=="L" else 3)))
+  bolts.spark(hero.visual.hand(side),hero.visual.joint("Spine1"),.012,floor(tt*26)+(0 if side=="L" else 5),.15)
+ var i=0
+ for n in stage.get_children():
+  i+=1
+  n.position.y=.03+k*(1.0+.32*i)+.08*sin(tt*2+i)
+  n.rotation+=Vector3(.6,.9,.4)*dt*k
+ if tt>=3.3 and tt-dt<3.3:
+  shake=1.1
+  game.sfx.play("hit")
+
+func couch():
+ apartment()
+ var j=game.city.inside.person(7,"Jordan",Vector3(1.5,0,4.3),"sit",Vector3(-.2,0,2.4),0)
+ j.position.y=0
+
+func ceiling_enter():
+ couch()
+ stand(game.city.inside.ORIGIN+Vector3(.9,.05,3.0),game.city.inside.ORIGIN+Vector3(4,0,4.4))
+
+func ceiling_tick(dt,tt):
+ game.city.inside.tick(dt)
+ body(3.1+.03*sin(tt*1.8),-PI/2)
+ pose(hero.visual,"ceiling",dt)
+ var j=voice_of("JORDAN")
+ if j:j.bend("Head",-.42,0,.12*sin(tt*1.4))
+
+func parts_enter():
+ couch()
+ var A=game.city.inside.ORIGIN
+ stand(A+Vector3(-.55,.05,3.5),A+Vector3(1.5,0,4.3))
+ for i in 6:prop(A+Vector3(1.0+.2*i,.56,2.45+.12*(i%3)),Vector3(.14,.07+.03*(i%2),.1),["c9ced6","d84b4b","2f2f36"][i%3],i*.8)
+ prop(A+Vector3(1.2,.62,2.75),Vector3(.36,.2,.22),"dfe5ec",.4)
+
+func parts_tick(dt,tt):
+ game.city.inside.tick(dt)
+ pose(hero.visual,"slump",dt)
+ hero.visual.bend("UpperArm.R",-.55-.2*hero.visual.voice,-.1)
+ hero.visual.bend("ForeArm.R",-1.3+.3*sin(tt*5)*hero.visual.voice)
+ var j=voice_of("JORDAN")
+ if j:
+  j.bend("UpperArm.L",-.4*j.voice,.2)
+  j.bend("ForeArm.L",-.9*j.voice)
+
+func bench_enter():
+ lab_enter()
+ stand(LAB+Vector3(-1.0,.05,-1.72),LAB+Vector3(-1.0,0,-2.6))
 
 func weld_tick(dt,tt):
  blink(tt)
  suit.idle(dt*.2)
  suit.sample_parts("Unseal",1.0)
- if fmod(tt,1.3)<.5:bolts.spark(hero.visual.hand("R"),LAB+Vector3(1.1,1.6,-3.4),.012,floor(tt*30),.08)
+ pose(hero.visual,"work",dt)
+ var on=fmod(tt,1.3)<.8
+ key.light_energy=2.4+1.2*sin(tt*60) if on else .9
+ if on:
+  var at=LAB+Vector3(-1.0,1.22,-2.35)
+  for i in 7:bolts.spark(at,at+Vector3(sin(i*2.4+tt*9)*.22,.2-.07*i,.16*cos(i*3.1)),.003,floor(tt*30)+i,.03)
 
 func seal_tick(dt,tt):
  blink(tt)
+ hero.visible=false
  suit.idle(dt*.2)
- suit.sample_parts("Unseal",1.0-smoothstep(.3,1.6,tt))
- if tt>=4.3 and tt-dt<4.3:boom(LAB+Vector3(2.8,2.3,-5.2))
+ suit.sample_parts("Unseal",1.0-smoothstep(.6,1.9,tt))
+ if tt>=1.9 and tt-dt<1.9:game.sfx.play("hit",.6,-4)
 
-func thrust_tick(dt,tt):
+func wear_enter():
+ suit.hide()
+ hero.visible=true
+ hero.change_outfit(false)
+ stand(LAB+Vector3(1.5,.05,-2.6),LAB+Vector3(.9,0,0))
+
+func wear_tick(dt,tt):
  blink(tt)
- suit.idle(dt*.2)
- suit.sample_parts("Unseal",0.0)
- suit.position.y=.95+.7*smoothstep(.3,2.4,tt)+.04*sin(tt*6)
- for side in ["L","R"]:
-  var foot=suit.joint("Foot."+side)
-  bolts.strip(foot,foot+Vector3(0,-.7-.1*sin(tt*40),0),.11,.006,FLAT.CYAN,FLAT.FADE)
-  bolts.strip(foot,foot+Vector3(0,-.45,0),.05,0,FLAT.WHITE,FLAT.CYAN)
+ pose(hero.visual,"fists",dt)
+ hero.visual.sample_parts("Unseal",1.0-smoothstep(1.2,1.8,tt))
+ key.light_energy=2.4+.8*sin(tt*5)
 
-func apartment_enter():
- if set_root:
-  set_root.queue_free()
-  set_root=null
+func thrust(v,power):
+ for side in ["L","R"]:
+  var foot=v.joint("Foot."+side)
+  bolts.strip(foot,foot+Vector3(0,-(.7+.1*sin(t*40))*power,0),.11,.006,FLAT.CYAN,FLAT.FADE)
+  bolts.strip(foot,foot+Vector3(0,-.45*power,0),.05,0,FLAT.WHITE,FLAT.CYAN)
+
+func launch_tick(dt,tt):
+ blink(tt)
+ var k=clampf((tt-2.1)/.42,0,1) # fires on "two"
+ var fall=clampf((tt-2.7)/.6,0,1)
+ body(lerpf(.9,3.3,k*k)-2.4*fall*fall,.5*fall,.9*fall)
+ pose(hero.visual,"brace" if tt<2.1 else "flail",dt,12)
+ if tt>1.7 and fall<=0:thrust(hero.visual,.5+k)
+ if tt>=2.1 and tt-dt<2.1:game.sfx.play("boom",1.5,-4)
+ if tt>=2.52 and tt-dt<2.52:
+  boom(LAB)
+  game.sfx.play("boom")
+
+func crater_enter():
+ wear_enter()
+ hero.position=LAB+Vector3(1.4,.05,-.4)
+ for i in 12:prop(LAB+Vector3(1.4+1.5*sin(i*2.1),.05+.03*(i%3),-.4+1.3*cos(i*1.7)),Vector3(.5,.05,.4),["e8ecf4","cfd6e4"][i%2],i*.9)
+ for i in 5:prop(LAB+Vector3(.6+.45*i,3.6+.9*i,-1.0+.5*(i%3)),Vector3(.45,.05,.4),"e8ecf4",i)
+
+func crater_tick(dt,tt):
+ blink(tt)
+ body(.26,PI/2)
+ pose(hero.visual,"lie",dt)
+ hero.visual.sample_parts("Unseal",smoothstep(1.2,1.8,tt))
+ for n in stage.get_children().slice(12):
+  n.position.y=maxf(.12,n.position.y-dt*4.2)
+  if n.position.y>.13:n.rotation+=Vector3(3,1,2)*dt
+ if tt>2.0:hero.visual.bend("UpperArm.R",-1.5*smoothstep(2.0,2.6,tt),-.2)
+
+func roof_enter():
+ outdoors()
  hero.visible=true
  hero.change_outfit(true)
- apartment()
+ var R=roof(19,22)
+ stand(R+Vector3(0,.02,-3.5),R+Vector3(-1.5,0,-20))
 
-func apartment_tick(dt,tt):
- game.city.inside.tick(dt)
- if origin==0:hero.position.y=.15+.02*sin(tt*2)
- # Alternate restrained conversational gestures on the existing approved rigs.
- var hero_talking=(tt>=3.2 and tt<5.6) or tt>=8.0
- var gesture=.5+.5*sin(tt*4.0)
- if hero_talking:
-  hero.visual.bend("UpperArm.R",-.24-.30*gesture)
-  hero.visual.bend("ForeArm.R",-.65-.25*gesture)
- for n in game.city.inside.people:
-  if n.id=="Jordan" and not hero_talking:
-   n.visual.bend("UpperArm.L",-.28-.2*gesture)
-   n.visual.bend("ForeArm.L",-.65)
- if shot==4 and tt>=5.6 and tt<8.0:
-  var a=game.city.inside.ORIGIN
-  cam.position=a+Vector3(3.3,1.65,3.1)
-  cam.look_at(a+Vector3(1.5,1.1,4.3))
-
-func phone_enter():phone.show()
-
-func phone_tick(dt,tt):
- apartment_tick(dt,tt)
- phone.position.x=760+30*(1.0-smoothstep(0,.3,tt))
-
-func title_tick(dt,tt):
+func roof_tick(dt,tt):
  game.block.tick(dt,false)
- title_card.visible=tt>.8
- title_sub.visible=tt>1.4
- title_card.modulate.a=smoothstep(.8,1.6,tt)
- title_sub.modulate.a=smoothstep(1.4,2.2,tt)
+ pose(hero.visual,"slump" if tt<2.6 else "fists",dt,4)
+ hero.visual.bend("Head",.35*(1.0-smoothstep(1.2,2.0,tt)),0,.25*sin(tt*.9))
+
+func suited():
+ if hero.civilian:
+  hero.change_outfit(false)
+  game.sfx.play("success",.7,-6)
+ var R=roof(19,22)
+ stand(R+Vector3(0,.02,-3.5),R+Vector3(-.9,0,-12))
+
+func suited_tick(dt,tt):
+ game.block.tick(dt,false)
+ pose(hero.visual,"fists",dt,6)
+ key.light_energy=2.2+.5*sin(tt*7)
+ if origin==0:
+  for side in ["L","R"]:
+   if fmod(tt+(0.0 if side=="L" else .3),.7)<.42:bolts.spark(hero.visual.hand(side),hero.visual.joint("ForeArm."+side)+Vector3(0,.1,0),.012,floor(tt*26)+(0 if side=="L" else 5),.1)
+ else:hero.visual.sample_parts("Unseal",1.0-smoothstep(.6,1.3,tt) if page.panels.size()>0 else 0.0)
+
+# Four running steps, then off the edge and over the avenue.
+func leap_tick(dt,tt):
+ game.block.tick(dt,false)
+ var R=roof(19,22)
+ var way=Vector3(-1,0,-.55).normalized()
+ var k=clampf((tt-1.05)/2.3,0,1)
+ var from=R+Vector3(1.2,.02,-1.2)
+ var run=minf(tt,1.05)*6.6
+ hero.position=from+way*(run+k*24)+Vector3.UP*(9.5*k-17*k*k)
+ hero.visual.rotation.y=atan2(-way.x,-way.z)
+ if tt<1.05:
+  body(.88)
+  run_cycle(hero.visual,tt*2.6)
+ else:
+  body(.9,-.9*smoothstep(.25,.8,k))
+  pose(hero.visual,"leap",dt,10)
+  if origin==1:thrust(hero.visual,.8+k)
+  else:
+   for side in ["L","R"]:bolts.spark(hero.visual.hand(side),hero.visual.joint("UpperArm."+side),.014,floor(tt*28)+(0 if side=="L" else 5),.12)
+ if tt>=1.05 and tt-dt<1.05:game.sfx.play("boom",1.7,-8)
+ var eye=hero.position+way*lerpf(-.6,-3.2,k)+Vector3(-way.z,0,way.x)*lerpf(3.6,2.0,k)+Vector3.UP*lerpf(.9,2.4,k)
+ cam.position=eye+Vector3(randf()-.5,randf()-.5,0)*.05*k
+ cam.look_at(hero.position+Vector3.UP*1.0+way*2.5*k)
 
 # Layout authored at 1152x648; stretch to the real screen (iPad 4:3, wide phones).
 func fit(size):
  var extra=size-Vector2(1152,648)
- bars[1].position.y=size.y-64
- for bar in bars:bar.size.x=size.x
- subtitle.position=Vector2((size.x-960)/2,508+extra.y)
+ page.size=size
  for l in [title_card,title_sub]:l.custom_minimum_size.x=size.x
  title_card.position.y=232+extra.y/2
  title_sub.position.y=330+extra.y/2
- phone.position.x=760+extra.x
- skip_hint.position=Vector2(900,600)+extra
+ skip_hint.position=Vector2(792,604)+extra
  flash.size=size
- transition.size=size

@@ -4,12 +4,16 @@ const MOVES = {
  "Jab": [.065, .24, "L"],
  "Cross": [.083, .29, "R"],
  "Launcher": [.12, .43, "L"],
+ "Hook": [.09, .3, "R"],
+ "Kick": [.1, .34, "L"],
+ "Spin": [.17, .48, "R"],
  "Blast": [.06, .45, "R"],
  "Pulse": [.105, .43, "R"],
  "Counter": [.068, .32, "R"],
  "Comet": [.092, .34, "R"]
 }
-const CHAIN = ["Jab","Cross","Launcher"]
+const CHAIN = ["Jab","Cross","Launcher","Hook","Kick","Spin"]
+const HEAVY = ["Counter","Comet","Launcher","Pulse","Spin"]
 var move := ""
 var elapsed := 0.0
 var chain := 0
@@ -38,11 +42,14 @@ func clear():
 func confirm(action: String):
  if action=="Parry":
   counter_time=.88
- elif action in ["Jab","Cross","Comet"]:
+ elif action in ["Jab","Cross","Comet","Hook","Kick"]:
   pulse_time=.62
 
 func ranged() -> bool:
  return move in ["Blast","Pulse"]
+
+func kicking() -> bool:
+ return move in ["Kick","Spin"]
 
 func hand() -> String:
  return MOVES[move][2] if move!="" else "R"
@@ -98,6 +105,8 @@ func step(dt: float, request: String, cancel: bool, aerial=false, guarding=false
   else:elapsed+=dt
   # A confirmed hit may flow into the alternate finisher during recovery.
   var link=buffer_time>0 and buffered=="blast" and pulse_time>0 and elapsed>=MOVES[move][0]+.067
+  # Mashing flows: a queued strike cuts the recovery short once this one has landed.
+  if contacted and buffer_time>0 and buffered=="strike" and chain>0 and elapsed>=MOVES[move][0]+.1:link=true
   if elapsed>=MOVES[move][1] or link:move=""
  if move=="" and buffer_time>0:
   begin(buffered,aerial)

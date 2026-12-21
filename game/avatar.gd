@@ -114,6 +114,10 @@ func reset_pose():
  stride = 0
  smooth.clear()
  fight_mix = 0
+ barrel = 0
+ flare = 0
+ last_speed = 0
+ position.z = 0
  wing_time = 0
  helmet_time = 0
  helmet_open = false
@@ -208,6 +212,10 @@ var last_yaw:=0.0
 var turn_lean:=0.0
 var look_yaw:=0.0
 var smooth:={}
+var barrel:=0.0
+var barrel_side:=1.0
+var flare:=0.0
+var last_speed:=0.0
 
 # A planted foot travels backwards relative to the pelvis. The returning
 # foot swings forward under a bent knee. The angle pair uses the rig's
@@ -253,6 +261,9 @@ func animate(h,dt,boost,carrying):
  var pulse=h.combat.move=="Pulse"
  var comet=h.combat.move=="Comet"
  var counter=h.combat.move=="Counter"
+ var hook=h.combat.move=="Hook"
+ var kicking=h.combat.kicking()
+ var spin=h.combat.move=="Spin"
  var recoil=0.0
  if blast:recoil=smoothstep(.065,.13,h.combat.elapsed)*(1.0-smoothstep(.13,.28,h.combat.elapsed))
  var twist=side_sign*(hit*(.33 if blast else .52)-cock*.25)
@@ -260,6 +271,8 @@ func animate(h,dt,boost,carrying):
   twist=0.
   recoil=1.27*smoothstep(.105,.17,h.combat.elapsed)*(1.-smoothstep(.17,.36,h.combat.elapsed))
  if counter:twist=.71*hit-.45*cock
+ if hook:twist=.8*hit-.6*cock
+ if kicking:twist=-side_sign*.3*hit
  if comet:twist=.53*hit-.32*cock
  if ids.has("MaskLenses"):
   var focus=maxf(brace,maxf(hit,flinch))
@@ -270,7 +283,10 @@ func animate(h,dt,boost,carrying):
  flight_mix=move_toward(flight_mix,float(soar),dt*6)
  air_mix=move_toward(air_mix,float(airborne),dt*9)
  brace=move_toward(brace,float(h.guard),dt*13)
- fight_mix=move_toward(fight_mix,float(h.combat.move!="" or h.guard) if not airborne else 0.0,dt*(10 if h.combat.move!="" else 3))
+ # Fists stay up between punches while someone is still squaring up to you.
+ var squared=float(h.combat.move!="" or h.guard)
+ if h.lock_time>2.0 and h.position.distance_to(h.lock)<6:squared=maxf(squared,.8*(1-run))
+ fight_mix=move_toward(fight_mix,squared if not airborne else 0.0,dt*(10 if h.combat.move!="" else 3))
  gait="Idle"
  if airborne:gait="Flight" if soar else "Jump"
  elif speed>.2:gait="Boost" if speed>11 else ("Run" if speed>3.5 else "Walk")
@@ -285,9 +301,18 @@ func animate(h,dt,boost,carrying):
  var swing=sin(TAU*(phase+.07))*stride*(1.0-fight_mix)
  var rock=.038*swing*(1-run)
  position.x=rock
- bend("Hips",0,rock*.48,-.075*swing)
+ # Spinning kick: one full turn through the hips that finishes on the hit.
+ var whirl=TAU*smoothstep(0,h.combat.MOVES.Spin[0]+.03,h.combat.elapsed) if spin else 0.0
+ # Flight reads its own motion: bodies curl into turns and flare back to brake.
+ var accel=(speed-last_speed)/maxf(dt,.001)
+ last_speed=speed
+ flare=lerpf(flare,clampf(-accel/45.0,0,1)*flight_mix*float(speed>1.5),1-exp(-dt*7))
+ var curl_in=clampf(h.bank,-.8,.8)*flight_mix
+ bend("Hips",0,rock*.48,-.075*swing+whirl)
  var cruise=smoothstep(3,17,speed)*flight_mix
- var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))
+ var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))-.75*flare
+ var dive=smoothstep(6,20,-h.velocity.y)*flight_mix
+ lean+=.45*dive
  if comet:
   lean=lerpf(lean,.58 if outfit==ARMORED else .87,maxf(cock,hit)*(1.-.83*hit))
  lean+=.12*takeoff-.2*recoil
@@ -298,7 +323,14 @@ func animate(h,dt,boost,carrying):
  last_yaw=rotation.y
  turn_lean=lerpf(turn_lean,clampf(turn*.045*run*(1-air_mix),-.32,.32),1-exp(-dt*8))
  var vault=sin(PI*clampf(1-h.vault_time/.34,0,1)) if h.vault_time>0 else 0.0
- rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean+(-h.wall_side*.42 if walling else 0.0)+.32*vault,damp)
+ if barrel>0:barrel=maxf(0,barrel-dt/.46)
+ if soar and h.dash_time>.12 and barrel<=0: # an air dodge is a barrel roll
+  barrel=1
+  barrel_side=signf(h.dash_side) if absf(h.dash_side)>.1 else (1.0 if h.bank>=0 else -1.0)
+ if barrel>0:
+  if not soar:barrel=0
+  rotation.z=-barrel_side*TAU*smoothstep(0,1,1-barrel)
+ else:rotation.z=lerpf(wrapf(rotation.z,-PI,PI),-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean+(-h.wall_side*.42 if walling else 0.0)+.32*vault,damp)
  # Eyes on the enemy during a fight.
  var want=0.0
  if h.lunge_to!=Vector3.ZERO and fight_mix>0:
@@ -308,20 +340,28 @@ func animate(h,dt,boost,carrying):
  var breath=sin(h.clock*1.7)*(1-stride)*(1-air_mix)
  dip=maxf(0,dip-dt)
  var soft=sin(PI*dip/.2) if dip>0 else 0.0
- position.y=.9-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)
+ # Weight: load back, drive through the target, then recover into the stance.
+ var shove=.24*hit-.13*cock if h.combat.move!="" and not blast and not pulse and not comet else 0.0
+ position.x-=sin(rotation.y)*shove
+ position.z=-cos(rotation.y)*shove
+ position.y=.9-.015*hit*float(shove>0)+.014*sin(h.clock*8)*fight_mix*(1-stride)-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)
  var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch+.24*recoil+.19*takeoff
  if pulse:trunk+=.23*recoil-.15*cock
  if counter:trunk-=.17*hit
+ if hook:trunk-=.12*hit
+ if kicking:trunk+=.52*hit # lean away as the leg comes up
+ trunk+=.3*flare
  if rolling:trunk=-.43
  if h.climbing:trunk=-.18
  var mantle=clampf(1-h.mantle_time/.42,0,1) if h.mantle_time>0 else -1.0
  if mantle>=0:trunk=lerpf(-.55,-.1,mantle)
- bend("Spine",trunk*.57)
+ trunk=-trunk # above, negative reads as "into it"; on this rig a positive spine bend is the forward one
+ bend("Spine",trunk*.57,-.3*curl_in)
  bend("Spine1",trunk*.43-.025*breath,-rock*.6,twist+.17*swing)
- bend("Neck",.11*cruise+.07*takeoff,0,look_yaw*.3)
- bend("Head",clampf(-trunk*.78-rotation.x*.68-.25*flinch,-.5,.83) if not rolling else -.64,0,-twist*.75+look_yaw)
+ bend("Neck",-.11*cruise-.07*takeoff,0,look_yaw*.3)
+ bend("Head",clampf(-trunk*.78+rotation.x*.68-.25*flinch,-.83,.5) if not rolling else .64,0,-twist*.75+look_yaw)
  if outfit==ARMORED:
   wing_time=move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
   helmet_time=move_toward(helmet_time,1.0 if helmet_open else 0.0,dt*1.7)
@@ -349,13 +389,19 @@ func animate(h,dt,boost,carrying):
   spread=lerpf(spread,.82 if glide else .27,air_mix)
   # Armor streams both arms back by its jets. Powered leads with one fist.
   if soar:
-   var reach=cruise if outfit==0 and s==1 else 0.0
+   var reach=cruise*(1-dive)*(1-flare) if outfit==0 and s==1 else 0.0
    shoulder=lerpf(shoulder,-2.93,reach)
    elbow=lerpf(elbow,-.16,reach)
    spread=lerpf(spread,-.18,reach)
    thigh-=takeoff*(.68 if s>0 else .14)
    knee+=takeoff*(.53 if s>0 else .22)
    spread+=.38*takeoff
+   # Dive: arms pinned back. Brake: arms wide, feet swing forward. Turn: the outside arm rides out.
+   shoulder=lerpf(shoulder,.62,dive)
+   elbow=lerpf(elbow,-.08,dive)
+   spread=lerpf(spread,.1,dive)+.75*flare+maxf(0,-s*curl_in)*.6
+   thigh-=.85*flare
+   knee+=.55*flare
   if land>0:
    thigh=lerpf(thigh,-1.64 if s>0 else -.15,land)
    knee=lerpf(knee,1.79 if s>0 else 1.93,land)
@@ -410,7 +456,18 @@ func animate(h,dt,boost,carrying):
    var curl=maxf(hit,cock)
    thigh=lerpf(thigh,-1.02 if lead>0 else .48,curl)
    knee=lerpf(knee,1.38 if lead>0 else .32,curl)
-  var attack_arm=pulse or (h.combat.move!="" and arm_side==side.substr(1))
+  if h.combat.move!="" and not kicking and not airborne: # push off the back foot, sink onto the front one
+   thigh+=(.2 if lead<0 else -.1)*hit
+   knee+=(-.2 if lead<0 else .16)*hit
+  if kicking:
+   if arm_side==side.substr(1): # chamber the knee, then snap the leg straight
+    var up=maxf(cock,hit)
+    thigh=lerpf(lerpf(thigh,-1.3,up),-1.85 if not spin else -1.7,hit)
+    knee=lerpf(lerpf(knee,1.95,up),.06,hit)
+   else:
+    thigh=lerpf(thigh,.12,hit)
+    knee=lerpf(knee,.22,hit)
+  var attack_arm=not kicking and (pulse or (h.combat.move!="" and arm_side==side.substr(1)))
   var drive=hit if attack_arm else 0.0
   bend("Shoulder"+side,-drive*.08,.07*s*drive,-s*(drive*.12-.18*cock))
   bend("Hand"+side,-.62*drive if blast else .1*drive,0,-s*.1*drive)
@@ -425,6 +482,9 @@ func animate(h,dt,boost,carrying):
      spread=lerpf(spread,-.06 if outfit==ARMORED else .14,hit)
      elbow-=.23*hit
     if counter:elbow-=.28*hit
+    if hook: # wide, bent and level, whipping across the body
+     elbow=lerpf(elbow,-1.35,hit)
+     spread=lerpf(.95*cock,-.5,hit)
     if (comet or counter) and h.lunge_to!=Vector3.ZERO:
      var gap=h.lunge_to-h.position-Vector3.UP*1.52
      shoulder-=hit*clampf(atan2(gap.y,Vector2(gap.x,gap.z).length()),-.72,.72)
@@ -443,13 +503,13 @@ func animate(h,dt,boost,carrying):
   var last=smooth.get(side,pose)
   for k in 5:
    var rate=24.0
-   if k<2:rate=lerpf(27,62,stride)
+   if k<2:rate=70.0 if kicking else lerpf(27,62,stride)
    elif attack_arm:rate=lerpf(36,150,hit)
    pose[k]=lerpf(last[k],pose[k],1.0 if rolling else 1-exp(-dt*rate))
   smooth[side]=pose
   # Bring the wide model rest stance under the hips while moving.
   var narrow=.112*stride+.08*cruise
-  bend("UpLeg"+side,pose[0],-s*narrow)
+  bend("UpLeg"+side,pose[0],-s*narrow+.22*curl_in)
   bend("Leg"+side,pose[1])
   var toe_off=smoothstep(.18,.34,t)*(1-smoothstep(.36,.63,t))*stride*run
   bend("Foot"+side,clampf(-pose[0]-pose[1]+.36*toe_off,-.93,.53)*(1-air_mix)+.52*flight_mix,s*narrow)

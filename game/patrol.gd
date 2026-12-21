@@ -173,7 +173,7 @@ func _ready():
  add_child(sfx)
  hero.cue.connect(func(sound):sfx.play(sound))
  tutorial.setup(self)
- cutscene.finished.connect(func():chapter.after_origin(cutscene.origin))
+ cutscene.finished.connect(func():chapter.begin(cutscene.origin) if cutscene.act=="morning" else chapter.after_origin(cutscene.origin))
  add_child(chapter)
  chapter.setup(self)
  add_child(story)
@@ -257,7 +257,7 @@ func landed(_at,_move):
  if combo_time<=0:combo_moves.clear()
  if _move not in combo_moves:combo_moves.append(_move)
  hero.combat.confirm(_move)
- var heavy=_move in ["Launcher","Blast","Pulse","Counter","Comet","Parry"]
+ var heavy=_move in hero.combat.HEAVY or _move in ["Blast","Parry"]
  var effects=hero.controls.cfg.get("effects",true)
  if effects:visor.contact(hero.camera,_at)
  combo=combo+1 if combo_time>0 else 1
@@ -280,7 +280,7 @@ func landed(_at,_move):
   combo_label.show()
   combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
   if combo_moves.size()>=3:combo_sub.text="STYLE / VARIETY"
-  if _move in ["Pulse","Counter","Comet","Launcher"]:combo_sub.text=_move.to_upper()
+  if _move in hero.combat.HEAVY:combo_sub.text="SPIN KICK" if _move=="Spin" else _move.to_upper()
   combo_sub.show()
 
 # Crime-stopped banner: faster means a better grade and more XP; every 300 XP is a new hero rank.
@@ -498,7 +498,7 @@ func start(origin,resume=false):
   sfx.play("boom")
   if hero.controls.cfg.get("effects",true):
    hero.shake=1.12
-   if hero.combat.move in ["Launcher","Pulse","Comet","Counter"]:hero.finish_punch=.32)
+   if hero.combat.move in hero.combat.HEAVY:hero.finish_punch=.32)
  combo=0
  combo_time=0.0
  combo_moves.clear()
@@ -517,14 +517,14 @@ func intro(origin):
  if testing:
   start(origin)
   return
- chapter.begin(origin)
+ play_origin(origin,"morning")
 
-func play_origin(origin):
+func play_origin(origin,scene="origin"):
  page="cutscene"
  panel.hide()
  hud_layer.hide()
  touch_ui.hide()
- cutscene.play(origin)
+ cutscene.play(origin,scene)
 
 func menu(next):
  if chapter.active and next=="phone":

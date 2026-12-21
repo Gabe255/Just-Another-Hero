@@ -840,12 +840,22 @@ func intro_checks():
   check(g.chapter.stage==5,"practice marker advances to flight prompt")
   g.chapter.end_practice()
   check(g.page=="" and not g.chapter.active and g.incident!=null,"practice hands off to first patrol")
+ g.play_origin(0,"morning")
+ await frames(2)
+ check(g.page=="cutscene" and g.cutscene.act=="morning" and g.cutscene.playing,"prologue plays before chapter one")
+ g.cutscene.next_shot()
+ await frames(3)
+ check(g.cutscene.page.panels.size()==3 and g.get_viewport().disable_3d,"three live comic panels replace the full view")
+ g.cutscene.stop()
+ await frames(2)
+ check(g.chapter.active and g.chapter.stage==0 and not g.get_viewport().disable_3d and g.cutscene.page.panels.is_empty(),"prologue hands over to the apartment")
+ g.chapter.cleanup()
  for which in [0,1]:
   g.page="cutscene"
   g.cutscene.play(which)
   await frames(2)
   check(g.cutscene.playing and g.get_viewport().get_camera_3d()==g.cutscene.cam and g.cutscene.layer.visible,"opening cutscene plays (origin %d)"%which)
-  for i in 5:
+  for i in (7 if which==0 else 6):
    g.cutscene.shot=i
    g.cutscene.t=0.0
    g.cutscene.shots[i].get("enter",func():pass).call()

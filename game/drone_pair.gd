@@ -55,7 +55,7 @@ func hit(kind):
   hero.fx.bolt(start,end,hero.origin==0)
   if move=="Pulse":hero.fx.bolt(hero.visual.hand("L"),end,hero.origin==0)
  if i<0:return
- var heavy=move in ["Counter","Comet","Launcher","Pulse"]
+ var heavy=move in hero.combat.HEAVY
  landed.emit(end,move)
  var strength=hero.TUNING[hero.origin].damage-1
  var amount=1 if kind=="blast" else strength
@@ -63,7 +63,7 @@ func hit(kind):
   amount+=2 if move=="Launcher" else 1
   stun[i]=.56
   # Only nearby unobstructed drones stagger. A crowd-control hit pays out once.
-  if move in ["Launcher","Pulse"]:
+  if move in ["Launcher","Pulse","Spin"]:
    var other=1-i
    var neighbor=drones[other].position
    if info.hp[other]>0 and neighbor.distance_to(end)<5 and not hero.ray(end,neighbor):
@@ -87,7 +87,7 @@ func damage(i,amount,move=""):
  active=true
  hero.controls.vibrate()
  if info.hp[i]==0:
-  if move in ["Launcher","Counter","Comet","Pulse"]:
+  if move in hero.combat.HEAVY:
    # The defeated drone is untargetable immediately. Only its shell follows the arc.
    var drone=drones[i]
    var shell=drone.body
