@@ -750,6 +750,14 @@ func intro_checks():
   check(g.chapter.stage==3 and g.chapter.target()==g.chapter.STATIONS[which],"origin-specific university assignment")
   g.chapter.cleanup()
   g.menu("select")
+  g.chapter.practice_pending=true
+  g.chapter.after_origin(which)
+  check(g.chapter.active and g.chapter.stage==4 and not g.hero.civilian,"origin practice starts with hero suit")
+  g.hero.position=g.chapter.target()
+  g.chapter.tick(.016)
+  check(g.chapter.stage==5,"practice marker advances to flight prompt")
+  g.chapter.end_practice()
+  check(g.page=="" and not g.chapter.active and g.incident!=null,"practice hands off to first patrol")
  for which in [0,1]:
   g.page="cutscene"
   g.cutscene.play(which)

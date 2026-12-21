@@ -30,6 +30,7 @@ var core_light
 var suit
 var shake=0.0
 var flash_at=-9.0
+var transition=ColorRect.new()
 
 func setup(g):
  game=g
@@ -73,7 +74,7 @@ func setup(g):
  title_card=g.label(layer,Vector2(0,232),78,"ffe14a")
  title_card.text="JUST ANOTHER HERO"
  title_sub=g.label(layer,Vector2(0,330),20,"ffffff")
- title_sub.text="EPISODE 1   /   FIRST SHIFT"
+ title_sub.text="CHAPTER 1   /   JUST A REGULAR TUESDAY"
  for l in [title_card,title_sub]:
   l.custom_minimum_size.x=1152
   l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -91,6 +92,10 @@ func setup(g):
  layer.add_child(flash)
  flash.size=Vector2(1152,648)
  flash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ layer.add_child(transition)
+ transition.size=Vector2(1152,648)
+ transition.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ transition.color=Color(0,0,0,0)
  set_process(false)
 
 func play(which):
@@ -121,6 +126,8 @@ func next_shot():
   stop()
   return
  var s=shots[shot]
+ shake=0.0
+ transition.color=Color(0,0,0,1)
  caption_box.hide()
  subtitle.text=""
  title_card.hide()
@@ -147,6 +154,7 @@ func _process(dt):
  armed=maxf(0,armed-dt)
  skip_hint.text="Press again to skip" if armed>0 else ""
  var s=shots[shot]
+ transition.color=Color(0,0,0,maxf(1.0-smoothstep(0,.25,t),smoothstep(s.len-.2,s.len,t)))
  var k=smoothstep(0,s.len,t)
  var c=s.cam
  cam.position=c[0].lerp(c[2],k)

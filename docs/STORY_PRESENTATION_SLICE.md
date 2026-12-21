@@ -1,0 +1,7 @@
+# Story and presentation slice
+
+Chapter 1 now hands off from the existing origin cinematic to an optional playable power-discovery practice: move to a marker, try flight and land, then start the original courier patrol. Pause can skip practice. Only the actual chapter flow enables this extra stage; existing direct patrol/replay and test entry paths stay compatible. This is a shared flight practice with origin-specific framing, not separate interactive lab simulations.
+
+The story journal in CityWatch unlocks an optional ink investigation after the first courier incident and two successful player-resolved neighborhood calls. Tracking the case exposes a clue near Harbor Coffee. The scene has a separate cinematic camera, three timed shots, subtitles, fades and press-to-advance. Completion persists as plain city.story JSON. No active incident is interrupted; the clue is not a boss fight, and The Director's face is not shown. The origin cutscene gets short shot fades and an updated chapter title. Existing origin scene choreography and controls retained.
+
+The story marker uses an existing pedestrian corridor; verify with map overhaul. Full character acting, new audio, separate playable labs, new enemy combat, boss fights and full phone redesign remain pending. Godot is not available in this session; test additions and static review are not runtime verification. No edits to hero.gd, combat.gd, map geometry or character models. Patrol.gd and cutscene.gd require careful integration with Claude's parallel edits.

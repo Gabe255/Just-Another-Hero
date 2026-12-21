@@ -11,7 +11,9 @@ var origin=0
 var professor
 var roommate
 var station
-var last_position=Vector3.ZERO
+var practice_pending=false
+var practice_airborne=false
+var practice_start=Vector3.ZERO
 
 func setup(g):
  game=g
@@ -30,13 +32,15 @@ func begin(which):
  game.city.inside.open("apartment",h)
  game.city.street(false)
  roommate=game.city.inside.person(7,"Jordan",Vector3(-.5,0,3.8),"wait",Vector3(0,0,5.6),0)
- last_position=h.position
+ practice_pending=false
+ practice_airborne=false
  h.camera.make_current()
  game.refresh_touch()
  game.menu("")
  game.notify("CHAPTER 1 / JUST A REGULAR TUESDAY")
 
 func target():
+ if stage>=4:return practice_start+Vector3(0,0,-5)
  match stage:
   0:return roommate.global_position if is_instance_valid(roommate) else game.city.inside.ORIGIN+Vector3(-.5,0,3.8)
   1:return game.city.inside.ORIGIN+Vector3(0,0,6.4)
@@ -45,15 +49,23 @@ func target():
  return Vector3.ZERO
 
 func objective():
+ if stage==4:return "POWER DISCOVERY / Move to the practice marker"
+ if stage==5:return "POWER DISCOVERY / Try flight, then land"
+ if stage==6:return "POWER DISCOVERY / Ready for your first patrol"
  return "CHAPTER 1 / "+GOALS[clampi(stage,0,3)]
 
 func prompt():
  if not active:return ""
+ if stage==6:return "Begin first patrol"
+ if stage>=4:return ""
  if game.hero.position.distance_to(target())>2.5:return ""
  return ["Talk to Jordan","Leave apartment","Talk to professor","Review lab assignment"][clampi(stage,0,3)]
 
 func use():
  if prompt()=="":return false
+ if stage==6:
+  end_practice()
+  return true
  match stage:
   0:
    game.dialog("JORDAN",["You: Morning. How late am I?","Jordan: Depends. Is it still yesterday in your head?","Jordan: Grab your stuff. Your professor already emailed twice."],["Head to class"],func(_i,_a):
@@ -98,6 +110,14 @@ func spawn_campus():
 func tick(dt):
  var h=game.hero
  # The normal city's mission timers are suspended during the civilian opening.
+ if stage==4 and h.position.distance_to(target())<2.5:
+  stage=5
+  game.notify("Try "+h.controls.hint("fly")+" to fly, then land.")
+ elif stage==5:
+  if h.flying:practice_airborne=true
+  if practice_airborne and not h.flying and h.is_on_floor():
+   stage=6
+   game.notify("Jordan / CityWatch just sent an alert.")
  if stage<=1:
   if h.position.distance_to(game.city.inside.ORIGIN)>25.0:
    h.position=game.city.inside.entry()
@@ -120,18 +140,21 @@ func tick(dt):
  game.goal_time=2.0
  game.update_hud(objective(),prompt())
  var point=target()+Vector3.UP*1.7
- game.marker.visible=true
+ game.marker.visible=stage<5
  var screen=h.camera.unproject_position(point) if not h.camera.is_position_behind(point) else Vector2(522,502)
  game.marker.position=screen.clamp(Vector2(35,135),Vector2(1000,512))
  game.marker.text="V  %d m"%h.position.distance_to(target())
 
 func phone():
  var line="Jordan: Text me when you get to campus." if stage<2 else "Jordan: Please don't bring another weird science project home."
+ if stage>=4:line="Jordan: Please tell me you didn't test that inside the apartment."
  game.dialog("MESSAGES / JORDAN",[line,objective()],["Back"],func(_i,_a):game.menu(""))
 
 func pause_menu():
- game.dialog("CHAPTER 1 PAUSED",["The opening is saved when the first patrol begins."],["Resume","Skip to origin cinematic","Return to title"],func(_i,a):
+ var skip="Skip practice" if stage>=4 else "Skip to origin cinematic"
+ game.dialog("CHAPTER 1 PAUSED",["The opening is saved when the first patrol begins."],["Resume",skip,"Return to title"],func(_i,a):
   if a=="Resume":game.menu("")
+  elif a=="Skip practice":end_practice()
   elif a=="Skip to origin cinematic":finish()
   else:
    cleanup()
@@ -151,4 +174,30 @@ func cleanup():
 func finish():
  var which=origin
  cleanup()
+ practice_pending=true
  game.play_origin(which)
+
+func after_origin(which):
+ if not practice_pending:
+  game.start(which)
+  return
+ practice_pending=false
+ origin=which
+ active=true
+ stage=4
+ practice_airborne=false
+ var h=game.hero
+ h.origin=which
+ h.change_outfit(false)
+ h.reset()
+ practice_start=h.position
+ h.camera.make_current()
+ if game.incident:game.incident.visible=false
+ game.refresh_touch()
+ game.menu("")
+ game.notify("Three weeks later / "+("Test your new abilities." if which==0 else "Test the suit in the open."))
+
+func end_practice():
+ cleanup()
+ practice_pending=false
+ game.start(origin)

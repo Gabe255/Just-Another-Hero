@@ -49,6 +49,7 @@ var footer
 var touch_buttons={}
 var cutscene=preload("res://cutscene.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
+var story=preload("res://story_case.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_label
@@ -127,9 +128,11 @@ func _ready():
  combo_sub.hide()
  add_child(cutscene)
  cutscene.setup(self)
- cutscene.finished.connect(func():start(cutscene.origin))
+ cutscene.finished.connect(func():chapter.after_origin(cutscene.origin))
  add_child(chapter)
  chapter.setup(self)
+ add_child(story)
+ story.setup(self)
  marker=label(hud,Vector2.ZERO,19,"ffe072")
  hud.add_child(touch_ui)
  hud.add_child(panel)
@@ -314,6 +317,7 @@ func save():
 
 func start(origin,resume=false):
  if chapter.active:chapter.cleanup()
+ chapter.practice_pending=false
  if city.inside.place!="":
   city.inside.close()
   city.street(true)
@@ -407,7 +411,7 @@ func menu(next):
    title.text="CITYWATCH   /   "+city.time_text()
    options=["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
-   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Back to patrol"]
+   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Story journal","Back to patrol"]
   "city":
    options=dialog_opts
   "messages":
@@ -506,6 +510,7 @@ func choose():
    elif a.begins_with("Bag"):city.bag_menu()
    elif a=="Westbrook News":city.incident_archive()
    elif a=="HeroLink":city.hero_link()
+   elif a=="Story journal":story.journal()
    else:menu("")
   "city":dialog_cb.call(index,a)
   "messages":menu("phone")
@@ -569,6 +574,9 @@ var from_title=true
 func _input(e):
  if not is_node_ready():return
  controls.detect(e)
+ if page=="story_scene":
+  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
+  return
  if page=="cutscene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):cutscene.press()
   return
@@ -652,8 +660,10 @@ func _physics_process(dt):
    rise_label.queue_redraw()
    flight_label.queue_redraw()
  city.tick(dt,incident.info.closed)
+ story.tick(dt)
  tick_combo(dt)
- var city_used=city.prompt!="" and Input.is_action_just_pressed("use") and city.use()
+ var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
+ var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and city.use())
  if page!="":return
  if not city_used and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()
  if Input.is_action_just_pressed("fly") and hero.flying:
@@ -668,17 +678,22 @@ func _physics_process(dt):
  if timer<=0: message.text=""
  var goal=incident.objective()
  if incident.info.closed and city.events.active!="":goal=city.events.objective()
+ if incident.info.closed and city.events.active=="" and story.tracking():goal=story.objective()
  if hero.civilian and not incident.info.closed:goal+="\nSuit up at the booth by spawn"
  var car_prompt="" if city_used else block.lift(hero,not hero.civilian and not block.at_booth(hero) and (incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3))
  car_prompt=car_prompt.trim_prefix("Use   /   ")
  if block.at_booth(hero):car_prompt="Suit up" if hero.civilian else "Change into streetwear"
  if city.prompt!="":car_prompt=city.prompt
+ if story.prompt()!="":car_prompt=story.prompt()
  update_hud(goal,car_prompt)
  var target=incident.courier.global_position+Vector3.UP*2.8
  if incident.info.hp.max()>0 and hero.position.distance_to(target)>15:target=Vector3(0,3,-13)
  marker.visible=not incident.info.closed and (not incident.info.rescued or incident.info.hp.max()>0)
  if incident.info.closed and city.events.active!="":
   target=city.events.marker()
+  marker.visible=true
+ if incident.info.closed and city.events.active=="" and story.tracking():
+  target=story.CLUE+Vector3.UP
   marker.visible=true
  if city.inside.place!="":marker.visible=false
  if incident.info.rescued and incident.info.hp.max()>0:
