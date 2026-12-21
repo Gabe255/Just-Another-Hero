@@ -3,7 +3,7 @@ extends RefCounted
 var path = "user://patrol-v1.json"
 var error = ""
 var data = {"version":1,"origin":-1,"rep":0,"incident":{},"bindings":{},"assists":{},
- "deadzone":0.2,"camera":1.0,"flight":1.0,"rumble":0.4,"resolution":1.0}
+ "deadzone":0.2,"camera":1.0,"flight":1.0,"rumble":0.4,"resolution":0.7 if OS.has_feature("web") else 1.0}
 
 func decode(file):
  if not FileAccess.file_exists(file): return null
