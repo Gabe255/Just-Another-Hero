@@ -122,6 +122,64 @@ for f,a in [(1,0),(14,.6),(24,1),(40,1),(52,0)]:
  pose(f,p)
 '''
 
+HERO = r'''
+# Powered heroes: energy blast, superhero landing, hover, teleport.
+action('Blast')
+for f,a in [(1,0),(6,.4),(10,1),(18,1),(26,0)]:
+ p={'Spine':(-6*a,0,0),'Head':(-4*a,0,0)}
+ both(p,'UpperArm',lambda s:(-82*a,s*10*a,0));both(p,'ForeArm',lambda s:(-12*a,0,0));both(p,'Hand',lambda s:(72*a,0,0))
+ p['UpLeg.L']=(-18*a,0,0);p['Leg.L']=(18*a,0,0);p['UpLeg.R']=(14*a,0,0);p['Leg.R']=(8*a,0,0)
+ pose(f,p,-3*a)
+action('Land')
+for f,a in [(1,0),(4,1),(16,1),(28,0)]:
+ p={'Spine':(30*a,0,0),'Spine1':(12*a,0,0),'Head':(-28*a,0,0)}
+ p['UpLeg.L']=(-85*a,0,0);p['Leg.L']=(100*a,0,0);p['Foot.L']=(-15*a,0,13)
+ p['UpLeg.R']=(-5*a,0,0);p['Leg.R']=(112*a,0,0);p['Foot.R']=(30*a,0,-13)
+ p['UpperArm.R']=(-25*a,4*a,0);p['ForeArm.R']=(-8*a,0,0)
+ p['UpperArm.L']=(20*a,-30*a,0);p['ForeArm.L']=(-20*a,0,0)
+ pose(f,p,-42*a)
+action('Hover')
+for i in range(5):
+ f=1+i*12;v=sin(i*pi/2)
+ p={'Spine':(4,0,0),'Head':(-3,0,0)}
+ both(p,'UpperArm',lambda s:(-6,-s*(24+3*v),0));both(p,'ForeArm',lambda s:(-18,0,0))
+ both(p,'UpLeg',lambda s:(-6-4*v*s,0,0));both(p,'Leg',lambda s:(18+6*v*s,0,0));both(p,'Foot',lambda s:(30,0,0))
+ pose(f,p,3*v)
+action('Teleport')
+for f,a,b_ in [(1,0,0),(8,1,0),(12,1,.2),(16,0,1),(24,0,0)]:
+ p={'Spine':(26*a-8*b_,0,0),'Head':(-14*a,0,0)}
+ both(p,'UpperArm',lambda s:(-60*a+20*b_,s*30*a-s*70*b_,0));both(p,'ForeArm',lambda s:(-110*a,s*20*a,0))
+ both(p,'UpLeg',lambda s:(-50*a,0,0));both(p,'Leg',lambda s:(85*a,0,0))
+ pose(f,p,-22*a+4*b_)
+'''
+
+ROBBER = r'''
+# Armed robbers: pistol in the right hand (welded to Hand.R). Hand.R x cancels the arm so the barrel stays level.
+action('GunIdle')
+for i in range(5):
+ f=1+i*18;v=sin(i*pi/2)
+ p={'Head':(1*v,0,-2*v),'Spine2':(-1*v,0,0)}
+ p['UpperArm.R']=(-12,0,0);p['ForeArm.R']=(-28,0,0);p['Hand.R']=(14,0,0)
+ p['UpperArm.L']=(-2*v,-1,0);p['ForeArm.L']=(-6,0,0)
+ both(p,'Foot',lambda s:(0,0,13*s));pose(f,p)
+def aim(p,kick=0):
+ p['Spine1']=(0,0,-8);p['Head']=(0,0,8)
+ p['UpperArm.R']=(-84,-4,0);p['ForeArm.R']=(-6-14*kick,0,0);p['Hand.R']=(90-12*kick,0,0)
+ p['UpperArm.L']=(-72,-26,0);p['ForeArm.L']=(-38,-40,0);p['Hand.L']=(60,0,0)
+ p['UpLeg.L']=(-12,0,0);p['Leg.L']=(14,0,0);p['UpLeg.R']=(10,0,0);p['Leg.R']=(6,0,0)
+action('Aim')
+for f,d in [(1,0),(24,.6),(48,0)]:
+ p={};aim(p);p['Spine']=(d,0,0);pose(f,p,-2)
+action('Shoot')
+for f,k in [(1,0),(2,1),(5,.3),(9,0)]:
+ p={};aim(p,k);p['Spine2']=(-4*k,0,0);pose(f,p,-2)
+action('Surrender')
+for f,a in [(1,0),(8,1),(20,.95),(32,1)]:
+ p={'Head':(6*a,0,0),'Spine':(3*a,0,0)}
+ both(p,'UpperArm',lambda s:(-10*a,-s*100*a,0));both(p,'ForeArm',lambda s:(0,-s*72*a,0));both(p,'Hand',lambda s:(0,0,-s*20*a))
+ pose(f,p)
+'''
+
 POSES = r'''
 if 'poses' in args:
  import os

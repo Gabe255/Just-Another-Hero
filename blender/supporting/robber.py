@@ -76,5 +76,12 @@ if variant == "Track":
  pipe('milk',[(s*40.6,1,115,.32),(s*41.9,0,108,.32),(s*41.9,-.3,102,.3),(s*40.3,-.5,97.5,.28)],steps=2)
 ''')
 import anims
-anims.add(job)
+# Compact pistol welded to the right hand: grip in the palm, barrel forward when the arm hangs.
+job.before("# Construct", '''assign('22 • Pistol','Hand.R')
+plate('ink',[(-34.2,-3.4,86.8),(-34.2,-7.6,87.6),(-34.2,-8.2,95.2),(-34.2,-3.2,95.2)],(2.6,0,0),.12)
+plate('iron',[(-34.3,-1.4,95),(-34.3,-19.5,95),(-34.3,-19.5,98.6),(-34.3,-1.4,98.6)],(2.8,0,0),.1)
+plate('gun',[(-34.1,-8.2,93.4),(-34.1,-13,93.4),(-34.1,-13,95),(-34.1,-8.2,95)],(2.2,0,0),.2)
+orb('ink',(-32.9,-19.7,97),(.55,.3,.55),8,5)
+''')
+anims.add(job, anims.ROBBER)
 job.run("robber_" + variant)

@@ -131,5 +131,5 @@ for s in (-1,1):
 ''')
 
 import anims
-anims.add(job)
+anims.add(job, anims.HERO)
 job.run("flashpoint_from_pair")
