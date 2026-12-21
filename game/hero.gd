@@ -312,6 +312,8 @@ func step(dt):
  climbing=state=="Climb"
  var fall=velocity.y
  move_and_slide()
+ if grounded and not is_on_floor() and boost and not civilian and velocity.y<=0 and ray(position,position+Vector3.DOWN*1.5).is_empty():
+  velocity.y=10 # sprinting off a roof edge leaps instead of dropping; curbs and steps don't trigger it
  if is_on_floor() and not grounded and fall < -10.5:
   flying=false
   if assists.get("auto landing roll",true) and horizontal.length()>3:
