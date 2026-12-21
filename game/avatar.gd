@@ -288,7 +288,7 @@ func animate(h,dt,boost,carrying):
  last_yaw=rotation.y
  turn_lean=lerpf(turn_lean,clampf(turn*.045*run*(1-air_mix),-.32,.32),1-exp(-dt*8))
  var vault=sin(PI*clampf(1-h.vault_time/.34,0,1)) if h.vault_time>0 else 0.0
- rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean+(h.wall_side*.42 if walling else 0.0)+.32*vault,damp)
+ rotation.z=lerpf(rotation.z,-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean+(-h.wall_side*.42 if walling else 0.0)+.32*vault,damp)
  # Eyes on the enemy during a fight.
  var want=0.0
  if h.lunge_to!=Vector3.ZERO and fight_mix>0:

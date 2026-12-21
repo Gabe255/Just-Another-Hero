@@ -191,6 +191,7 @@ func run(game):
  await intro_checks()
  await pose_checks()
  await hud_checks()
+ await traversal_checks()
  var t=Time.get_ticks_usec()
  await frames(300)
  print("300 headless physics ticks wall ms ",(Time.get_ticks_usec()-t)/1000.0)
@@ -856,3 +857,57 @@ func hud_checks():
  check(not ev.villain_hit("blast") and ev.villain_hp==5,"wall blocks boss targeting")
  ev.clear()
  h.reset()
+
+# Finds the nearest tall wall from spawn instead of hard-coding one, so city layout changes don't break these.
+func nearest_wall(h):
+ var best=null
+ for k in 16:
+  var d=Vector3.FORWARD.rotated(Vector3.UP,TAU*k/16)
+  var a=h.ray(h.position+Vector3.UP,h.position+Vector3.UP+d*45)
+  if a and h.ray(h.position+Vector3.UP*7,h.position+Vector3.UP*7+d*45) and (best==null or a.position.distance_to(h.position)<best.position.distance_to(h.position)):best=a
+ return best
+
+func traversal_checks():
+ for origin in [0,1]:
+  g.street_start=false
+  g.start(origin)
+  var h=g.hero
+  g.city.events.clear()
+  g.incident.info.merge({"hp":[0,0],"closed":true,"rescued":true,"reported":true},true)
+  await frames(5)
+  var wall=nearest_wall(h)
+  check(wall!=null,"traversal: tall wall near spawn")
+  if wall==null:return
+  var n=wall.normal
+  h.position=Vector3(wall.position.x,.05,wall.position.z)+n*6
+  h.pivot.rotation=Vector3(-.19,atan2(n.x,n.z),0)
+  h.velocity=Vector3.ZERO
+  await frames(3)
+  Input.action_press("forward")
+  Input.action_press("boost")
+  var seen={}
+  var top=0.0
+  for i in 260:
+   await frames(1)
+   seen[h.state]=true
+   top=maxf(top,h.position.y)
+  check(seen.has("Climb") and seen.has("Mantle") and top>8,"traversal %d: sprint into a wall climbs it and mantles over the top"%origin)
+  # Wall run: sprint parallel to the same wall, jump, then kick off it.
+  var along=Vector3(-n.z,0,n.x)
+  h.reset()
+  h.position=Vector3(wall.position.x,.05,wall.position.z)+n*1.1-along*14
+  h.pivot.rotation=Vector3(-.19,atan2(-along.x,-along.z),0)
+  await frames(40)
+  await tap("jump")
+  var ran=false
+  for i in 30:
+   await frames(1)
+   ran=ran or h.state=="WallRun"
+  var before=h.position.distance_to(Vector3(wall.position.x,h.position.y,wall.position.z))
+  await tap("jump")
+  await frames(15)
+  check(ran,"traversal %d: wall run while sprinting beside a wall"%origin)
+  check(h.position.distance_to(Vector3(wall.position.x,h.position.y,wall.position.z))>before+1,"traversal %d: jump kicks off the wall"%origin)
+  Input.action_release("forward")
+  Input.action_release("boost")
+  h.reset()

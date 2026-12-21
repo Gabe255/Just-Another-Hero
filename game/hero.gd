@@ -26,6 +26,10 @@ var mantle_time=0.0
 var climbing=false
 var wall_run=0.0 # seconds spent on the current wall
 var wall_side=0.0
+var wall_normal=Vector3.ZERO
+var overhang=0.0
+var overhang_out=Vector3.ZERO
+var state_was=""
 var lock=Vector3.ZERO # soft lock-on: the foe you last attacked
 var lock_time=0.0
 var flying=false
@@ -48,7 +52,8 @@ var lunge_to=Vector3.ZERO
 var lunge_time=0.0
 var shake=0.0
 var hurt=0.0
-const TUNING=[{"speed":26,"flight":17,"soar":48,"damage":2},{"speed":21,"flight":20,"soar":54,"damage":3}]
+# Powered Human: quick climber with long wall runs. Armored Hero: heavier on walls, glides and flies better.
+const TUNING=[{"speed":26,"flight":17,"soar":48,"damage":2,"climb":10.0,"wall_run":1.4},{"speed":21,"flight":20,"soar":54,"damage":3,"climb":7.5,"wall_run":.85}]
 
 func setup(input):
  controls=input
@@ -90,6 +95,7 @@ func reset():
  vault_time=0
  mantle_time=0
  lock_time=0
+ overhang=0
  climbing=false
  wall_run=0
  visual.reset_pose()
@@ -145,6 +151,8 @@ func step(dt):
  pivot.rotation.y-=look.x
  pivot.rotation.x=clamp(pivot.rotation.x-look.y,-1.12,0.75)
  track_lock(dt,look)
+ if climbing and look.length()<.002: # tilt the camera up the wall so you can see where you're climbing
+  pivot.rotation.x=lerpf(pivot.rotation.x,.32,1-exp(-dt*2.5))
  bank=lerpf(bank,clampf(-look.x/dt*.16,-.38,.38),1-exp(-7*dt))
  var stick=(Input.get_vector("left","right","forward","back",cfg.deadzone)+controls.touch).limit_length()
  var dir=Vector3(stick.x,0,stick.y).rotated(Vector3.UP,pivot.rotation.y)
@@ -186,6 +194,7 @@ func step(dt):
   cue.emit("dash")
   landing=0
   roll=0
+ state_was=state
  var horizontal=Vector3(velocity.x,0,velocity.z)
  var tuning=TUNING[origin]
  var speed=(tuning.soar if flying else tuning.speed) if boost else (tuning.flight if flying else 7.0) # boosted flight is the fastest way across town
@@ -254,22 +263,30 @@ func step(dt):
     var into=is_on_wall() and dir.normalized().dot(-get_wall_normal())>.5
     var side=Vector3(-horizontal.z,0,horizontal.x).normalized()
     var chest=position+Vector3.UP*1.1
-    var wall=ray(chest,chest+side*.9)
-    if wall.is_empty():wall=ray(chest,chest-side*.9)
-    if is_on_wall() and jump_buffer>0:
-     velocity+=get_wall_normal()*12
-     velocity.y=10
+    var wall=ray(chest,chest+side*1.5) # generous reach so you don't have to hug the wall to start a run
+    if wall.is_empty():wall=ray(chest,chest-side*1.5)
+    if (is_on_wall() or state_was=="WallRun") and jump_buffer>0:
+     # Wall jump, also straight out of a wall run, so runs can be chained wall to wall.
+     var away=get_wall_normal() if is_on_wall() else wall_normal
+     velocity+=away*12
+     velocity.y=10.5
      jump_buffer=0
      wall_run=0
-    elif boost and not grounded and not into and not wall.is_empty() and horizontal.length()>9 and wall_run<1.2:
+     state="Jump"
+     cue.emit("dash")
+    elif boost and not grounded and not into and not wall.is_empty() and horizontal.length()>9 and wall_run<tuning.wall_run:
      # Wall run: sprinting alongside a wall in the air keeps you up on it for a moment.
      wall_run+=dt
      velocity.y=maxf(velocity.y,.8 if wall_run<.15 else -1.2)
      wall_side=signf(wall.normal.dot(visual.global_basis.x))
+     wall_normal=wall.normal
      state="WallRun"
     elif (jump or (boost and into)) and is_on_wall() and assists.get("auto climb",true):
-     velocity.y=9.0 if boost else 5.5
-     if not is_on_ceiling(): # climb straight up; under an awning keep sliding sideways to get around it
+     velocity.y=tuning.climb if boost else 5.5
+     if is_on_ceiling(): # under an awning or balcony: swing out past its edge, then climb its face and mantle onto it
+      overhang=.35
+      overhang_out=get_wall_normal()
+     else: # climb straight up instead of skating sideways along the wall
       velocity.x*=.5
       velocity.z*=.5
      state="Climb"
@@ -287,6 +304,10 @@ func step(dt):
    lunge_time=0
    velocity.x=0
    velocity.z=0
+ if overhang>0:
+  overhang-=dt
+  velocity=Vector3(overhang_out.x*5,6,overhang_out.z*5)
+  state="Climb"
  if grounded:wall_run=0
  climbing=state=="Climb"
  var fall=velocity.y
