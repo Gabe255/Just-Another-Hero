@@ -75,4 +75,6 @@ if variant == "Track":
  assign('09 • Track stripe low'+side(s),soft('ForeArm'+side(s),'UpperArm'+side(s),120,9))
  pipe('milk',[(s*40.6,1,115,.32),(s*41.9,0,108,.32),(s*41.9,-.3,102,.3),(s*40.3,-.5,97.5,.28)],steps=2)
 ''')
+import anims
+anims.add(job)
 job.run("robber_" + variant)

@@ -153,4 +153,6 @@ def lean(p):
 for vs,*_ in batch.values():vs[:]=[lean(v) for v in vs]
 for k_,(h,t,par) in list(bones.items()):bones[k_]=(V(lean(h)),V(lean(t)),par)
 ''')
+import anims
+anims.add(job, anims.DIRECTOR)
 job.run("director_from_pair")

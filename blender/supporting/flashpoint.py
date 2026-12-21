@@ -130,4 +130,6 @@ for s in (-1,1):
  trim(f);trim(b_);trim(hem,.36)
 ''')
 
+import anims
+anims.add(job)
 job.run("flashpoint_from_pair")

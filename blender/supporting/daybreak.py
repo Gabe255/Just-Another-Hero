@@ -74,4 +74,6 @@ swap(" if A:\n  boot('iron',[(14,21,-.66", " if True:\n  boot('iron',[(14,21,-.6
 swap("T('skin' if C or (P and k==2) else", "T('skin' if C else")
 swap("T(hand if not (P and j==2) else 'skin',", "T(hand,")
 
+import anims
+anims.add(job)
 job.run("daybreak_from_pair")
