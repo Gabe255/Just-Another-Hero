@@ -215,8 +215,10 @@ func step(dt):
  if flying:
   state="Flight"
   var lift=(float(jump)-float(down))*12
+  var tilt=pivot.rotation.x+.19 # camera pitch relative to the default view
+  if boost and stick.y<-.1 and absf(tilt)>.1:lift+=sin(tilt)*speed*-stick.y # boosted flight follows the camera: look down to dive, up to climb
   if lift or assists.get("flight stabilization",true):
-   velocity.y=move_toward(velocity.y,lift,dt*34)
+   velocity.y=move_toward(velocity.y,lift,dt*(70 if boost else 34))
   if grounded and down: flying=false
  elif jump_buffer>0 and grace>0:
   landing=0
@@ -316,7 +318,12 @@ func step(dt):
   velocity.y=10 # sprinting off a roof edge leaps instead of dropping; curbs and steps don't trigger it
  if is_on_floor() and not grounded and fall < -10.5:
   flying=false
-  if assists.get("auto landing roll",true) and horizontal.length()>3:
+  if fall < -24 and not civilian: # big drop: three-point superhero landing with a ground slam
+   landing=.38
+   shake=1.2
+   cue.emit("thud")
+   fx.impact(position,3.2)
+  elif assists.get("auto landing roll",true) and horizontal.length()>3:
    roll=0.34
   else:
    landing=.38

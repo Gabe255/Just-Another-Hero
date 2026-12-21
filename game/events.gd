@@ -23,6 +23,7 @@ var time=0.0
 var cool=25.0
 var next_kind=0
 var reported=false
+var start_hp=100
 var report_time=0.0
 var last_kind=""
 var last_result=""
@@ -60,6 +61,7 @@ func spawn():
  stage=0
  time=0.0
  reported=false
+ start_hp=city.hero.hp
  report_time=0.0
  aided=false
  freed=false
@@ -106,7 +108,7 @@ func finish(result,line,resolver="player"):
  var rep=city.game.profile.data
  if result=="success" and resolver=="player":
   rep.rep+=1
-  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!"}.get(active,"CRIME STOPPED!"),time)
+  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!"}.get(active,"CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
  city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver})
@@ -330,6 +332,7 @@ func spawn_villain():
  stage=0
  time=0.0
  reported=false
+ start_hp=city.hero.hp
  report_time=0.0
  aided=false
  freed=false

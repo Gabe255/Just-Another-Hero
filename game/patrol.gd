@@ -78,6 +78,8 @@ func _ready():
   # Dying indoors used to leave the interior loaded and the street hidden (endless respawn loop).
   leave_interior()
   city.events.carried=null # drop the cash bag where you fell
+  hero.carrying=false
+  if city.events.active=="rescue" and city.events.stage==1:city.events.finish("fail","You went down. The fire crew got him to safety.")
   notify("Back on your feet."))
  if testing: profile.path="user://test-"+str(Time.get_ticks_usec())+".json"
  profile.read()
@@ -232,14 +234,16 @@ func landed(_at,_move):
   combo_sub.show()
 
 # Crime-stopped banner: faster means a better grade and more XP; every 300 XP is a new hero rank.
-func reward(headline,seconds):
- var grade="S" if seconds<60 else ("A" if seconds<100 else ("B" if seconds<150 else "C"))
+# Grade: speed tier, +1 for calling CityWatch, -1 for taking heavy damage.
+func reward(headline,seconds,called=false,battered=false):
+ var tier=clampi((3 if seconds<60 else (2 if seconds<100 else (1 if seconds<150 else 0)))+int(called)-int(battered),0,3)
+ var grade=["C","B","A","S"][tier]
  var xp={"S":200,"A":150,"B":100,"C":60}[grade]
  var rank=1+int(profile.data.get("xp",0))/300
  profile.data.xp=int(profile.data.get("xp",0))+xp
  var now=1+int(profile.data.xp)/300
  banner.text=headline
- banner_sub.text="Grade %s     +%d XP     %s"%[grade,xp,("RANK UP!  Hero Rank %d" if now>rank else "Hero Rank %d")%now]
+ banner_sub.text="Grade %s%s     +%d XP     %s"%[grade,("  (CityWatch called)" if called else "")+("  (took a beating)" if battered else ""),xp,("RANK UP!  Hero Rank %d" if now>rank else "Hero Rank %d")%now]
  banner.scale=Vector2.ONE*1.3
  banner.pivot_offset=Vector2(banner.custom_minimum_size.x/2,30)
  banner.show()
@@ -400,7 +404,7 @@ func save():
    if not profile.data.get("patrol_rewarded",false): # replays don't farm rep/XP
     profile.data.patrol_rewarded=true
     profile.data.rep+=1
-    reward("DRONES DOWN!",hero.clock)
+    reward("DRONES DOWN!",hero.clock,incident.info.reported)
  if not profile.write(): notify("Checkpoint unavailable. "+profile.error)
 
 func leave_interior():
