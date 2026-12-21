@@ -19,7 +19,7 @@ job.palette({
     "denim": ("16161b", "Fabric"), "navy": ("0f0f13", "Fabric"), "indigo": ("eeece6", "Fabric"),
     "cloth": ("17171c", "Fabric"), "fold": ("202026", "Fabric"), "tape": ("0e0e12", "Fabric"),
     "silver": ("16161b", "Fabric"), "hair": ("0b0b0e", "Fabric"),
-    "coat": ("121216", "Fabric"), "lining": ("e9e6df", "Fabric"), "band": ("ece9e2", "Fabric"),
+    "coat": ("121216", "Fabric"), "lining": ("e9e6df", "Fabric"), "band": ("ece9e2", "Fabric"), "polish": ("141418", "Metal"),
 })
 
 # No backpack: body, pocket, straps and buckles go.
@@ -42,7 +42,9 @@ swap("  T('milk',[(3,-10.35,153,.24),(4.1,-12.5,145,.36),(4,-12.84,137,.34)],ste
 # Hood collar -> open stand collar (rebuilt below with the tails).
 swap(" loft('navy',[(146,0,4,11,9),(151,0,5,16,13),(157,0,5,14,12),(159,0,5,12,10)],20,.91,2)\n","")
 # Black formal shoes instead of white-soled sneakers.
-swap("boot('dark' if not C else 'navy',", "boot('dark' if not C else 'tape',")
+swap("boot('dark' if not C else 'navy',", "boot('dark' if not C else 'polish',")
+swap("'milk' if C else 'arc'", "'tape' if C else 'arc'", 3)
+swap("'milk' if C else 'blue'", "'tape' if C else 'blue'")
 swap("boot('body' if P else 'milk',", "boot('body' if P else 'ink',")
 swap("F('heel' if P else 'indigo',", "F('heel' if P else 'ink',")
 
@@ -103,5 +105,17 @@ for s in (-1,1):
   L=3.2+1.6*((k*7)%3)
   pipe('ink',[(x,y+.3,z+.4,.62),(x,y+.4,z-L*.5,.42),(x,y+.4,z-L,.2)],n=7,steps=1)
   orb('ink',(x,y+.4,z-L-.5),(.55,.55,.75),8,5)
+''')
+# Tall lean silhouette (approved direction): narrow torso/arms, slim trouser legs; head and hat untouched.
+job.before("# Construct, preserve named parts in source and bind", '''
+def lean(p):
+ x,y,z=p
+ k=ease((1.56-z)/.08)
+ x*=1-.12*k;y*=1-.05*k
+ kl=ease((1.0-z)/.12)*ease((z-.25)/.05)
+ c=.105 if x>0 else -.105
+ return (c+(x-c)*(1-.2*kl),y*(1-.14*kl),z)
+for vs,*_ in batch.values():vs[:]=[lean(v) for v in vs]
+for k_,(h,t,par) in list(bones.items()):bones[k_]=(V(lean(h)),V(lean(t)),par)
 ''')
 job.run("director_from_pair")
