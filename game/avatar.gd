@@ -224,7 +224,7 @@ func animate(h,dt,boost,carrying):
  dip=maxf(0,dip-dt)
  var soft=sin(PI*dip/.2) if dip>0 else 0.0
  position.y=.9-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+(.1*hit if launcher else 0.0)
- var trunk=-.3*run*stride-.14*turbo*stride-.2*dash-.67*land-.12*brace
+ var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch
  if rolling:trunk=-.43
