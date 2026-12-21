@@ -411,12 +411,16 @@ func villain_hit(kind):
   if h.combat.move=="Pulse":h.fx.bolt(h.visual.hand("L"),villain.position,h.origin==0)
  var action="Parry" if kind=="counter" else h.combat.move
  city.game.landed(villain.position+Vector3.UP*.4,action)
- villain_hp=maxi(0,villain_hp-(2 if action in ["Pulse","Counter"] else 1))
+ damage_villain(2 if action in ["Pulse","Counter"] else 1)
+ return true
+
+func damage_villain(amount):
+ villain_hp=maxi(0,villain_hp-amount)
  var v=VILLAINS[villain_name]
  if villain_hp<=0:
   city.data.villains_beaten=int(city.data.get("villains_beaten",0))+1
   finish("success",v.win)
-  return true
+  return
  villain_say(v.lines[villain_hp%v.lines.size()])
  # Teleport away after each hit so the fight moves around the block: burst where they were, stagger where they land.
  city.hero.fx.impact(villain.position,.8)
@@ -426,7 +430,6 @@ func villain_hit(kind):
   villain.player.play("Hit")
   villain.player.queue("Hover" if v.hover>0 and villain.player.has_animation("Hover") else "Idle")
  villain_timer=2.0
- return true
 
 # Echo can close an unclaimed property request; never steal a carried objective.
 func resolve_partner_property(who):
@@ -541,6 +544,10 @@ func use(hero):
      city.game.notify("Found it! Return the bag to the student.")
     2:
      finish("success","Bag returned. A small win for the neighborhood.")
+
+func car_hit(at):
+ if active=="robbery" and stage==0 and robber.position.distance_to(at)<2.6:robbery_down()
+ elif active=="villain" and villain and villain.position.distance_to(at)<3.2:damage_villain(3)
 
 func hit(kind):
  if active=="villain" and villain_hit(kind):return

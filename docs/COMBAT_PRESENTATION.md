@@ -1,0 +1,2 @@
+# Encounter presentation pass
+The existing fictional robot encounters now show color-coded states and readable health, short contact flashes, and a cosmetic combo variety tag. Existing hit timings, damage, enemy movement, recovery, saves and input are unchanged. No new violence simulations, boss mechanics, animations or models. No changes to Claude's movement/physics files. Verification assertions for combo variety added; runtime tests pending.

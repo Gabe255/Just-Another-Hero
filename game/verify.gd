@@ -145,6 +145,26 @@ func run(game):
  check(g.block.carried!=null and g.block.carried.position.y>2,"lift parked car")
  await tap("use")
  check(g.block.carried==null,"lower parked car")
+ await frames(40)
+ check(g.block.thrown==null and absf(g.block.parked[1].position.y-.53)<.2,"car settles on the street")
+ h.position=g.block.parked[1].position+Vector3(-2,-.4,0)
+ await frames(3)
+ await tap("use")
+ h.pivot.rotation=Vector3(.1,0,0)
+ var from=h.position
+ await tap("strike")
+ await frames(90)
+ check(g.block.carried==null and g.block.thrown==null and g.block.parked[1].position.distance_to(from)>9,"strike throws the car")
+ g.controls.use_on_fly(true)
+ check(g.controls.hint("use")!=g.controls.hint("descend") and InputMap.action_get_events("use").size()==3,"face button talks while a prompt is up")
+ g.controls.use_on_fly(false)
+ g.dialog("JORDAN",["You: One.","Jordan: Two."],["Okay"],func(_i,_a):g.menu(""))
+ check(g.talk.visible and not g.panel.visible and g.talk.who=="YOU","conversation uses the speech box")
+ for i in 4:g.confirm()
+ check(g.page=="" and not g.talk.visible,"speech box advances and closes without a pointless choice")
+ h.position=Vector3(0,.05,24)
+ h.velocity=Vector3.ZERO
+ await frames(4)
  await tap("fly")
  Input.action_press("jump")
  await frames(35)
@@ -223,6 +243,8 @@ func motion_checks():
  g.start(0)
  var h=g.hero
  await frames(10)
+ g.controls.pad=-1
+ g.show_touch()
  if g.stick_ui:
   var press=InputEventScreenTouch.new()
   press.position=g.touch_buttons.boost.position
@@ -248,10 +270,15 @@ func motion_checks():
  drag(2,Vector2(730,310),Vector2(50,0))
  await frames(2)
  var first=h.pivot.rotation.y
- check(first<0 and first>-.102 and h.visual.gait=="Walk","simultaneous walk and filtered camera")
+ check(first<0 and first>-.2176 and h.visual.gait=="Walk","simultaneous walk and filtered camera")
  await frames(10)
- check(abs(h.pivot.rotation.y+.102)<.001,"drag distance conserved")
+ check(abs(h.pivot.rotation.y+.2175)<.001,"drag distance conserved")
  finger(2,Vector2(730,310),false)
+ # iPad: negative finger ids, and the web build reports relative motion measured from the other finger.
+ finger(-9,Vector2(700,300),true)
+ drag(-9,Vector2(700,300),Vector2(574,-170))
+ check(g.controls.look.is_zero_approx() and g.controls.touch.length()>.1,"a still camera finger never jumps toward the stick")
+ finger(-9,Vector2(700,300),false)
  finger(0,Vector2(126,470),false)
  var mouse=InputEventMouseButton.new()
  mouse.device=InputEvent.DEVICE_ID_EMULATION
@@ -700,6 +727,7 @@ func city_checks():
  c.use()
  var money=c.data.money
  check(g.page=="city" and g.options[0].begins_with("Nova Cola"),"checkout opens the shop menu")
+ for i in g.talk.pages.size()*2-1:g.confirm()
  await button(JOY_BUTTON_A)
  check(c.data.money==money-3 and int(c.data.items.get("cola",0))>=1,"controller buys an item")
  g.menu("")
@@ -772,6 +800,8 @@ func city_checks():
  g.landed(h.position+Vector3(0,1,-2),"Jab")
  g.landed(h.position+Vector3(0,1,-2),"Cross")
  check(g.combo==2 and g.combo_label.visible and g.combo_label.text=="2","hits count the combo")
+ g.landed(h.position+Vector3(0,1,-2),"Blast")
+ check(g.combo_moves.size()==3 and g.combo_sub.text=="STYLE / VARIETY","distinct fictional moves receive cosmetic style feedback")
  for i in 200:await frames(1)
  check(g.combo==0 and not g.combo_label.visible,"combo times out")
 
@@ -791,8 +821,25 @@ func intro_checks():
   g.chapter.use()
   g.choose()
   check(g.chapter.stage==3 and g.chapter.target()==g.chapter.STATIONS[which],"origin-specific university assignment")
+  g.hero.position=g.chapter.target()
+  g.chapter.use()
+  g.choose()
+  check(g.chapter.lab_active and g.chapter.stage==7 and g.hero.bounds==g.cutscene.LAB,"walkable origin lab")
+  g.hero.position=g.chapter.target()
+  g.chapter.use()
+  g.choose()
+  check(g.chapter.stage==8,"fictional lab notes advance assignment")
   g.chapter.cleanup()
+  check(not g.chapter.lab_active and g.hero.bounds==Vector3.ZERO,"lab cleanup restores outdoor bounds")
   g.menu("select")
+  g.chapter.practice_pending=true
+  g.chapter.after_origin(which)
+  check(g.chapter.active and g.chapter.stage==4 and not g.hero.civilian,"origin practice starts with hero suit")
+  g.hero.position=g.chapter.target()
+  g.chapter.tick(.016)
+  check(g.chapter.stage==5,"practice marker advances to flight prompt")
+  g.chapter.end_practice()
+  check(g.page=="" and not g.chapter.active and g.incident!=null,"practice hands off to first patrol")
  for which in [0,1]:
   g.page="cutscene"
   g.cutscene.play(which)
@@ -812,6 +859,18 @@ func intro_checks():
   g._input(press)
   await frames(3)
   check(g.page=="" and g.incident and not g.cutscene.layer.visible and g.city.inside.place=="" and g.hero.visible and g.get_viewport().get_camera_3d()==g.hero.camera and g.hero.origin==which,"second press skips into gameplay (origin %d)"%which)
+ # Isolated story progression assertions on the test profile.
+ g.incident.info.closed=true
+ g.city.events.clear()
+ g.hero.change_outfit(false)
+ g.city.data.story={"ink_case":4,"ink_cues":0}
+ for i in 2:
+  g.hero.position=g.story.target()
+  check(g.story.inspect() and g.story.cue_index()==i+1,"rehearsal cue advances once")
+ g.hero.position=g.story.target()
+ check(g.story.inspect() and g.story.scene_playing,"final cue opens reveal cinematic")
+ for i in 3:g.story.advance()
+ check(g.story.stage()==5 and g.page=="" and not g.story.scene_playing,"reveal restores gameplay and saves completion")
 
 func pose_checks():
  g.start(0)

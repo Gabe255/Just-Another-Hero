@@ -29,6 +29,7 @@ var hit_at=Vector2.ZERO
 var active=true
 var follow_up=""
 var expires=0.0
+var crime=false # crimes get a red alert pin, the story gets the gold diamond
 
 func _ready():
  mouse_filter=MOUSE_FILTER_IGNORE
@@ -86,7 +87,11 @@ func update_state(game,objective,point,show_pin,dt):
  goal=objective
  title="FIRST PATROL"
  if game.incident==null:title="CHAPTER ONE" # civilian prologue runs before the patrol exists
- elif game.incident.info.closed:title="CITYWATCH"
+ elif game.incident.info.closed:
+  title="PATROL"
+  if game.story.tracking():title="STORY"
+  if game.city.events.active!="":title="CRIME ALERT" if game.city.events.active in ["robbery","villain"] else "EMERGENCY"
+ crime=game.crime and game.incident!=null
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""
  navigate(h,point,show_pin)
@@ -151,7 +156,7 @@ func _draw():
  if goal!="":
   var w=clampf(BODY.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+29,194,369)
   slant(20,94,w,33,Color("080f23ed"))
-  slant(23,79,124,20,GOLD,6)
+  slant(23,79,124,20,RED if crime else GOLD,6)
   type_line(HEAD,35,94,title,13,INK,108)
   if meters!="":
    slant(150,79,62,20,INK,6)
@@ -159,16 +164,23 @@ func _draw():
   type_line(BODY,34,117,goal,16,Color.WHITE,w-21)
  if opacity>0:
   var p=pin+Vector2.UP*2*sin(clock*3)
-  diamond(p+Vector2.DOWN*2,18,Color(INK,opacity))
-  diamond(p,15,Color(GOLD,opacity))
-  diamond(p,10,Color(INK,opacity))
-  diamond(p,5,Color(GOLD,opacity))
+  var tint=RED if crime else GOLD
+  if crime:
+   draw_arc(p,21+7*fposmod(clock,1.0),0,TAU,28,Color(RED,opacity*(1-fposmod(clock,1.0))),3,true)
+   draw_circle(p,19,Color(INK,opacity))
+   draw_circle(p,16,Color(RED,opacity))
+   draw_string(HEAD,p+Vector2(-5,9),"!",HORIZONTAL_ALIGNMENT_LEFT,-1,25,Color(Color.WHITE,opacity))
+  else:
+   diamond(p+Vector2.DOWN*2,18,Color(INK,opacity))
+   diamond(p,15,Color(GOLD,opacity))
+   diamond(p,10,Color(INK,opacity))
+   diamond(p,5,Color(GOLD,opacity))
   if arrow!=Vector2.ZERO:
    var side=arrow.orthogonal()*7
    var tip=p+arrow*30
    var tri=PackedVector2Array([tip,p+arrow*19+side,p+arrow*19-side,tip])
    draw_polyline(tri,Color(INK,opacity),4,true)
-   draw_colored_polygon(tri.slice(0,3),Color(GOLD,opacity))
+   draw_colored_polygon(tri.slice(0,3),Color(tint,opacity))
  if boss!="":
   var x=view.x*.5-134
   slant(x,15,260,49,INK,14)

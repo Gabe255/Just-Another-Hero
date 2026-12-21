@@ -25,8 +25,17 @@ var waiting=""
 var timer=0.0
 var touch_ui=Node2D.new()
 var stick_ui
-var finger=-1
-var camera_finger=-1
+# null = free. iOS finger ids can be any number, even negative.
+var finger=null
+var camera_finger=null
+var camera_at=Vector2.ZERO
+var talk=preload("res://talk.gd").new()
+var skin="talk" # which face the menus wear: talk (speech box), phone, pause
+var dim=ColorRect.new()
+var deco=[]
+var icons=[]
+var phone_bar
+var crime=false
 var rise_label
 var flight_label
 var anchor=Vector2.ZERO
@@ -52,8 +61,10 @@ var tutorial=preload("res://tutorial.gd").new()
 var speed_lines=preload("res://speed_lines.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
+var story=preload("res://story_case.gd").new()
 var combo=0
 var combo_time=0.0
+var combo_moves=[]
 var combo_label
 var banner
 var reticle
@@ -96,6 +107,13 @@ func _ready():
  city.setup(self)
  city.load_state(profile.data.get("city",{}))
  hero.attack.connect(city.events.hit)
+ block.grazed.connect(car_hit)
+ block.crashed.connect(func(at,speed):
+  car_hit(at)
+  if speed<9:return
+  sfx.play("boom")
+  hero.fx.impact(at,2.6)
+  hero.shake=.9)
  hero.foes=foes
  add_child(portrait)
  portrait.position=Vector3(-.95,1.08,18.85)
@@ -155,10 +173,19 @@ func _ready():
  add_child(sfx)
  hero.cue.connect(func(sound):sfx.play(sound))
  tutorial.setup(self)
- cutscene.finished.connect(func():start(cutscene.origin))
+ cutscene.finished.connect(func():chapter.after_origin(cutscene.origin))
  add_child(chapter)
  chapter.setup(self)
+ add_child(story)
+ story.setup(self)
  hud.add_child(touch_ui)
+ hud.add_child(talk)
+ talk.setup(self)
+ hud.add_child(dim)
+ dim.color=Color("04071699")
+ dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+ dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ dim.hide()
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -173,17 +200,25 @@ func _ready():
  style.shadow_size=10
  style.shadow_offset=Vector2(6,8)
  panel.add_theme_stylebox_override("panel",style)
- plate(panel,Vector2(3,12),Vector2(7,544),"55edff","55edff",0,3)
+ deco.append(plate(panel,Vector2(3,12),Vector2(7,544),"55edff","55edff",0,3))
  title=label(panel,Vector2(32,20),27,"63efff")
  title.add_theme_font_override("font",visor.HEAD)
- plate(panel,Vector2(32,92),Vector2(448,2),"385172","55edff",0,1)
+ deco.append(plate(panel,Vector2(32,92),Vector2(448,2),"385172","55edff",0,1))
  for i in 5:
   var hatch=plate(panel,Vector2(408+i*14,31),Vector2(8,26),"2b456e" if i<4 else "55edff","55edff",0,0)
   hatch.get_theme_stylebox("panel").skew=Vector2(.34,0)
+  deco.append(hatch)
  sel_bar=plate(panel,Vector2(20,104),Vector2(458,36),"ffda45","ffda45",0,1)
  sel_bar.get_theme_stylebox("panel").skew=Vector2(.21,0)
  sel_bar.position.x=28
+ phone_bar=label(panel,Vector2(40,20),14,"10131f")
+ phone_bar.custom_minimum_size.x=364
  for i in 10:
+  var icon=plate(panel,Vector2(32,107+i*40),Vector2(30,30),["34c759","2f7bff","ff9500","ff4d5e","8e5cff","00b8a9","5d6b8a"][i%7],"ffffff",0,9)
+  var letter=label(icon,Vector2(0,4),16)
+  letter.custom_minimum_size.x=30
+  letter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  icons.append(icon)
   rows.append(label(panel,Vector2(36,110+i*40),19))
  reading=label(panel,Vector2(36,170),17,"cfe0ff")
  reading.size.x=438
@@ -219,6 +254,8 @@ func label(parent,p,size,color="ffffff"):
 
 var impact_id=0
 func landed(_at,_move):
+ if combo_time<=0:combo_moves.clear()
+ if _move not in combo_moves:combo_moves.append(_move)
  hero.combat.confirm(_move)
  var heavy=_move in ["Launcher","Blast","Pulse","Counter","Comet","Parry"]
  var effects=hero.controls.cfg.get("effects",true)
@@ -242,6 +279,7 @@ func landed(_at,_move):
   combo_label.scale=Vector2.ONE*1.45
   combo_label.show()
   combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
+  if combo_moves.size()>=3:combo_sub.text="STYLE / VARIETY"
   if _move in ["Pulse","Counter","Comet","Launcher"]:combo_sub.text=_move.to_upper()
   combo_sub.show()
 
@@ -281,6 +319,7 @@ func tick_combo(dt):
  combo_sub.modulate.a=combo_label.modulate.a
  if combo_time<=0:
   combo=0
+  combo_moves.clear()
   combo_label.hide()
   combo_sub.hide()
 
@@ -315,10 +354,11 @@ func update_hud(goal,prompt,point,show_pin):
  if touch_buttons.has("descend"):
   touch_buttons.descend.visible=hero.flying and not hero.civilian
   touch_buttons.use.visible=prompt!=""
- var area=city.inside.PLACES[city.inside.place][0] if city.inside.place!="" else block.districts.zone(hero.position)
+ var area="UNIVERSITY LAB" if chapter.lab_active else (city.inside.PLACES[city.inside.place][0] if city.inside.place!="" else block.districts.zone(hero.position))
  if area!=zone_name:
   hud_time=4
   zone_name=area
+ controls.use_on_fly(prompt!="" and not hero.flying)
  visor.update_state(self,goal,point,show_pin,dt)
  var lock_at=hero.lock+Vector3.UP*(1.1 if hero.lock.y<.5 else 0.0) # chest of people, center of drones
  reticle.visible=hero.lock_time>0 and not hero.camera.is_position_behind(lock_at)
@@ -431,6 +471,8 @@ func leave_interior():
 
 func start(origin,resume=false):
  if chapter.active:chapter.cleanup()
+ story.ink.hide()
+ chapter.practice_pending=false
  leave_interior()
  city.events.clear()
  city.hero_network.reset_dispatch()
@@ -458,6 +500,8 @@ func start(origin,resume=false):
    hero.shake=1.12
    if hero.combat.move in ["Launcher","Pulse","Comet","Counter"]:hero.finish_punch=.32)
  combo=0
+ combo_time=0.0
+ combo_moves.clear()
  hud_time=6.0
  hint_time=12.0
  incident.checkpoint.connect(save)
@@ -495,16 +539,19 @@ func menu(next):
  index=0
  options=[]
  panel.visible=page!=""
- touch_ui.visible=not panel.visible
+ talk.hide()
+ touch_ui.visible=not panel.visible and controls.pad<0
  hud_layer.visible=not panel.visible
- hints.visible=touch_ui.get_child_count()==0
+ hints.visible=touch_ui.get_child_count()==0 or controls.pad>=0
+ if page!="city":skin="phone" if page in ["phone","messages"] else ("talk" if page=="" else "pause")
+ dress_panel()
  controls.touch=Vector2.ZERO
  set_touch_boost(false)
  controls.mouse_strike=false
  hero.camera_lag=Vector2.ZERO
  if stick_ui:stick_ui.place(Vector2.ZERO,Vector2.ZERO,false)
- finger=-1
- camera_finger=-1
+ finger=null
+ camera_finger=null
  controls.look=Vector2.ZERO
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="" and touch_ui.get_child_count()==0 else Input.MOUSE_MODE_VISIBLE
  match page:
@@ -527,7 +574,7 @@ func menu(next):
    title.text="CITYWATCH"
    options=[] if incident.info.closed else ["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
-   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Back to patrol"]
+   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Story journal","Back to patrol"]
   "city":
    options=dialog_opts
   "messages":
@@ -551,6 +598,7 @@ func menu(next):
 
 func draw_menu():
  reading.hide()
+ phone_bar.text=city.time_text()+"                                            5G   ▂▄▆█"
  legend.visible=page=="pause" and touch_buttons.size()>0
  var wide=0.0
  for line in title.text.split("\n"):wide=maxf(wide,visor.HEAD.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x)
@@ -558,7 +606,8 @@ func draw_menu():
  for i in rows.size():
   var l=rows[i]
   l.text=""
-  l.modulate=Color("c4d5ef")
+  l.modulate=Color("2a4a94") if skin=="phone" else Color("c4d5ef")
+  l.position.x=36
   l.add_theme_font_size_override("font_size",17)
   if i>=options.size():continue
   var a=options[i]
@@ -571,6 +620,11 @@ func draw_menu():
   l.text=NAMES.get(a,a.capitalize() if page=="assist" and a in FLAGS else a)+suffix
   l.add_theme_font_size_override("font_size",17 if l.text.length()>38 else (24 if a.begins_with("▶") else 19))
   l.modulate=Color("090f22") if index==i else Color.WHITE
+  if skin=="phone":
+   l.modulate=Color.WHITE if index==i else Color("10131f")
+   l.position.x=74
+   icons[i].show()
+   icons[i].get_child(0).text=l.text.left(1)
   l.add_theme_constant_override("outline_size",0)
  sel_bar.visible=index<options.size()
  sel_bar.position.y=104+index*40
@@ -593,9 +647,7 @@ func draw_menu():
   rows[9].text=profile.error
  if page=="phone":
   rows[8].text=city.time_text()+"    /    HERO RANK %d    /    %d XP"%[1+int(profile.data.get("xp",0))/300,int(profile.data.get("xp",0))]
-  rows[8].modulate=Color("63efff")
   rows[9].text=zone_name
-  rows[9].modulate=Color("cfe0ff")
  if page=="messages" or page=="city":
   reading.position.y=116+options.size()*40
   reading.text=("\n" if dialog_lines.size()>3 or options.size()>5 else "\n\n").join(dialog_lines)
@@ -616,6 +668,10 @@ func draw_menu():
   rows[4].text="WESTBROOK NEWS    /    Theft stopped"
   rows[5].text="Medics have taken over at the crossing."
   rows[7].text="Jordan   /   Dinner’s cold. You did good."
+
+func confirm():
+ if talk.visible:talk.press()
+ else:choose()
 
 func choose():
  var a=options[index]
@@ -649,6 +705,7 @@ func choose():
    elif a.begins_with("Bag"):city.bag_menu()
    elif a=="Westbrook News":city.incident_archive()
    elif a=="HeroLink":city.hero_link()
+   elif a=="Story journal":story.journal()
    else:menu("")
   "city":dialog_cb.call(index,a)
   "messages":menu("phone")
@@ -690,8 +747,48 @@ func dialog(t,lines,opts,cb):
  title.text=t
  dialog_lines=lines
  draw_menu()
+ if skin=="talk":
+  panel.hide()
+  dim.hide()
+  talk.open()
+  talk.show()
 
 var dialog_opts=[]
+
+# Real buttons in hand: hide the thumb controls. Any touch brings them back.
+func show_touch():
+ if touch_ui.get_child_count()==0:return
+ touch_ui.visible=page=="" and controls.pad<0
+ hints.visible=controls.pad>=0
+
+# Phone = light handset on the right. Pause and settings = dark comic panel over a dimmed street.
+func dress_panel():
+ var phone=skin=="phone"
+ var st=panel.get_theme_stylebox("panel")
+ st.bg_color=Color("f2f5ff" if phone else "0b1330f4")
+ st.border_color=Color("05081a")
+ st.set_border_width_all(13 if phone else 3)
+ if not phone:st.border_width_left=10
+ st.set_corner_radius_all(52 if phone else 6)
+ panel.size=Vector2(444 if phone else 512,568)
+ panel.position=Vector2(screen().x-panel.size.x-64 if phone else 48.0,40+(screen().y-648)*.5)
+ for n in deco:n.visible=not phone
+ for n in icons:n.hide()
+ phone_bar.visible=phone
+ title.position=Vector2(40,48) if phone else Vector2(32,20)
+ title.add_theme_color_override("font_color",Color("10131f" if phone else "63efff"))
+ title.add_theme_constant_override("outline_size",0 if phone else 4)
+ sel_bar.get_theme_stylebox("panel").bg_color=Color("2f7bff" if phone else "ffda45")
+ sel_bar.get_theme_stylebox("panel").skew.x=0.0 if phone else .21
+ sel_bar.get_theme_stylebox("panel").set_corner_radius_all(12 if phone else 1)
+ sel_bar.size.x=404 if phone else 458
+ sel_bar.position.x=20 if phone else 28
+ reading.add_theme_color_override("font_color",Color("2a3350" if phone else "cfe0ff"))
+ reading.position.x=40 if phone else 36
+ reading.size.x=364 if phone else 438
+ footer.position.x=40 if phone else 32
+ footer.add_theme_color_override("font_color",Color("6b7898" if phone else "a8bcdf"))
+ dim.visible=page in ["pause","settings","assist","bind","more"] or page=="city" and skin=="pause"
 var zone_name=""
 func change_outfit(private=false):
  set_touch_boost(false)
@@ -712,6 +809,10 @@ var from_title=true
 func _input(e):
  if not is_node_ready():return
  controls.detect(e)
+ show_touch()
+ if page=="story_scene":
+  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
+  return
  if page=="cutscene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):cutscene.press()
   return
@@ -721,24 +822,31 @@ func _input(e):
   controls.mouse_strike=true
  if e is InputEventScreenTouch and page=="":
   var p=e.position
-  if e.pressed and p.x>=510 and p.y>80 and not on_button(p) and (touch_buttons.size()>0 or p.x<805 or p.y<310) and camera_finger<0:
-   camera_finger=e.index
-  elif not e.pressed and camera_finger==e.index:camera_finger=-1
-  if e.pressed and p.x<510 and finger<0:
+  if e.pressed and finger==null and p.x<screen().x*.44:
    finger=e.index
    anchor=p
    if stick_ui:stick_ui.place(p,Vector2.ZERO,true)
+  elif e.pressed and camera_finger==null and p.y>80 and not on_button(p) and (touch_buttons.size()>0 or p.x<805 or p.y<310):
+   camera_finger=e.index
+   camera_at=p
+  elif not e.pressed and camera_finger==e.index:camera_finger=null
   elif not e.pressed and finger==e.index:
-   finger=-1
+   finger=null
    controls.touch=Vector2.ZERO
    if stick_ui:stick_ui.place(anchor,controls.touch,false)
  if e is InputEventScreenDrag and page=="":
   if e.index==finger:
    var offset=e.position-anchor
+   if offset.length()>82: # the stick base trails the thumb, so reversing direction is instant
+    anchor=e.position-offset.normalized()*82
+    offset=e.position-anchor
    var amount=smoothstep(6,82,offset.length())
    controls.touch=offset.normalized()*amount
    if stick_ui:stick_ui.place(anchor,controls.touch,true)
-  elif e.index==camera_finger:controls.look+=e.relative*Vector2(.68,.48)
+  elif e.index==camera_finger:
+   # Not e.relative: the web build measures it from whichever finger moved last, which yanked the view toward the stick.
+   controls.look+=(e.position-camera_at)*Vector2(1.45,1.05)
+   camera_at=e.position
  if waiting!="":
   if (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo():
    controls.rebind(waiting,e)
@@ -760,7 +868,10 @@ func _input(e):
   return
  if e is InputEventMouseButton and e.pressed and e.button_index==1:
   var p=e.position-panel.position
-  if p.x>0 and p.x<498 and p.y>=105 and p.y<105+options.size()*40:
+  if talk.visible:
+   talk.press(e.position)
+   return
+  if p.x>0 and p.x<panel.size.x and p.y>=105 and p.y<105+options.size()*40:
    index=int((p.y-105)/40)
    choose()
   return
@@ -768,9 +879,9 @@ func _input(e):
  if key and e.physical_keycode in [KEY_W,KEY_S]:
   index=wrapi(index+(1 if e.physical_keycode==KEY_S else -1),0,options.size())
   draw_menu()
- elif key and e.physical_keycode==KEY_E:choose()
+ elif key and e.physical_keycode==KEY_E:confirm()
  elif (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_B) or e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or e.is_action_pressed("phone"):back()
- elif e.is_action_pressed("ui_accept") or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_A):choose()
+ elif e.is_action_pressed("ui_accept") or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_A):confirm()
  elif e.is_action_pressed("ui_down") or e.is_action_pressed("ui_up"):
   index=wrapi(index+(1 if e.is_action_pressed("ui_down") else -1),0,options.size())
   draw_menu()
@@ -785,6 +896,8 @@ func _physics_process(dt):
  hero.carrying=block.carried!=null or city.events.hands_full()
  hero.step(dt)
  if chapter.active:
+  sfx.set_music(false,dt)
+  sfx.set_speed(hero.velocity.length())
   chapter.tick(dt)
   return
  tutorial.tick(dt)
@@ -801,10 +914,13 @@ func _physics_process(dt):
    rise_label.queue_redraw()
    flight_label.queue_redraw()
  city.tick(dt,incident.info.closed)
+ story.tick(dt)
  tick_combo(dt)
- var city_used=city.prompt!="" and Input.is_action_just_pressed("use") and city.use()
+ var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
+ var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and city.use())
  if page!="":return
  if not city_used and not hero.carrying and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()
+ block.fly_car(dt,hero)
  block.tick(dt,not incident.info.closed)
  var was=incident.info.closed
  incident.tick(dt)
@@ -818,16 +934,21 @@ func _physics_process(dt):
  elif incident.info.closed and city.inside.place=="":goal="Patrol Westbrook   /   next call in %ds"%ceili(maxf(city.events.cool,1))
  if hero.civilian and incident.info.hp.max()>0:goal="Suit up at the booth"
  var car_prompt="" if city_used or city.events.hands_full() else block.lift(hero,not hero.civilian and not block.at_booth(hero) and (incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3))
+ if incident.info.closed and city.events.active=="" and story.tracking():goal=story.objective()
  car_prompt=car_prompt.trim_prefix("Use   /   ")
  if block.at_booth(hero) and not hero.carrying:car_prompt="Suit up" if hero.civilian else "Change into streetwear"
  if city.prompt!="":car_prompt=city.prompt
  if not incident.info.rescued and hero.position.distance_to(incident.courier.position)<3:car_prompt="Free the courier"
  if city.events.hands_full() and city.prompt=="":car_prompt=""
+ if story.prompt()!="":car_prompt=story.prompt()
  var target=incident.courier.global_position+Vector3.UP*2.8
  if incident.info.hp.max()>0 and hero.position.distance_to(target)>15:target=Vector3(0,3,-13)
  var show_pin=not incident.info.closed and (not incident.info.rescued or incident.info.hp.max()>0)
  if incident.info.closed and city.events.active!="":
   target=city.events.marker()
+  show_pin=true
+ elif incident.info.closed and story.tracking():
+  target=story.target()+Vector3.UP
   show_pin=true
  if city.inside.place!="":show_pin=false
  if incident.info.rescued and incident.info.hp.max()>0:
@@ -837,7 +958,9 @@ func _physics_process(dt):
   show_pin=true
  if city.inside.place!="":goal=""
  if not incident.info.closed and incident.info.hp.max()==0 and incident.info.rescued:show_pin=false
+ crime=city.inside.place=="" and (not incident.info.closed or city.events.active!="")
  update_hud(goal,car_prompt,target,show_pin)
+ if hero.at_edge and timer<=0:notify("Westbrook city limits. Nothing out there yet.")
  var c=controls
  if hero.civilian:
   hints.text="%s Jump    %s Sprint    %s Assist / change    %s Phone    %s Pause" % [c.hint("jump"),c.hint("boost"),c.hint("use"),c.hint("phone"),c.hint("pause")]
@@ -860,7 +983,7 @@ func screen():return get_viewport().get_visible_rect().size
 # Stretch aspect is "expand": layout is authored at 1152x648; bottom/right pieces follow the real edges.
 func fit():
  var extra=screen()-Vector2(1152,648)
- panel.position.y=40+extra.y*.5
+ dress_panel()
  for action in touch_buttons:
   var base=TOUCH[action][1]
   touch_buttons[action].position=base+Vector2(extra.x,extra.y if base.y>200 else 0.0)
@@ -875,6 +998,13 @@ func fit():
  banner.custom_minimum_size.x=screen().x
  banner_sub.custom_minimum_size.x=screen().x
  cutscene.fit(screen())
+
+# A thrown car takes out drones, robbers and villains it reaches. Bystanders are never hurt.
+func car_hit(at):
+ if incident and not incident.info.closed:
+  for i in incident.drones.size():
+   if incident.info.hp[i]>0 and incident.drones[i].position.distance_to(at)<2.6:incident.damage(i,4)
+ city.events.car_hit(at)
 
 func foes():
  var out=[]

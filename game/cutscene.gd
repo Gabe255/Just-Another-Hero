@@ -31,6 +31,7 @@ var core_light
 var suit
 var shake=0.0
 var flash_at=-9.0
+var transition=ColorRect.new()
 
 func setup(g):
  game=g
@@ -75,7 +76,7 @@ func setup(g):
  title_card=g.label(layer,Vector2(0,232),78,"ffe14a")
  title_card.text="JUST ANOTHER HERO"
  title_sub=g.label(layer,Vector2(0,330),20,"ffffff")
- title_sub.text="EPISODE 1   /   FIRST SHIFT"
+ title_sub.text="CHAPTER 1   /   JUST A REGULAR TUESDAY"
  for l in [title_card,title_sub]:
   l.custom_minimum_size.x=1152
   l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -93,6 +94,10 @@ func setup(g):
  layer.add_child(flash)
  flash.size=Vector2(1152,648)
  flash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ layer.add_child(transition)
+ transition.size=Vector2(1152,648)
+ transition.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ transition.color=Color(0,0,0,0)
  set_process(false)
 
 func play(which):
@@ -125,6 +130,8 @@ func next_shot():
   stop()
   return
  var s=shots[shot]
+ shake=0.0
+ transition.color=Color(0,0,0,1)
  caption_box.hide()
  subtitle.text=""
  title_card.hide()
@@ -148,9 +155,11 @@ func stop():
 func _process(dt):
  dt=minf(dt,.05)
  t+=dt
+ game.sfx.set_music(false,dt)
  armed=maxf(0,armed-dt)
  skip_hint.text="TAP AGAIN TO SKIP ALL  ▶▶" if armed>0 else "Tap: next  ▶     Double-tap: skip  ▶▶"
  var s=shots[shot]
+ transition.color=Color(0,0,0,maxf(1.0-smoothstep(0,.25,t),smoothstep(s.len-.2,s.len,t)))
  var k=smoothstep(0,s.len,t)
  var c=s.cam
  cam.position=c[0].lerp(c[2],k)
@@ -543,6 +552,20 @@ func apartment_enter():
 func apartment_tick(dt,tt):
  game.city.inside.tick(dt)
  if origin==0:hero.position.y=.15+.02*sin(tt*2)
+ # Alternate restrained conversational gestures on the existing approved rigs.
+ var hero_talking=(tt>=3.2 and tt<5.6) or tt>=8.0
+ var gesture=.5+.5*sin(tt*4.0)
+ if hero_talking:
+  hero.visual.bend("UpperArm.R",-.24-.30*gesture)
+  hero.visual.bend("ForeArm.R",-.65-.25*gesture)
+ for n in game.city.inside.people:
+  if n.id=="Jordan" and not hero_talking:
+   n.visual.bend("UpperArm.L",-.28-.2*gesture)
+   n.visual.bend("ForeArm.L",-.65)
+ if shot==4 and tt>=5.6 and tt<8.0:
+  var a=game.city.inside.ORIGIN
+  cam.position=a+Vector3(3.3,1.65,3.1)
+  cam.look_at(a+Vector3(1.5,1.1,4.3))
 
 func phone_enter():phone.show()
 
@@ -569,3 +592,4 @@ func fit(size):
  phone.position.x=760+extra.x
  skip_hint.position=Vector2(900,600)+extra
  flash.size=size
+ transition.size=size

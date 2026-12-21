@@ -1,0 +1,3 @@
+# Playable origin labs and phone dashboard
+
+The two university assignments now open the corresponding existing 3D lab as a walkable area before the original origin cinematic. Read project notes, walk to a second assignment point and review the fictional project. Geometry reused; collision shell and cleanup are scoped to the temporary lab. Existing powered/armored origin scenes remain intact. Phone dashboard retains accessible list navigation and adds selected app details, time/day/reputation/cash context. Apartment cinematic uses modest existing-rig gestures and a short alternate shot. No new model or movement physics changes. Runtime testing still required, particularly lab camera clearance, interaction paths and touch layout.

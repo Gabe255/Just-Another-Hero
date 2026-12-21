@@ -156,24 +156,57 @@ func build():
  districts.build(self)
  add_child(districts)
 
+# Carry a parked car anywhere, then throw it (Strike) or set it down (Use). Thrown cars only ever hurt foes.
+var thrown=null
+var thrown_v=Vector3.ZERO
+signal crashed(at,speed)
+signal grazed(at)
+
 func lift(hero,available):
  if carried:
   carried.position=hero.position+Vector3.UP*2.7
-  if available and Input.is_action_just_pressed("use"):
-   var landing=hero.position+Vector3.FORWARD.rotated(Vector3.UP,hero.pivot.rotation.y)*3.6
-   if not hero.is_on_floor() or abs(landing.x)>11 or abs(landing.z)>26 or abs(abs(landing.z)-8)<2.5 and abs(landing.x)<3:
-    return "Land on a clear stretch of street first"
-   landing.y=.53
-   carried.position=landing
+  var away=-hero.pivot.global_basis.z
+  if hero.toss or Input.is_action_just_pressed("use"):
+   thrown=carried
    carried=null
-   return "Car lowered"
-  return "Use   /   Lower car ahead on street"
- if available:
+   if hero.toss:thrown_v=(away+Vector3.UP*.3).normalized()*30+hero.velocity*.4
+   else:thrown_v=Vector3(away.x,0,away.z).normalized()*5+hero.velocity*.3
+   return ""
+  return "Set down   /   Strike to throw"
+ if available and thrown==null:
   for car in parked:
    if hero.position.distance_to(car.position)<3.3:
-    if Input.is_action_just_pressed("use"):carried=car
-    return "Use   /   Lift parked car"
+    if Input.is_action_just_pressed("use"):
+     if not car.has_meta("home"):car.set_meta("home",car.transform)
+     carried=car
+    return "Lift parked car"
  return ""
+
+func fly_car(dt,hero):
+ for car in parked: # the city tows it back once you're well away
+  if car!=carried and car!=thrown and car.has_meta("home") and car.position.distance_to(hero.position)>55 and car.get_meta("home").origin.distance_to(hero.position)>25:
+   car.transform=car.get_meta("home")
+   car.remove_meta("home")
+ if thrown==null:return
+ thrown_v.y-=22*dt
+ var from=thrown.position
+ var to=from+thrown_v*dt
+ grazed.emit(to)
+ var hit=hero.ray(from+Vector3.UP*.4,to+(to-from).normalized()*.9-Vector3.UP*(.55 if thrown_v.y<0 else 0.0))
+ if hit and hit.normal.y>.5:
+  thrown.position=hit.position+Vector3.UP*.53
+  thrown.rotation=Vector3(0,thrown.rotation.y,0)
+  crashed.emit(thrown.position,thrown_v.length())
+  thrown=null
+ elif hit: # bounce off walls, then drop
+  thrown_v=thrown_v.bounce(hit.normal)*.22
+  crashed.emit(hit.position,18.0)
+ else:
+  thrown.position=to
+  thrown.rotation.x=lerpf(thrown.rotation.x,-clampf(thrown_v.length()*.012,0,.4),dt*4)
+  if to.y<-6: # off the pier: it goes home
+   thrown.transform=thrown.get_meta("home")
+   thrown=null
 
 func tick(dt,alert):
  var red=district.advance(dt)

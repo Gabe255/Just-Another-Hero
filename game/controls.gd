@@ -19,6 +19,7 @@ const SONY=["Cross","Circle","Square","Triangle","Share","PS","Options","L3","R3
 
 func setup(settings):
  cfg=settings
+ swapped=false
  for a in bindings:
   if cfg.bindings.has(a): bindings[a]=cfg.bindings[a]
   if not InputMap.has_action(a): InputMap.add_action(a)
@@ -29,6 +30,7 @@ func setup(settings):
   if bindings[a][1]>=0:
    var j=InputEventJoypadButton.new()
    j.button_index=int(bindings[a][1])
+   j.device=-1
    InputMap.action_add_event(a,j)
  for a in ["left","right","forward","back","cam_l","cam_r","cam_u","cam_d"]:
   var i=["left","right","forward","back","cam_l","cam_r","cam_u","cam_d"].find(a)
@@ -36,6 +38,7 @@ func setup(settings):
   if i>=4:InputMap.action_erase_events(a)
   InputMap.action_set_deadzone(a,cfg.deadzone)
   var event=InputEventJoypadMotion.new()
+  event.device=-1
   event.axis=int(i/2)
   event.axis_value=1 if i%2 else -1
   InputMap.action_add_event(a,event)
@@ -63,11 +66,23 @@ func detect(e):
   pad=e.device
   var n=Input.get_joy_name(pad).to_lower()
   ps="sony" in n or "playstation" in n or "dual" in n or "ps5" in n or "ps4" in n
- elif e is InputEventKey or e is InputEventMouseButton: pad=-1
+ elif e is InputEventKey or e is InputEventMouseButton or e is InputEventScreenTouch: pad=-1
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: look+=e.relative
 
+# Y / Triangle talks, enters and picks up whenever there is something to use; otherwise it is flight.
+var swapped=false
+func use_on_fly(on):
+ if on==swapped:return
+ swapped=on
+ var j=InputEventJoypadButton.new()
+ j.button_index=int(bindings.fly[1])
+ j.device=-1
+ InputMap.action_erase_event("fly" if on else "use",j)
+ InputMap.action_add_event("use" if on else "fly",j)
+ for a in ["fly","use"]:Input.action_release(a)
+
 func hint(a):
- var i=int(bindings[a][1])
+ var i=int(bindings["fly" if a=="use" and swapped else a][1])
  if pad>=0:
   if i<0: return "LS"
   return (SONY if ps else GLYPHS)[i] if i<GLYPHS.size() else "Btn "+str(i)

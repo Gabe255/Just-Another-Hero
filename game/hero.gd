@@ -46,6 +46,8 @@ var shield
 var spawn=Vector3(0,0.05,15)
 # Centre of the playable area: the street, or an interior while inside one.
 var bounds=Vector3.ZERO
+var at_edge=false
+var toss=false
 var foes=func():return []
 var lunge_to=Vector3.ZERO
 var lunge_time=0.0
@@ -337,9 +339,11 @@ func step(dt):
  if landing>0 and is_on_floor():
   state="Landing"
   if dir.length()>.1:landing=maxf(0,landing-dt*3)
- if bounds==Vector3.ZERO and not flying: # invisible wall at the edge of the city ground (x -130..120 plus the bay, z -130..130)
-  position.x=clampf(position.x,-129,300)
-  position.z=clampf(position.z,-129,129)
+ at_edge=false
+ if bounds==Vector3.ZERO: # invisible wall at the edge of the city ground (x -130..120 plus the bay, z -130..130)
+  var inside=Vector3(clampf(position.x,-129,180),minf(position.y,140),clampf(position.z,-129,129))
+  at_edge=inside!=position
+  position=inside
  if position.y< -8 or (position-bounds).length()>(75 if bounds!=Vector3.ZERO else 230):
   reset()
   recovered.emit()
@@ -349,6 +353,7 @@ func step(dt):
  var request=""
  if Input.is_action_just_pressed("blast"): request="blast"
  elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
+ toss=carrying and request!=""
  controls.mouse_strike=false
  var busy=civilian or dash_time>0 or carrying
  var aerial=flying or (not is_on_floor() and state in ["Air","Glide","Jump"])
@@ -375,7 +380,8 @@ func step(dt):
  finish_punch=maxf(0,finish_punch-dt) if cfg.get("effects",true) else 0.
  var push=5.5*sin(PI*finish_punch/.32)
  camera.fov=lerpf(camera.fov,68+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
- arm.spring_length=lerpf(arm.spring_length,4.35+.7*pace,1-exp(-dt*7))
+ # Indoors the camera sits closer. After a wall squeezes it in, ease back out instead of popping.
+ arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace if bounds==Vector3.ZERO else 3.1,1-exp(-dt*7))
 
 # Pull the torso toward the target in three dimensions. Movement still goes through
 # move_and_slide, with a short braking phase to prevent overshooting during windup.
@@ -434,4 +440,5 @@ func track_lock(dt,look):
   return
  lock=near
  var to=lock-position
- if look.length()<.002:pivot.rotation.y=lerp_angle(pivot.rotation.y,atan2(-to.x,-to.z),1-exp(-dt*3.5))
+ var off=wrapf(atan2(-to.x,-to.z)-pivot.rotation.y,-PI,PI)
+ if look.length()<.002 and absf(off)>.55:pivot.rotation.y+=(off-signf(off)*.55)*(1-exp(-dt*3.5)) # only turn when the foe is leaving the view
