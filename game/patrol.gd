@@ -489,7 +489,6 @@ func menu(next):
    hero.visual.rotation.y=PI-.26
    hero.fx.clear()
    hero.shield.hide()
-   hero.cable.hide()
    portrait.make_current()
    options=["▶  PLAY   Powered Human","▶  PLAY   Armored Hero","Starting outfit","Settings"]
    if profile.data.origin>=0:options.push_front("▶  CONTINUE")

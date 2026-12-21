@@ -11,9 +11,6 @@ var camera=Camera3D.new()
 var visual=preload("res://avatar.gd").new()
 var civilian=false
 var carrying=false
-var hook=Vector3.ZERO
-var length_limit=0.0
-var cable
 var combat=preload("res://combat.gd").new()
 var fx=preload("res://power_fx.gd").new()
 var landing=0.0
@@ -82,12 +79,10 @@ func change_outfit(streetwear):
  civilian=streetwear
  visual.equip(visual.CIVILIAN if civilian else origin)
  flying=false
- length_limit=0
  combat.clear()
  fx.clear()
  guard=false
  shield.hide()
- cable.hide()
 
 func reset():
  lunge_time=0
@@ -112,8 +107,6 @@ func reset():
  velocity=Vector3.ZERO
  hp=100
  flying=false
- length_limit=0
- if cable:cable.hide()
  if shield:shield.hide()
  pivot.rotation=Vector3(-0.19,0,0)
  guard=false
@@ -176,7 +169,6 @@ func step(dt):
   shield.material_override.set_shader_parameter("phase",clock*1.55 if cfg.get("effects",true) else 0.0)
   shield.material_override.set_shader_parameter("counter",clampf(parry*5,0,1))
  if not civilian and Input.is_action_just_pressed("fly"):
-  length_limit=0
   flying=not flying
   if flying:
    cue.emit("takeoff")
@@ -203,8 +195,8 @@ func step(dt):
   # Fast initial push, longer stride into top speed.
   speed=lerpf(12,tuning.speed,smoothstep(4,13,horizontal.length()))
  if guard: speed*=0.48
- if grounded or flying or length_limit>0:fast_vault=false
- if dash_time<=0 and length_limit==0:
+ if grounded or flying:fast_vault=false
+ if dash_time<=0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)
   if dir.length()<0.1 and not grounded and not flying: accel=3
   if boost and horizontal.length()>10 and dir.dot(horizontal)>0 and (grounded or flying or assists.get("air steering",true)):
@@ -359,16 +351,10 @@ func step(dt):
   cue.emit("blast" if combat.move=="Blast" else "swing")
   attack.emit("blast" if combat.move=="Blast" else "strike")
  fx.tick(self,dt)
- cable.visible=length_limit>0
- if cable.visible:
-  var from=visual.hand("L")
-  cable.global_position=(from+hook)/2
-  cable.scale=Vector3(.045,.045,from.distance_to(hook))
-  cable.look_at(hook,Vector3.UP)
-  cable.material_override.albedo_color=Color("a7b7d1" if origin else "13edff")
  camera.h_offset=randf_range(-1,1)*shake*.09
  camera.v_offset=randf_range(-1,1)*shake*.09
  shake=move_toward(shake,0,dt*5)
+ camera.rotation.z=lerpf(camera.rotation.z,-wall_side*.09 if state=="WallRun" else 0.0,1-exp(-dt*6)) # tilt with the wall run
  var pace=smoothstep(7.0,24.0,horizontal.length())
  var rush=smoothstep(26.0,50.0,horizontal.length()) # extra punch only above sprint speed
  camera.fov=lerpf(camera.fov,68+10*pace+12*rush,1-exp(-dt*6))

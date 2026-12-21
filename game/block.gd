@@ -30,8 +30,6 @@ func box(parent,p,size,color,solid=false):
  return n
 
 func avatar(h):
- h.cable=box(self,Vector3.ZERO,Vector3.ONE,ICE)
- h.cable.hide()
  h.shield=MeshInstance3D.new()
  h.shield.mesh=QuadMesh.new()
  h.shield.mesh.size=Vector2(1.96,2.06)
