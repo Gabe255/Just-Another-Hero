@@ -252,7 +252,8 @@ func animate(h,dt,boost,carrying):
   var up_arm=lerpf(-1.05+.2*s,-.48 if s==-1 else .46,rise)
   if h.length_limit>0 and s==1:up_arm=-2.68
   thigh=lerpf(thigh,lerpf(up_leg,(-.44 if s==1 else .03)*(1-lean*.67)+drift,flight_mix),air_mix)
-  knee=lerpf(knee,lerpf(lerpf(.42,1.07,rise),.32+drift-lean*.14,flight_mix),air_mix)
+  var hover_knee=(.55 if s==-1 else .12)*(1-lean)+sin(h.clock*1.3+s*1.6)*.12 # relaxed hover: one knee bent, slow leg sway
+  knee=lerpf(knee,lerpf(lerpf(.42,1.07,rise),.32+drift-lean*.14+hover_knee,flight_mix),air_mix)
   shoulder=lerpf(shoulder,lerpf(up_arm,.24+drift if outfit==ARMORED else .39+drift,flight_mix),air_mix)
   elbow=lerpf(elbow,-.32+drift,air_mix)
   spread=lerpf(spread,.82 if glide else .27,air_mix)
