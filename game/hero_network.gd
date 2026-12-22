@@ -61,10 +61,18 @@ const SAVES={
  "Daybreak":"Up you get. I've got the next one.","Echo":"Heard you were losing. Loudly.","Overkill":"HEY! THAT'S MY FRIEND!",
  "Flashpoint":"Traffic was terrible. I'm kidding, I teleport.","Frostbite":"You owe me a race for this.","Astra":"Breathe. I have the sky, and them.",
  "Gold Standard":"No cameras. Just thought you could use a hand.","Rubberband":"Stretch break! For me. You rest."}
+const JOINS={
+ "Daybreak":"You looked busy. Mind some company?","Echo":"Heard this from three streets over.","Overkill":"TEAM-UP! Nobody told me there was a TEAM-UP!",
+ "Flashpoint":"I was in the neighborhood. I'm in every neighborhood.","Frostbite":"First one to knock out two wins.","Astra":"There were too many of them. I counted from up there.",
+ "Gold Standard":"Hold the applause until we're done.","Rubberband":"Room for one more? I can squeeze in."}
 const BYES=["You good? Good. See you up there.","All yours. Finish strong.","Next one's on you."]
 var guest="" # the friend who dropped in to save you
 var guest_time=0.0
 var guest_hit=0.0
+var dropped_in=false # came by himself, not to pick you up off the floor
+var brawl=0.0
+var joined=-1
+var bust=preload("res://bust.gd").new()
 
 # The friend who trusts you most, if you have made one and he is not the one you are fighting.
 func friend():
@@ -75,8 +83,9 @@ func friend():
   if relationship(who).trust>=5 and (best=="" or relationship(who).trust>relationship(best).trust):best=who
  return best
 
-func rescue(who):
+func rescue(who,unasked=false):
  guest=who
+ dropped_in=unasked
  guest_time=0.0
  guest_hit=1.4
  var a=partners[who].actor
@@ -87,6 +96,21 @@ func rescue(who):
  a.set_tier(0)
  a.visual.player.play("FlyForward" if a.visual.player.has_animation("FlyForward") else "Idle",.1)
  if who=="Flashpoint":portal(city.hero.position+Vector3(1.6,0,0))
+
+# A long street fight gets noticed, and whoever is closest comes without being called. Every other one: you still get your own.
+func join_in(dt,enabled):
+ var gang=city.events.gang
+ var on=enabled and guest=="" and gang and not gang.quiet and gang.standing().size()>=3 and not city.game.chapter.cold and not city.hero.civilian
+ brawl=brawl+dt if on else 0.0
+ if brawl<9.0 or joined==city.events.next_kind:return
+ joined=city.events.next_kind
+ if joined%2:return
+ var best=""
+ for entry in ROSTER:
+  var p=partners[entry.name]
+  if p.state not in ["patrol","busy"] or not available(entry.name) or entry.name.replace(" ","")==city.events.villain_name:continue
+  if best=="" or p.actor.position.distance_to(city.hero.position)<partners[best].actor.position.distance_to(city.hero.position):best=entry.name
+ if best!="":rescue(best,true)
 
 func foe():
  var gang=city.events.gang
@@ -110,13 +134,13 @@ func fight_beside(dt):
   return
  if was<.75:
   a.position=Vector3(h.position.x+1.6,maxf(0,h.position.y) if h.is_on_floor() else 0.0,h.position.z)
-  h.hp=maxi(h.hp,60)
+  if not dropped_in:h.hp=maxi(h.hp,60)
   h.shake=.9
   h.fx.impact(a.position+Vector3.UP*.4,2.4)
   city.game.sfx.play("boom")
   if city.events.gang and not city.events.gang.quiet:city.events.gang.area(a.position,6.0,3)
   if city.events.villain and city.events.villain.visible and city.events.villain_mode!="down":city.events.villain_down(4.0)
-  a.say(SAVES[guest],3.5)
+  a.say((JOINS if dropped_in else SAVES)[guest],3.5)
   a.visual.player.play("Idle",.2)
  var over=city.events.active=="" or guest_time>16.0
  if guest_time>2.0 and over:
@@ -152,6 +176,8 @@ func fight_beside(dt):
 
 func setup(c):
  city=c
+ add_child(bust)
+ bust.setup(self)
  for i in ROSTER.size():
   var entry=ROSTER[i]
   var actor=NPC.new()
@@ -253,9 +279,8 @@ func move_partner(p,dt,speed):
   var v=delta.length()/maxf(dt,.001)
   var clip="Idle" if actor.position.y<=.5 else ("Hover" if v<.5 else ("FlyForward" if v>5.0 else "Fly"))
   var player=actor.visual.player
-  var show=float(p.get("show",0.0))>0.0 and v<.1
-  if not show and player.current_animation!=clip and player.has_animation(clip):player.play(clip,.35)
-  if clip=="Idle" and not show:actor.animate(dt,v)
+  if player.current_animation!=clip and player.has_animation(clip):player.play(clip,.35)
+  if clip=="Idle":actor.animate(dt,v)
   else:actor.visual.idle(dt)
 
 func tick(dt,enabled):
@@ -265,10 +290,12 @@ func tick(dt,enabled):
   invitation={}
  if not visible:return
  if guest!="":fight_beside(dt)
+ join_in(dt,enabled)
+ bust.tick(dt,enabled)
  if enabled:offer_invitation()
  for entry in ROSTER:
   var p=partners[entry.name]
-  if p.state=="saving":continue
+  if p.state in ["saving","busy"]:continue
   if p.state=="assisting" and (city.events.active=="" or city.events.next_kind!=p.serial):
    patrol_route(entry,p)
   # While the tutorial/interior gates dispatch, independent patrols remain active outdoors.
@@ -297,11 +324,7 @@ func tick(dt,enabled):
      ledger[who]=int(ledger.get(who,0))+1
      city.game.save()
     else:patrol_route(entry,p)
-  elif p.state=="patrol" and p.route.is_empty():
-   if entry.has("district_route") and entry.height==0.0 and entry.name!="Flashpoint" and float(p.get("show",0.0))<14.0:show_off(p,dt)
-   else:
-    p["show"]=0.0
-    patrol_route(entry,p)
+  elif p.state=="patrol" and p.route.is_empty():patrol_route(entry,p)
   elif p.state=="assisting" and enabled:
    p.assist_age+=dt
    # Only unclaimed missing-property jobs are independently completed in this pass.
@@ -322,18 +345,6 @@ func tick(dt,enabled):
  if city.events.active!="story" and assigned=="" and city.events.time>=24.0 and city.events.reported and offered_serial!=city.events.next_kind:
   offered_serial=city.events.next_kind
   if city.events.assistant_name=="":dispatch()
-
-# At each end of the walk they stop and give the block a show instead of standing in the road.
-func show_off(p,dt):
- var was=int(p.get("show",0.0)/1.5)
- p["show"]=float(p.get("show",0.0))+dt
- var a=p.actor
- if a.tier>1:return
- var player=a.visual.player
- if int(p.show/1.5)==was and p.show>dt:return
- var clip=["Cheer","Kick","Punch","Kick","Talk","Cheer","Punch","Punch","Kick","Cheer"][was%10]
- if player.has_animation(clip):player.play(clip,.15)
- a.face(city.hero.position if a.position.distance_to(city.hero.position)<14 else a.position+Vector3(cos(was*2.1),0,sin(was*2.1)),.5)
 
 func greet_resident():
  for entry in ROSTER:
