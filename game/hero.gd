@@ -117,6 +117,7 @@ func reset():
  wall_run=0
  visual.reset_pose()
  combat.clear()
+ combat.book=0
  fx.clear()
  act={}
  sneak=false

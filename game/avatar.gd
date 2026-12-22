@@ -330,6 +330,14 @@ func animate(h,dt,boost,carrying):
  var hook=h.combat.move=="Hook"
  var kicking=h.combat.kicking()
  var spin=h.combat.move=="Spin"
+ var backfist=h.combat.move=="Backfist"
+ var elbowing=h.combat.move=="Elbow"
+ var kneeing=h.combat.move=="Knee"
+ var round_kick=h.combat.move=="Roundhouse"
+ var axe=h.combat.move=="Axe"
+ # How much of the body goes with it. Feet have to be on the ground to push off.
+ var commit=0.0 if airborne or blast or pulse or comet or kicking or h.combat.move=="" else (.6 if h.combat.move=="Jab" else 1.0)
+ var hop=.3*sin(PI*clampf(h.combat.elapsed/.36,0,1)) if (spin or axe) and not airborne else 0.0
  var recoil=0.0
  if blast:recoil=smoothstep(.065,.13,h.combat.elapsed)*(1.0-smoothstep(.13,.28,h.combat.elapsed))
  var twist=side_sign*(hit*(.33 if blast else .52)-cock*.25)
@@ -339,6 +347,9 @@ func animate(h,dt,boost,carrying):
  if counter:twist=.71*hit-.45*cock
  if hook:twist=.8*hit-.6*cock
  if kicking:twist=-side_sign*.3*hit
+ if backfist:twist=side_sign*(1.05*hit-.75*cock)
+ if elbowing:twist=side_sign*(1.05*hit-.55*cock)
+ twist+=side_sign*.16*commit*hit
  if comet:twist=.53*hit-.32*cock
  if ids.has("MaskLenses"):
   var focus=maxf(brace,maxf(hit,flinch))
@@ -371,6 +382,8 @@ func animate(h,dt,boost,carrying):
  position.x=rock
  # Spinning kick: one full turn through the hips that finishes on the hit.
  var whirl=TAU*smoothstep(0,h.combat.MOVES.Spin[0]+.03,h.combat.elapsed) if spin else 0.0
+ if round_kick:whirl=lerpf(-.95,.55,smoothstep(.2,1.0,h.combat.elapsed/h.combat.MOVES.Roundhouse[0]))*maxf(cock,hit)
+ whirl+=side_sign*.22*commit*hit
  # Flight reads its own motion: bodies curl into turns and flare back to brake.
  var accel=(speed-last_speed)/maxf(dt,.001)
  last_speed=speed
@@ -411,17 +424,19 @@ func animate(h,dt,boost,carrying):
  dip=maxf(0,dip-dt)
  var soft=sin(PI*dip/.2) if dip>0 else 0.0
  # Weight: load back, drive through the target, then recover into the stance.
- var shove=.24*hit-.13*cock if h.combat.move!="" and not blast and not pulse and not comet else 0.0
+ var shove=(.24+.12*commit)*hit-.13*cock if h.combat.move!="" and not blast and not pulse and not comet else 0.0
  position.x-=sin(rotation.y)*shove
  position.z=-cos(rotation.y)*shove
- position.y=.9-.015*hit*float(shove>0)+.014*sin(h.clock*8)*fight_mix*(1-stride)-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)
+ position.y=.9-.015*hit*float(shove>0)+.014*sin(h.clock*8)*fight_mix*(1-stride)-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+hop-.065*commit*hit*float(not launcher)-.17*cock*float(launcher and not airborne)
  var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch+.24*recoil+.19*takeoff
  if pulse:trunk+=.23*recoil-.15*cock
  if counter:trunk-=.17*hit
  if hook:trunk-=.12*hit
- if kicking:trunk+=.52*hit # lean away as the leg comes up
+ if kicking:trunk+=(.52 if not kneeing else .2)*hit*(-.4 if axe else 1.0) # lean away as the leg comes up
+ if axe:trunk+=.4*cock
+ if commit>0 and not launcher:trunk-=.2*commit*hit
  trunk+=.3*flare
  trunk-=.42*sneak_mix
  if rolling:trunk=-.43
@@ -542,7 +557,14 @@ func animate(h,dt,boost,carrying):
    var curl=maxf(hit,cock)
    thigh=lerpf(thigh,-1.02 if lead>0 else .48,curl)
    knee=lerpf(knee,1.38 if lead>0 else .32,curl)
-  if h.combat.move!="" and not kicking and not airborne: # push off the back foot, sink onto the front one
+  if commit>0: # long, low step into the punch
+   if launcher: # sink, then stand up through the punch
+    thigh=lerpf(thigh,-.36 if lead>0 else .34,hit)-.35*cock*(1-hit)
+    knee=lerpf(knee,.36 if lead>0 else .16,hit)+.7*cock*(1-hit)
+   else:
+    thigh=lerpf(thigh,-.88 if lead>0 else .55,commit*hit)
+    knee=lerpf(knee,.82 if lead>0 else .2,commit*hit)
+  elif h.combat.move!="" and not kicking and not airborne: # push off the back foot, sink onto the front one
    thigh+=(.2 if lead<0 else -.1)*hit
    knee+=(-.2 if lead<0 else .16)*hit
   if kicking:
@@ -550,9 +572,16 @@ func animate(h,dt,boost,carrying):
     var up=maxf(cock,hit)
     thigh=lerpf(lerpf(thigh,-1.3,up),-1.85 if not spin else -1.7,hit)
     knee=lerpf(lerpf(knee,1.95,up),.06,hit)
+    if kneeing:
+     thigh=lerpf(thigh,-2.0,hit)
+     knee=lerpf(knee,2.25,maxf(up,hit))
+    if axe: # straight up past the shoulder, then down through him
+     var high=smoothstep(0,.6,h.combat.elapsed/h.combat.MOVES.Axe[0])*float(hit>.02)
+     thigh=lerpf(-2.65,-1.05,smoothstep(.62,1.0,h.combat.elapsed/h.combat.MOVES.Axe[0]))*high if h.combat.elapsed<h.combat.MOVES.Axe[0]+.06 else lerpf(thigh,-1.05,hit)
+     knee=.05
    else:
-    thigh=lerpf(thigh,.12,hit)
-    knee=lerpf(knee,.22,hit)
+    thigh=lerpf(thigh,.12-.6*float(hop>0),hit)
+    knee=lerpf(knee,.22+1.0*float(hop>0),hit)
   var attack_arm=not kicking and (pulse or (h.combat.move!="" and arm_side==side.substr(1)))
   var drive=hit if attack_arm else 0.0
   bend("Shoulder"+side,-drive*.08,.07*s*drive,-s*(drive*.12-.18*cock))
@@ -563,11 +592,19 @@ func animate(h,dt,boost,carrying):
     elbow=lerpf(elbow,-2.05,cock*(1-hit))
     shoulder=lerpf(shoulder,(-2.18 if launcher else -1.55)-trunk+rotation.x,hit)
     elbow=lerpf(elbow,-.34 if launcher else -.06,hit)-.62*recoil
-    spread=lerpf(spread,-.23,hit)
+    spread=lerpf(spread,-.23+.46*commit,hit) # the deeper turn already carries the fist across
     if pulse:
      spread=lerpf(spread,-.06 if outfit==ARMORED else .14,hit)
      elbow-=.23*hit
     if counter:elbow-=.28*hit
+    if backfist: # winds up across the chest, opens like a door
+     shoulder=lerpf(shoulder,-1.2,hit)
+     elbow=lerpf(elbow,-.12,hit)
+     spread=lerpf(-.75*cock,1.15,hit)
+    if elbowing: # folded tight, the point of the elbow leads
+     shoulder=lerpf(shoulder,-1.72,hit)
+     elbow=lerpf(elbow,-2.45,hit)
+     spread=lerpf(.6*cock,-.35,hit)
     if hook: # wide, bent and level, whipping across the body
      elbow=lerpf(elbow,-1.35,hit)
      spread=lerpf(.95*cock,-.5,hit)

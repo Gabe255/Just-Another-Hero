@@ -7,6 +7,7 @@ var bolts: Array=[]
 var active:=false
 var eye:=Vector3.ZERO
 var count:=0
+var smear=[] # [tip, root, life] of the fist or foot that is swinging
 var mode:="off"
 static var BLUE=Color(.06,.37,1,.88)
 static var CYAN=Color(.14,.91,1,.93)
@@ -28,6 +29,7 @@ func clear():
  lines.clear_surfaces()
  bolts.clear()
  pulses.clear()
+ smear.clear()
  mode="off"
  count=0
 
@@ -66,6 +68,37 @@ func spark(a: Vector3,b: Vector3,width: float,seed_value: float,scatter: float):
   strip(last,next,width*1.8,width*1.9,BLUE,BLUE)
   strip(last,next,width,width*.65,WHITE,CYAN)
   last=next
+
+# A comic smear behind the swinging limb: ink on the outside, power color inside, gone in a blink.
+const SMEAR=.13
+func swoosh(h,dt):
+ for s in smear:s[2]-=dt
+ smear=smear.filter(func(s):return s[2]>0)
+ var c=h.combat
+ if c.move!="" and not c.ranged() and not h.civilian and c.elapsed>c.MOVES[c.move][0]*.35 and c.elapsed<c.MOVES[c.move][0]+.09:
+  var side=c.hand()
+  var tip=h.visual.joint("Foot."+side) if c.kicking() else h.visual.hand(side)
+  var root=h.visual.joint(("UpLeg." if c.kicking() else "UpperArm.")+side)
+  tip+=(tip-root).normalized()*.12
+  smear.append([tip,tip.lerp(root,.42),SMEAR])
+ if smear.size()<2:return
+ if not active:
+  lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES,material)
+  active=true
+ for i in smear.size()-1:
+  var a=smear[i]
+  var b=smear[i+1]
+  var ka=a[2]/SMEAR
+  var kb=b[2]/SMEAR
+  if a[0].distance_to(b[0])>1.3:continue # the lunge itself is not a swing
+  for band in [[-.10,.0,Color(.03,.04,.09)],[.0,.55,CYAN],[.0,.2,WHITE],[.55,1.0,BLUE]]: # from the tip inward
+   var qa=[a[0].lerp(a[1],band[0]),a[0].lerp(a[1],lerpf(band[0],band[1],ka))]
+   var qb=[b[0].lerp(b[1],band[0]),b[0].lerp(b[1],lerpf(band[0],band[1],kb))]
+   var ca=Color(band[2],.85*ka*(1.0 if band[0]<.5 else .35))
+   var cb=Color(band[2],.85*kb*(1.0 if band[0]<.5 else .35))
+   vertex(qa[0],ca);vertex(qa[1],ca);vertex(qb[0],cb)
+   vertex(qa[1],ca);vertex(qb[1],cb);vertex(qb[0],cb)
+ count+=1
 
 # Cuffs follow the live hand bones. Segmented rings distinguish armor from the energy suit.
 func cuff(h,side,radius,clockwise):
@@ -111,6 +144,7 @@ func tick(h,dt):
    strip(center+a*radius,center+b*radius,.036,.036,color,color)
    if j%2==0:
     strip(center+a*radius*.54,center+a*radius*1.35+Vector3.UP*(.31+.16*sin(j)),.041,0,CYAN.lerp(FADE,t),color)
+ swoosh(h,dt)
  for ray in bolts.duplicate():
   ray[3]-=dt
   if ray[3]<=0:

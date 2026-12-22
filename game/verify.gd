@@ -326,7 +326,7 @@ func motion_checks():
  check(h.combat.move=="Launcher" and g.incident.info.hp[0]==0,"third strike finishes drone")
  await frames(44)
  await tap("strike")
- check(h.combat.move=="Jab","combo window expires")
+ check(h.combat.move=="Backfist" and h.combat.chain==1,"combo window expires and the next one opens differently")
  await frames(17)
  Input.action_press("strike")
  await frames(2)
@@ -1259,7 +1259,7 @@ func pose_checks():
  var sample=func(_kind):
   contacts.append(v.hand(h.combat.hand())-h.position)
   foot_heights.append(v.joint("Toes.L").y-h.position.y)
-  print("CONTACT ",h.combat.move," ",contacts.back())
+  print("CONTACT ",h.combat.move," ",contacts.back()," foot ",foot_heights.back())
  h.attack.connect(sample)
  await tap("strike")
  check(v.rig.get_bone_pose_scale(v.ids.MaskLenses).y<.8,"mask focuses during jab")

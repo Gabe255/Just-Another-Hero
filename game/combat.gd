@@ -10,10 +10,18 @@ const MOVES = {
  "Blast": [.06, .45, "R"],
  "Pulse": [.105, .43, "R"],
  "Counter": [.068, .32, "R"],
- "Comet": [.092, .34, "R"]
+ "Comet": [.092, .34, "R"],
+ "Backfist": [.075, .27, "L"],
+ "Knee": [.09, .3, "R"],
+ "Elbow": [.08, .28, "R"],
+ "Roundhouse": [.12, .38, "L"],
+ "Axe": [.17, .47, "R"]
 }
 const CHAIN = ["Jab","Cross","Launcher","Hook","Kick","Spin"]
-const HEAVY = ["Counter","Comet","Launcher","Pulse","Spin"]
+const OTHER = ["Backfist","Knee","Launcher","Elbow","Roundhouse","Axe"] # the next combo uses the other book
+const HEAVY = ["Counter","Comet","Launcher","Pulse","Spin","Axe"]
+const LEGS = ["Kick","Spin","Knee","Roundhouse","Axe"]
+var book := 0
 var move := ""
 var elapsed := 0.0
 var chain := 0
@@ -43,14 +51,14 @@ func clear():
 func confirm(action: String):
  if action=="Parry":
   counter_time=.88
- elif action in ["Jab","Cross","Comet","Hook","Kick"]:
+ elif action in ["Jab","Cross","Comet","Hook","Kick","Backfist","Knee","Elbow","Roundhouse"]:
   pulse_time=.62
 
 func ranged() -> bool:
  return move in ["Blast","Pulse"]
 
 func kicking() -> bool:
- return move in ["Kick","Spin"]
+ return move in LEGS
 
 func hand() -> String:
  return MOVES[move][2] if move!="" else "R"
@@ -77,8 +85,9 @@ func begin(request: String, aerial: bool):
   move="Comet"
   chain=1
  else:
-  move=CHAIN[chain]
+  move=(OTHER if book==1 else CHAIN)[chain]
   chain=(chain+1)%CHAIN.size()
+  if chain==0:book=1-book
  window=.66 if chain else 0.0
  contacted=false
  pulse_time=0
@@ -96,7 +105,9 @@ func step(dt: float, request: String, cancel: bool, aerial=false, guarding=false
   counter_time=remaining
   return false
  if hold<=0:window-=dt
- if window<=0:chain=0
+ if window<=0:
+  if chain>2:book=1-book
+  chain=0
  buffer_time-=dt
  if request!="":
   buffered=request

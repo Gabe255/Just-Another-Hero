@@ -398,7 +398,7 @@ func landed(_at,_move):
   combo_label.show()
   combo_sub.text="HIT COMBO" if combo<5 else ("ON FIRE!" if combo<10 else "UNSTOPPABLE!")
   if combo_moves.size()>=3:combo_sub.text="STYLE / VARIETY"
-  if _move in hero.combat.HEAVY:combo_sub.text="SPIN KICK" if _move=="Spin" else _move.to_upper()
+  if _move in hero.combat.HEAVY:combo_sub.text={"Spin":"SPIN KICK","Axe":"AXE KICK"}.get(_move,_move.to_upper())
   combo_sub.show()
 
 # Every finished call goes to the grading desk (grade.gd). XP fills your level: every 300 is a power to spend.
