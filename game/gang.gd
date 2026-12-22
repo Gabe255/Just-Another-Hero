@@ -9,18 +9,20 @@ const KINDS={
  "bruiser":{"hp":11,"size":1.12,"model":"RobberHeavy","reach":1.7,"wind":.75,"hurt":14,"clip":"Punch"},
  "shooter":{"hp":4,"size":.98,"model":"RobberTrack","reach":9.0,"wind":.9,"hurt":9,"clip":"Shoot"},
  # Turns away everything from the front until something heavy breaks his guard.
- "shield":{"hp":6,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
+ "shield":{"hp":6,"size":1.05,"model":"RobberGoalie","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
  # Hovers out of reach and takes shots. Alone, he makes a run for it across the rooftops.
  # Magnet boots: stands on the side of a building and shoots down. Climb, fly or blast him off.
- "wall":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.1,"hurt":9,"clip":"Shoot"},
- "jet":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
+ "wall":{"hp":3,"size":.98,"model":"RobberClimber","reach":16.0,"wind":1.1,"hurt":9,"clip":"Shoot"},
+ "jet":{"hp":3,"size":.98,"model":"RobberFlyer","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
  # Runs a hideout. Never turns his back while his crew is still standing.
  "boss":{"hp":20,"size":1.18,"model":"RobberBoss","reach":1.9,"wind":.62,"hurt":16,"clip":"Kick"},
- "nemesis":{"hp":12,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
+ "nemesis":{"hp":12,"size":1.1,"model":"RobberRival","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
 # One colour per crew, one silhouette per job, so you can read a fight from across the street. % is the crew colour.
 const CREWS=["d8434a","9a4fd0","f08a2c","b8cc3a"]
-const GEAR={"brawler":"Beanie:% Bandana:%","kicker":"HairCrest:%","bruiser":"Shades","shooter":"CapBack:% Shades -Pack",
- "shield":"HardHat:% VestSafety:%","wall":"Beanie:% Shades -Pack","jet":"Headphones:% Shades","boss":"SunHat:1c1c28 Shades","nemesis":"HairCrest:% Shades Scarf:% -Pack"}
+const GEAR={"brawler":"Beanie:% Bandana:%","kicker":"HairCrest:%","shooter":"CapBack:% Shades -Pack","boss":"SunHat:1c1c28 Shades"}
+# Hired help: the same body in every crew, wearing its color, so you know the trick before he does it.
+const HIRED=["shield","wall","jet","bruiser","nemesis"]
+const WRESTLERS=["The Salt Street Crew","The Neon Rats","The Understudies","The Redliners","The Frequent Flyers"]
 # Every crew in town, dressed by its own idea of a good outfit. Tints keep five of them from looking like clones.
 const CREW={
  "The Dockyard Kings":{"body":"RobberDocker","color":"ff8a3d","tints":[{},{"Denim_Fabric":"e8742f"},{"Shoe_Fabric":"c8433f"}]},
@@ -68,8 +70,12 @@ func setup(e,at,roster,beats=[],skins=[]):
  level=int(e.city.game.profile.data.get("difficulty",1))
  for i in roster.size():
   var k=KINDS[roster[i]]
-  var skin=CREW[skins[i%skins.size()]] if not skins.is_empty() and not roster[i] in ["bruiser","nemesis"] else {}
-  if skin:
+  var crew=skins[i%skins.size()] if skins else ""
+  var skin=CREW.get(crew,{})
+  if roster[i]=="bruiser" and (crew in WRESTLERS or (crew=="" and i%4<2)):
+   k=k.duplicate()
+   k.model="RobberLucha"
+  if skin and not roster[i] in HIRED:
    k=k.duplicate()
    k.model=skin.get("boss",skin.body) if roster[i]=="boss" else skin.body
   var n=NPC.new()
@@ -100,41 +106,34 @@ func setup(e,at,roster,beats=[],skins=[]):
   thugs[i].n.position=posts[i][0]
   thugs[i].t=i*.7
 
-# Shield and jetpack are built from the same boxes as the street, so they match it.
 func dress(n,kind,skin={},i=0):
  var tone=CREWS[posmod(int(center.x/37)+int(center.z/41)*3,CREWS.size())]
  if skin:tone=skin.color
  var jacket=JACKET.get(KINDS[kind].model,tone)
  var dark=Color(tone).darkened(.3).to_html(false)
- if skin and skin.body!="RobberTrack":
+ if kind in HIRED:
+  if kind!="nemesis":n.tint({"Crew_Fabric":tone})
+ elif skin and skin.body!="RobberTrack":
   if kind!="boss":n.tint(skin.tints[i%skin.tints.size()])
  elif kind=="boss":n.tint({"Denim_Fabric":tone,"Cloth_Fabric":tone,"Fold_Fabric":dark,"Crew_Fabric":"ffd23c"})
- if not skin and kind in ["kicker","bruiser"]:n.tint({"Navy_Fabric":tone,"Crew_Fabric":tone} if kind=="kicker" else {"Crew_Fabric":tone})
- if not skin or skin.body=="RobberTrack":n.wear(GEAR[kind].replace("%",tone)+(" Back:"+jacket if "-Pack" in GEAR[kind] else ""))
+ if not skin and kind=="kicker":n.tint({"Navy_Fabric":tone,"Crew_Fabric":tone})
+ if kind in GEAR and (not skin or skin.body=="RobberTrack"):n.wear(GEAR[kind].replace("%",tone)+(" Back:"+jacket if "-Pack" in GEAR[kind] else ""))
  var b=events.city.block
  if kind=="shield":
   var plate=Node3D.new()
   n.add_child(plate)
   plate.name="Shield"
   plate.position=Vector3(0,1.02,-.52)
-  b.box(plate,Vector3.ZERO,Vector3(.86,1.28,.05),"2b3550")
-  b.box(plate,Vector3(0,.1,-.03),Vector3(.74,.1,.03),"ff8a3d")
-  b.box(plate,Vector3(0,.42,-.03),Vector3(.5,.2,.03),"9fc6e2")
-  for x in [-.4,.4]:b.box(plate,Vector3(x,0,-.02),Vector3(.06,1.28,.07),"14182a")
- if kind=="wall": # glowing soles and a bright pack, or he vanishes against the bricks
-  for q in [["BootL",Vector3.ZERO,Vector3(.19,.09,.38)],["BootR",Vector3.ZERO,Vector3(.19,.09,.38)],["Pack",Vector3(0,1.2,.2),Vector3(.36,.42,.16)]]:
-   var lit=b.box(n,q[1],q[2],"ff8a3d")
-   lit.name=q[0]
-   lit.material_override=events.city.game.smash.paint("ff8a3d",true)
+  # Somebody's car door. Somebody is going to be upset.
+  for q in [[0,-.24,0,.94,.8,.07,tone],[0,-.3,-.03,.8,.1,.04,dark],[0,.44,0,.8,.44,.03,"9fc6e2"],[0,.68,0,.86,.07,.07,"14182a"],[-.42,.42,0,.07,.54,.07,"14182a"],[.42,.42,0,.07,.54,.07,"14182a"],
+   [.3,.06,-.05,.2,.05,.05,"d9dee8"],[-.5,.24,-.09,.2,.15,.12,tone],[-.12,.5,-.02,.09,.3,.02,"e8f6ff"]]:b.box(plate,Vector3(q[0],q[1],q[2]),Vector3(q[3],q[4],q[5]),q[6])
  if kind=="jet":
   var pack=Node3D.new()
   n.add_child(pack)
   pack.name="Jet"
-  pack.position=Vector3(0,1.18,.26)
-  b.box(pack,Vector3.ZERO,Vector3(.3,.42,.14),"3a4664")
-  for x in [-.2,.2]:
-   b.box(pack,Vector3(x,-.04,.02),Vector3(.15,.5,.17),"d5562f")
-   var fire=b.box(pack,Vector3(x,-.46,.02),Vector3(.1,.36,.1),"ffd45c")
+  pack.position=Vector3(0,.84,.23) # under the bells of the pack he wears
+  for x in [-.086,.086]:
+   var fire=b.box(pack,Vector3(x,0,0),Vector3(.09,.34,.09),"ffd45c")
    fire.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
    fire.name="Fire%d"%(1+int(x>0))
 
@@ -683,7 +682,6 @@ func cling(t):
  to=to.normalized() if to.length()>.3 else Vector3.DOWN
  t.n.position=t.perch.position
  t.n.basis=Basis(to.cross(up),up,-to).scaled(Vector3.ONE*t.k.size)
- for s in ["L","R"]:t.n.get_node("Boot"+s).position=t.n.to_local(t.n.visual.joint("Foot."+s))*Vector3(1,0,1)+Vector3(0,.03,-.07)
 
 func hover(t,dt):
  var want=clampf(hero.position.y+3.2,4.4,40.0)
