@@ -1,7 +1,7 @@
 """Wardrobe: street people whose clothes have their own cut, on the shared rig, hands and face.
 Run from repo root:
   blender -b -t 4 --python blender/supporting/outfits.py -- Suit export front three back
-Outfits: Suit Dress Puffer Sport Overalls Crop Tourist (crowd), Boss Punk (street crews).
+Outfits: Suit Dress Puffer Sport Overalls Crop Tourist (crowd), Boss Punk (street crews), Jordan (keeps the curls and earrings).
 Reads the locked blender/pair/build.py as text and applies asserted edits; never writes it.
 Garment names match the other street people (denim = top, navy = trim, indigo = under, cloth = bottoms), so the game recolours them the same way.
 """
@@ -27,13 +27,14 @@ looks = {
     "Overalls": dict(denim=F("e6c04a"), navy=F("d9d3c4"), indigo=F("e6c04a"), crew=F("d9d3c4"), cloth=F("3d5a86"), fold=F("2e4568"), shoe=F("5a3a22"), hair=F("5a3a1e"), **S("d8a882", "bb8865", "a8665a")),
     "Crop": dict(denim=F("8a4fa8"), navy=F("f4e4c1"), indigo=F("1c1c22"), crew=F("f4e4c1"), cloth=F("5d7fb0"), fold=F("48658f"), shoe=F("f4f4f8"), hair=F("1a1412"), **S("a8704f", "8a5639", "a04a48")),
     "Tourist": dict(denim=F("2ba7a5"), navy=F("ffd23c"), indigo=F("fbf4e2"), crew=F("ff7a5c"), cloth=F("d9c7a0"), fold=F("bba880"), shoe=F("7a5230"), hair=F("5a3a1e"), **S("e8c4a8", "cfa588", "b8807a")),
+    "Jordan": dict(denim=F("1d2747"), navy=F("e8742f"), indigo=F("f7f4ec"), crew=F("f4ead2"), cloth=F("93abc9"), fold=F("748cab"), shoe=F("f7f7fa"), hair=F("0e0a08"), **S("7a4c34", "5f3926", "5c3026")),
     "Boss": dict(denim=F("d8434a"), navy=F("2a1018"), indigo=F("17141a"), crew=F("ffd23c"), cloth=F("d8434a"), fold=F("a8323a"), shoe=F("f4f0e6"), hair=F("120c0a"), **S("8d5a3b", "6e4229", "6a3a2c")),
     "Punk": dict(denim=F("17141a"), navy=F("d8434a"), indigo=F("b9bcc6"), crew=F("d8434a"), cloth=F("2b2f45"), fold=F("1c2031"), shoe=F("17141a"), hair=F("1a1412"), **S("e8c4a8", "cfa588", "b8807a")),
 }[v]
-job.palette({"brow": looks["hair"], "tape": F("f4f1e8"), "patch": ("ffd23c", "Paint"), "sole": F("f4f4f8"), "leather": F("17141a"), **looks})
-swap("  orb('silver',(s*9.7,-1.75,164.9),(.53,.52,.55))\n", "")
+job.palette({"brow": looks["hair"], "tape": F("f4f1e8"), "patch": ("ffd23c", "Paint"), "sole": F("e8742f" if v == "Jordan" else "f4f4f8"), "leather": F("17141a"), **looks})
+if v != "Jordan": swap("  orb('silver',(s*9.7,-1.75,164.9),(.53,.52,.55))\n", "")
 swap("  F('hair',[(1.1,-10.28,172.25)", "  F('brow',[(1.1,-10.28,172.25)") # brows stay on when the game swaps the hair
-swap(" curls(A)\n", " crop()\n")
+if v != "Jordan": swap(" curls(A)\n", " crop()\n")
 swap("def face():", '''def crop():
  assign('01 • Hair','Head')
  for j in range(11):
@@ -101,7 +102,7 @@ def shoes(kind,mat='shoe',sole='sole',laces=5):
   if kind=='boot':
    B('ink',[(.06,21,-6,8.8,15.3),(.6,21,-6,9.4,15.8),(3.8,21,-6,9.3,15.6),(4.4,21,-6,8.8,15)],20,.7)
    B(mat,[(3.8,21,-6,8.9,15.2),(7.6,21,-5.6,8.7,14.6),(10.8,21,-3,8.1,12),(14,21,-.2,7.5,9.4),(20,21,.8,7.3,8.3),(27,20.6,1,7.9,8.9)],20,.84,2)
-   L('tape' if mat!='tape' else 'ink',[(26.2,20.6,1,7.9,8.9),(27,20.6,1,8.4,9.4),(29,20.5,1,8.3,9.3),(29.6,20.5,1,7.4,8.4)],20,.86)
+   if laces:L('tape',[(26.2,20.6,1,7.9,8.9),(27,20.6,1,8.4,9.4),(29,20.5,1,8.3,9.3),(29.6,20.5,1,7.4,8.4)],20,.86)
    for j in range(laces):T('tape',[(18,-12.6+j*1.05-(j<1)*2,11.4+j*2.7,.34),(24,-12.6+j*1.05-(j<1)*2,11.4+j*2.7,.34)])
   if kind=='flat':
    B('ink',[(.06,21,-6,6.9,14.2),(.6,21,-6,7.3,14.6),(1.6,21,-6,7,14.2)])
@@ -190,13 +191,14 @@ assign('13 • Sash',sash)
 loft('navy',[(108.6,0,0,14.6,10.4),(109.2,0,0,15.4,11),(114.6,0,0,14.4,10.4),(115.2,0,0,13.6,9.8)],26,.88)
 for q in((-3.6,10.4,114,3.4,2.4),(3.6,10.4,114,3.4,2.4)):orb('navy',(q[0],q[1]+1,q[2]),(q[3],1.3,q[4]),12,6)
 def flare(p):
- k=ease((104-p[2])/36)*.62
+ front=ease(.5-p[1]/22) # the front falls over the lap when they sit, the back stays put
+ k=ease((106-p[2])/22)*(.3+.68*front)
  r=ease(p[0]/16*.5+.5)
  return {'Hips':1-k,'UpLeg.L':k*r,'UpLeg.R':k*(1-r)}
 assign('14 • Skirt',flare)
 fold_=lambda x,y,z,a,j:(x*(1+.055*sin(a*9)*max(0,(106-z)/44)),y*(1+.07*sin(a*9)*max(0,(106-z)/44)),z)
 loft('denim',[(60,0,0,33,25.6),(61,0,0,33.6,26),(72,0,0,30,22.4),(86,0,0,24.6,17),(98,0,0,19.2,12.8),(110,0,0,14.8,10.6)],54,.96,2,fx=fold_)
-loft('navy',[(59.6,0,0,33.2,25.8),(60,0,0,34.2,26.6),(63.4,0,0,33.2,25.6),(63.8,0,0,32,24.6)],54,.96,0,fx=fold_)
+pipe('navy',[(*fold_(33.4*powr(sin(2*pi*i/54),.96),-25.8*powr(cos(2*pi*i/54),.96),60.6,2*pi*i/54,0),1.5) for i in range(55)],n=6)
 for j in range(16): # polka dots
  for q,(z,w,d) in enumerate(((70,30.9,23.3),(80,27.1,19.5),(91,22.5,15.2))):
   a=2*pi*(j+.5*(q%2))/16;k=1+.055*sin(a*9)*max(0,(106-z)/44)
@@ -204,7 +206,8 @@ for j in range(16): # polka dots
 arms('skin',1.0)
 arms('denim',1.3,139,'08 • Cap sleeve',cuff='navy')
 hips('denim',108,.94)
-legs('skin',cut(LEG,0,90))
+legs('skin',cut(LEG,0,76))
+legs('fold',[(66,14.6,-.6,7.6,8.4),(66.6,14.5,-.6,8.2,9),(80,12.6,-.1,9,9.8),(94,10,0,9.6,10.6),(106,8,0,8,10)],'15 • Slip shorts')
 assign('10 • Bangle','ForeArm.L');loft('patch',[(98.6,35,-3.9,3.9,4.2),(99,35,-3.9,4.4,4.7),(100.4,34.9,-3.7,4.4,4.7),(100.8,34.9,-3.7,3.9,4.2)],18,.95)
 shoes('flat')
 ''',
@@ -342,6 +345,36 @@ plate('ink',[(-5.6,-16.6,129.6),(5.6,-16.6,129.6),(5.6,-16.6,122.6),(-5.6,-16.6,
 orb('leather',(0,-17.6,125.8),(3,2.6,3),14,8);orb('milk',(0,-19.8,125.8),(1.7,.6,1.7),12,6);plate('patch',[(2.8,-17,129),(4.8,-17,129),(4.8,-17,127.4),(2.8,-17,127.4)],(0,.8,0),.1)
 shoes('sandal')
 ''',
+"Jordan": '''
+trunk('04 • Tee','indigo',grow(cut(BODY,96),1.03,1.03))
+trunk('04 • Tee hem','indigo',[(93,0,0,17.6,12.4),(94,0,0,18,12.8),(102,0,0,17.6,12.4),(108,0,0,16.4,11.6)])
+assign('05 • Tee collar','Spine2');loft('indigo',[(152.4,0,.4,10.2,8.6),(153,0,.4,10.8,9.2),(155.2,0,.2,8.8,7.8),(155.6,0,.2,7.8,7)],24,.9)
+# boxy varsity jacket, worn open
+open_coat('07 • Varsity','denim',[(101,.2,20,14.4,15,345),(104,.2,21.4,15.6,15,345),(116,0,20.6,15,14,346),(130,0,22,15.4,15,345),(141,0,23.6,15,19,341),(148,.4,22,12.8,28,332),(152.6,.5,16,10.6,38,322),(155.4,.7,10.8,9.2,50,310)],1.1)
+open_coat('07 • Rib','navy',[(97.4,.2,19.2,13.8,16,344),(98,.2,20,14.6,16,344),(102,.2,20.6,15,16,344),(102.6,.2,19.8,14.2,16,344)],1.0)
+open_coat('07 • Rib line','crew',[(99.4,.2,20.5,15.1,16,344),(100.8,.2,20.7,15.3,16,344)],1.0)
+assign('07 • Collar','Spine2');cloth('navy',[(152.6,.6,12.2,10.4,42,318),(156,.9,11.8,10.2,46,314),(159,1.3,10.6,9.4,52,308)],1.4,26)
+assign('07 • Snaps',TRUNK)
+for z,x,y in((108,7.4,-15.2),(117,7.2,-15),(126,7.6,-15.2),(135,8.6,-15)):orb('crew',(x,y,z),(.95,.6,.95),10,6)
+for s in(-1,1):
+ L,F,T,E=local(s);T('crew',[(10.4,-14.8,117,.55),(15.8,-12.2,108,.55)],steps=2)
+def bolt(x,y,z,k,w=1):return [(x+a*k*w,y,z+b_*k) for a,b_ in((.5,2),(-1.3,-.4),(-.1,-.4),(-.6,-2.2),(1.3,.5),(.1,.5),(1.2,2))]
+plate('crew',bolt(13,-13.7,139,2.05),(-.9,2.4,0),.05);plate('navy',bolt(13,-14.3,139,1.4),(-.9,2.4,0),.05)
+assign('07 • Back bolt',TRUNK);plate('crew',bolt(0,15.7,131,6.6,1.15),(0,-1.4,0),.03);plate('navy',bolt(0,16.2,131,5.2,1.15),(0,-1.4,0),.03)
+arms('crew',1.42,0,cuff='navy')
+for s in(-1,1): # stripes on the cuff
+ L,F,T,E=local(s);assign('10 • Cuff stripe'+side(s),armw(s));L('denim',[(101.6,34.8,-3.3,5.6,5.9),(102,34.8,-3.3,6.2,6.5),(103.2,34.7,-3,6.4,6.7),(103.6,34.7,-3,5.8,6)],18,.95)
+assign('07 • Chain','Spine2')
+for i in range(25):
+ a=radians(-74+148*i/24);orb('patch',(10.6*sin(a),-4.6-8*cos(a)-(1.2 if abs(a)<.5 else 0),152.2-12.4*cos(a)**2+1.2*abs(sin(a))),(.72,.72,.72),7,5)
+plate('patch',bolt(0,-14.4,137.4,1.15),(0,1.2,0),.06)
+hips('cloth',112,1.03)
+legs('cloth',[(5,21,-1.2,10,11.6),(7,21,-1,10.6,12.2),(11,21,-.4,10.2,11.4),(15,20.9,0,10.8,11.8),(20,20.8,.4,10,10.8),(38,19.2,.8,10.6,11.2),(60,15.4,-.6,10.6,11.2),(80,12.6,0,11.2,11.8),(96,9.8,0,10.8,11.6),(106,8,0,8.4,10.6)],crease='fold')
+for s in(-1,1): # stacked denim over the shoe
+ L,F,T,E=local(s);assign('16 • Stacks'+side(s),'Leg'+side(s))
+ for z,w in((13,10.7),(22,10.2)):T('fold',[(21-w,-3,z+1,.3),(18,-11.2,z-.6,.6),(25,-11,z+.8,.55),(21+w,-2,z,.2)],steps=3)
+shoes('sneaker')
+''',
 "Punk": '''
 trunk('04 • Skin','skin',cut(BODY,128))
 trunk('04 • Torn tee','indigo',grow(cut(BODY,109,149),1.03,1.03))
@@ -392,6 +425,7 @@ size = {"Dress": dict(torso=(.88, .9), neck=.82, upper=.8, fore=.82, hand=.88, l
         "Crop": dict(torso=(.88, .9), neck=.82, upper=.86, fore=.86, hand=.88, leg=.9, scale=.965),
         "Tourist": dict(torso=(1.1, 1.24), neck=1.12, upper=1.06, leg=1.0, scale=.97),
         "Sport": dict(torso=(1.0, .96), upper=1.12, fore=1.08, leg=1.04, scale=1.03),
+        "Jordan": dict(torso=(.98, .98), upper=.98, leg=1.0, scale=.99),
         "Boss": dict(torso=(1.16, 1.14), neck=1.2, upper=1.1, hand=1.12, leg=1.04, scale=1.05),
         "Punk": dict(torso=(.95, .9), neck=.94, upper=1.02, leg=.96, scale=1.02)}.get(v)
 if size:
