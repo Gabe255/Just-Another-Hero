@@ -10,6 +10,8 @@ const POWERS=[
 const LOOKS=[
  ["Original",0],["Black & White",200,"f2f6ff","07070b","f4f4f8"],["Ember",150,"ff7a2a","2b1210","5a2418"],["Evergreen",150,"5dff8f","0f2a1c","1f4d35"],["Ultraviolet",250,"b57bff","1c1033","3a2466"],
  ["Daylight",400,"ffd23c","d9d6cc","f4efe0"],["City's Own",-1,"ff4a7d","101018","d9d6cc"]]
+# One fully modeled suit each (blender/suits/suit_kits.py), worn over the same body.
+const SUITS=[["Storm Coat",900,"ffd84a","0d1220","26334d","StormCoat"],["Bulwark",900,"9fe8ff","101426","dfe6f7","Bulwark"]]
 const CLOTHES=[["Everyday",0],["Campus Green",40,"2f6b4a","1c3f2d"],["Mustard Jacket",40,"c9962b","7a5a18"],["Burgundy",40,"7a2333","451320"],["Gray Day",40,"8b93a3","565d6b"]]
 const GLOW={"Blue_Energy":.55,"Arc_Energy":.8,"Ice_Energy":1.0,"Core_Energy":1.5}
 const CLOTH=["Body_Suit","Cloth_Fabric","Fold_Fabric","Dark_Suit"]
@@ -83,7 +85,7 @@ func dress():
  fx.FADE=Color(.01,.23,1,0)
  for k in ["deep","bright"]:hero.shield.material_override.set_shader_parameter(k,null)
  if game.city.data.is_empty():return
- var wardrobe=CLOTHES if hero.civilian else LOOKS
+ var wardrobe=closet(not hero.civilian)
  var look=wardrobe[int(game.city.data.clothes if hero.civilian else mine("look"))]
  if look.size()>2:
   var colors={}
@@ -110,7 +112,20 @@ func dress():
     m.set_shader_parameter("albedo",colors[id])
     if GLOW.has(id):m.set_shader_parameter("emission_color",colors[id])
     mi.set_surface_override_material(i,m)
+  if look.size()>5:put_on(look[5])
  scuff()
+
+func closet(suit):return LOOKS+[SUITS[hero.origin]] if suit else CLOTHES
+
+func put_on(kit_name):
+ var kit=load("res://assets/heroes/suits/%s.glb"%kit_name).instantiate()
+ hero.visual.COMIC.apply(kit,.8)
+ var cloth=kit.find_children("*","MeshInstance3D",true,false)[0]
+ cloth.owner=null
+ cloth.get_parent().remove_child(cloth)
+ hero.visual.rig.add_child(cloth)
+ cloth.skeleton=NodePath("..")
+ kit.free()
 
 func wear():return float(game.city.data.wear.get(str(hero.origin),0)) if not hero.civilian else 0.0
 
@@ -134,7 +149,7 @@ func scuff():
    m.mesh=rip(i,1.0-layer*.32)
    m.material_override=game.smash.paint(["0a0b14","0a0b14"][layer] if layer==0 else ("7a4630" if hero.origin==0 else "ff7a2a"),layer==1 and hero.origin==1)
    bone.add_child(m)
-   m.transform=Transform3D(Basis(side,up.cross(side),up),spot[1]+up*(.012+layer*.004))
+   m.transform=Transform3D(Basis(side,up.cross(side),up),spot[1]+up*((.012 if int(mine("look"))<LOOKS.size() else .034)+layer*.004))
 
 func rip(seed_id,size):
  var r=RandomNumberGenerator.new()
@@ -157,8 +172,8 @@ func patch_up():
 
 # ---------- menus ----------
 func menu():
- game.dialog("HERO FILE",["Hero rank %d     $%d"%[1+int(game.profile.data.get("xp",0))/300,game.city.data.money]],["Powers   /   %d to spend"%points(),"Suit colors","Streetwear","My comics","Photo mode","Name   /   "+game.called(),"Back to CityWatch"],func(i,_a):
-  [powers,looks.bind(LOOKS),looks.bind(CLOTHES),game.moments.open,game.photo.open,game.name_menu.bind(func():game.menu("phone")),game.menu.bind("phone")][i].call())
+ game.dialog("HERO FILE",["Hero rank %d     $%d"%[1+int(game.profile.data.get("xp",0))/300,game.city.data.money]],["Powers   /   %d to spend"%points(),"Suits","Streetwear","My comics","Photo mode","Name   /   "+game.called(),"Back to CityWatch"],func(i,_a):
+  [powers,looks.bind(true),looks.bind(false),game.moments.open,game.photo.open,game.name_menu.bind(func():game.menu("phone")),game.menu.bind("phone")][i].call())
 
 func powers(branch=-1):
  var own=mine("powers")
@@ -185,8 +200,8 @@ func powers(branch=-1):
    powers(branch)
   else:powers())
 
-func looks(list):
- var suit=list==LOOKS
+func looks(suit):
+ var list=closet(suit)
  var d=game.city.data
  var owned=d.owned
  var now=int(mine("look") if suit else d.clothes)
@@ -195,7 +210,7 @@ func looks(list):
   var l=list[i]
   var free=i==0 or l[0] in owned
   opts.append(l[0]+("     wearing" if i==now else ("" if free else ("     $%d"%l[1] if l[1]>0 else "     clear every hideout"))))
- game.dialog("SUIT COLORS" if suit else "STREETWEAR",["$%d"%d.money],opts+["Back"],func(i,_a):
+ game.dialog("SUITS" if suit else "STREETWEAR",["$%d"%d.money],opts+["Back"],func(i,_a):
   if i>=list.size():
    menu()
    return
@@ -216,7 +231,7 @@ func looks(list):
    d.clothes=i
   redress()
   game.save()
-  looks(list))
+  looks(suit))
 
 func redress():
  var o=hero.visual.outfit

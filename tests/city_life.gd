@@ -199,12 +199,22 @@ func run():
  h.hp=40
  check(await until(func():return h.hp>60,900),"quick recovery")
  c.data.money=500
- gear.looks(gear.LOOKS)
+ gear.looks(true)
  g.dialog_cb.call(1,"")
  check(int(gear.mine("look"))==1 and c.data.money==300 and h.fx.CYAN.r>.8,"buying a suit color recolors the powers")
  g.dialog_cb.call(5,"")
  check(int(gear.mine("look"))==1 and c.data.money==300,"cannot buy what you cannot afford")
+ for who in 2: # each hero has one whole new suit on the same bones
+  h.origin=who
+  h.visual.equip(who)
+  c.data.owned.append(gear.SUITS[who][0])
+  g.dialog_cb.call(7,"")
+  var cloth=h.visual.rig.find_child(gear.SUITS[who][5]+"*",true,false)
+  check(cloth!=null and cloth.skin.get_bind_count()>10 and cloth.get_node(cloth.skeleton)==h.visual.rig,"new suit moves with hero %d"%who)
+ h.origin=0
+ h.visual.equip(0)
  g.dialog_cb.call(0,"")
+ check(h.visual.rig.find_child("StormCoat*",true,false)==null,"and comes off again")
  check(h.fx.CYAN.r<.2,"the original suit brings the blue back")
  g.menu("")
  g.photo.open()
