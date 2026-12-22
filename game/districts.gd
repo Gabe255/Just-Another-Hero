@@ -154,6 +154,80 @@ func strut(a,b,thickness,paint):
  pieces.append([Transform3D(basis,(a+b)*.5),Color(paint).srgb_to_linear(),"box",0.])
 
 # Facade windows: glass bands for towers, punched windows (some lit) for low buildings.
+# Street level for a glass tower: plinth, lit shopfront bays, awnings and one sign per face.
+const SHOPS=["NOODLE BAR","CITY GYM","WBK BANK","BAGEL & CO","PRINT SHOP","FLOWERS","ESPRESSO","TAILOR","PHARMACY","TOY CORNER","OPTICAL","DUMPLINGS"]
+const AWNING=["d1495b","edae49","00798c","66a182","8d6cab","e07a3f"]
+func podium(x,z,w,d,lobby):
+ for face in 4:
+  var out=[Vector3(0,0,1),Vector3(0,0,-1),Vector3(1,0,0),Vector3(-1,0,0)][face]
+  var side=Vector3(absf(out.z),0,absf(out.x))
+  var span=w if face<2 else d
+  var front=Vector3(x,0,z)+out*((d if face<2 else w)*.5)
+  var yaw=atan2(out.x,out.z)
+  var put=func(t,y,push,sx,sy,sz,color):
+   var p=front+side*t+out*push
+   detail(p.x,y,p.z,sx,sy,sz,color,"box",yaw)
+  put.call(0.0,4.35,.16,span+.3,.34,.5,"e8dcc4")
+  put.call(0.0,.2,.1,span+.2,.4,.34,"3a4154")
+  var bays=maxi(1,int((span-1.0)/3.7))
+  var wide=(span-1.0)/bays
+  var signed=rng.randi()%bays
+  for k in bays:
+   var t=-span*.5+.5+wide*(k+.5)
+   put.call(t+wide*.5,2.2,.14,.34,4.2,.34,"cfc3ad")
+   if lobby and face<2 and absf(t)<4.4:continue
+   var warm=["ffe0a0","ffd08a","bfe6f2","ffe9c4"][rng.randi()%4]
+   put.call(t,1.95,.06,wide-.5,3.1,.1,"1b2338")
+   var glow=front+side*t+out*.13
+   g(glow.x,2.05,glow.z,wide-.8,2.6,.04,warm,"box",yaw)
+   if k%2==0: # door
+    put.call(t+wide*.22,1.35,.17,1.1,2.4,.08,"243049")
+    put.call(t+wide*.22,1.6,.22,.8,1.6,.04,"8fc3e6")
+   for n in 3:put.call(t-wide*.2+n*.45,.75+.12*(n%2),.18,.3,.5+.24*(n%2),.12,AWNING[rng.randi()%6]) # window display
+   var tint=AWNING[rng.randi()%6]
+   for n in 4:put.call(t-wide*.36+n*wide*.24,3.55,.7,wide*.24,.12,1.25,tint if n%2==0 else "f7f0e0")
+   put.call(t,3.4,1.32,wide*.96,.26,.06,tint)
+   if k==signed:words(front+side*t+out*.36+Vector3.UP*3.98,yaw,SHOPS[rng.randi()%SHOPS.size()],"fff4d0",.0115,70.0)
+
+# Brick arcade around the stadium: piers, dark arches, team banners, a cornice and a ticket gate.
+func arcade(center,out,length,gate):
+ var side=Vector3(absf(out.z),0,absf(out.x))
+ var yaw=atan2(out.x,out.z)
+ solid(center.x,3.6,center.z,length if out.z!=0 else .5,7.2,length if out.x!=0 else .5,"a9644c")
+ var put=func(t,y,push,sx,sy,sz,color):
+  var p=center+side*t+out*push
+  detail(p.x,y,p.z,sx,sy,sz,color,"box",yaw)
+ put.call(0.0,7.3,0.0,length+.5,.42,.95,"f0dfb8")
+ put.call(0.0,5.35,.28,length,.22,.2,"f0dfb8")
+ put.call(0.0,.35,.28,length,.7,.24,"5b4a52")
+ var bays=int(length/5.0)
+ for k in bays+1:
+  var t=-length*.5+k*length/bays
+  put.call(t,3.7,.36,.75,7.4,.5,"8b4c3c")
+  if k==bays:break
+  var mid=t+length/bays*.5
+  if gate and absf(mid)<5.2:continue
+  put.call(mid,2.35,.27,2.7,3.3,.08,"1d2233")
+  put.call(mid,4.15,.27,2.1,.5,.08,"1d2233")
+  put.call(mid,.95,.34,2.7,.1,.06,"f0dfb8")
+  if k%2==0:
+   var tint="c94f4f" if k%4==0 else "2f63b8"
+   put.call(mid,4.1,.62,1.5,4.0,.06,tint)
+   put.call(mid,5.4,.66,1.5,.28,.05,"ffd24a")
+   put.call(mid,2.5,.66,1.5,.28,.05,"ffd24a")
+   words(center+side*mid+out*.7+Vector3.UP*4.0,yaw,"W","ffffff",.034,90.0)
+  else:
+   var lamp=center+side*mid+out*.55
+   g(lamp.x,4.75,lamp.z,.4,.4,.4,"ffe6a8","sphere")
+ if not gate:return
+ put.call(0.0,2.4,.34,9.0,4.8,.2,"23293d")
+ put.call(0.0,5.2,.9,10.2,.5,1.9,"c94f4f")
+ var sign_at=center+out*1.9+Vector3.UP*5.22
+ words(sign_at,yaw,"GATE A   /   TICKETS","fff4d0",.017,110.0)
+ for k in 4:
+  put.call(-3.3+k*2.2,1.5,.5,1.5,2.9,.1,"8fc3e6")
+  put.call(-2.2+k*2.2,.55,1.2,.18,1.1,.9,"ffd24a")
+
 func tower(x,z,w,d,h,color,style="glass"):
  solid(x,h*.5,z,w,h,d,color)
  var trim=Color(color).lightened(.3).to_html(false)
@@ -181,6 +255,7 @@ func tower(x,z,w,d,h,color,style="glass"):
      var c=glass if rng.randf()<.75 else "ffd27a"
      detail(x+e*(w*.5+.03),y+.4,z-d*.5+1.2+k*2.4,.06,1.5,1.1,c)
    detail(x,y-.6,z,w+.12,.14,d+.12,trim)
+ if style=="glass":podium(x,z,w,d,h<90)
  detail(x,h+.3,z,w+.4,.6,d+.4,trim)
  detail(x+w*.2,h+1,z-d*.2,w*.3,1.4,d*.25,"9aa3b5")
  if h>40:
@@ -960,6 +1035,11 @@ func university():
  words(Vector3(-111.4,7,sz),PI/2,"WOLVES  0","ffd23f",.03)
  words(Vector3(-111.4,5,sz),PI/2,"VISITORS  0","f4f1ea",.022)
  words(Vector3(-82,8.6,sz+22),0,"WOLVES STADIUM","f2d38a",.03)
+ arcade(Vector3(-51.2,0,sz),Vector3(1,0,0),42.5,true)
+ for e in [-1,1]:arcade(Vector3(-82,0,sz+e*21.4),Vector3(0,0,e),61,false)
+ for k in 4: # match-day street furniture on the avenue side
+  bench(-48.9,sz-17+k*11.4,PI/2)
+  kit.place("Bin",Vector3(-48.9,0,sz-14.6+k*11.4),0,Vector3.ONE,48)
  tower(-100,30,24,8,12,"c9a46a","brick")
  tower(-66,30,24,8,12,"c9a46a","brick")
  words(Vector3(-100,10,34.1),0,"HALL A  •  DORMS","3a3226",.018)
