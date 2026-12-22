@@ -1384,7 +1384,9 @@ func nearest_wall(h):
  for k in 16:
   var d=Vector3.FORWARD.rotated(Vector3.UP,TAU*k/16)
   var a=h.ray(h.position+Vector3.UP,h.position+Vector3.UP+d*45)
-  if a and h.ray(h.position+Vector3.UP*7,h.position+Vector3.UP*7+d*45) and (best==null or a.position.distance_to(h.position)<best.position.distance_to(h.position)):best=a
+  var high=h.ray(h.position+Vector3.UP*7,h.position+Vector3.UP*7+d*45)
+  # Same face at both heights, or it is a car parked in front of a building.
+  if a and high and Vector2(a.position.x-high.position.x,a.position.z-high.position.z).length()<.6 and (best==null or a.position.distance_to(h.position)<best.position.distance_to(h.position)):best=a
  return best
 
 func traversal_checks():

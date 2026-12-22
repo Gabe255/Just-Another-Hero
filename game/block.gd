@@ -229,6 +229,7 @@ func tick(dt,alert):
    var gap=wrapf((other.position.z-z)*s,0,68)
    travel=minf(travel,maxf(0,gap-5.2))
   car.position.z=wrapf(z+s*travel,-34,34)
+  car.visible=districts.clear_of(car.position)
   # Keep the medical van's approach on the west side free.
   if s<0:car.position.x=-4.75-2.4*smoothstep(0,8,-z)
  for n in people:

@@ -7,7 +7,7 @@ const DONE="TRAIN STOPPED!"
 const PAGE="END OF THE LINE"
 var top=24.0 # police can get dispatch to cut some of the power
 const NOSE=15.1 # centre of the train to its front
-const END=60.0
+const END=112.0
 var street
 var pace=9.0
 var x=-60.0
@@ -16,18 +16,18 @@ var riders=[]
 
 func begin():
  street=events.city.block.district
- x=street.train.position.x
+ x=minf(street.train.position.x,-60.0) # always room for a first try
  for i in 3:
   var n=person(970+i,["Commuter","Conductor","Tourist"][i],Vector3.ZERO)
   n.visible=false
   riders.append(n)
 
-func nose():return Vector3(x+NOSE,9.95,-32)
+func nose():return Vector3(x+NOSE,street.RAIL,-42)
 
 func work(dt):
  pace=move_toward(pace,top,dt*4) if not held else pace
  var p=hero.position
- if not held and hero.act.is_empty() and not hero.civilian and p.x-nose().x>-1.0 and p.x-nose().x<2.6 and absf(p.z+32)<2.3 and p.y>9 and p.y<13.6:
+ if not held and hero.act.is_empty() and not hero.civilian and p.x-nose().x>-1.0 and p.x-nose().x<2.6 and absf(p.z+42)<2.3 and p.y>9 and p.y<13.6:
   held=true
   hero.brace(nose()+Vector3(.75,0,0),Vector3.LEFT)
   game.sfx.play("boom",.7)
@@ -45,7 +45,7 @@ func work(dt):
   if pace<=0:
    stopped()
    return
- if x+NOSE>END+(30.0 if not held else 0.0):
+ if x>140 or (held and x+NOSE>END):
   if held: # out of track: shoved off the end, and it comes round again a bit slower
    held=false
    hero.release()
@@ -54,7 +54,7 @@ func work(dt):
    hero.hit(8)
    pace*=.7
    game.notify("Almost! It's coming around again. Get on the track earlier")
-  x=-64-NOSE
+  x=-125.0
  street.train_x=x
  if clock>95:
   events.finish("fail","Dispatch finally cut the power. It coasted to a stop.")
@@ -62,15 +62,14 @@ func work(dt):
 func stopped():
  street.train_x=x
  held=false
- hero.release()
  hero.flying=false
  done=3.4
  game.sfx.play("slam",.8)
  game.charge(25)
- game.moments.finisher(hero.position+Vector3(-.6,1,0))
+ game.moments.finisher(nose()+Vector3(-.4,1.2,0))
  for i in riders.size():
   riders[i].visible=true
-  riders[i].position=nose()+Vector3(1.6+i*.9,-.02,1.0-i*.8)
+  riders[i].position=nose()+Vector3(4.0+i*.8,0,1.3-i*1.3)
   riders[i].focus=hero.position
  riders[1].say("Sir. Or ma'am. You are not supposed to be on the tracks. ...Thank you.",3.4)
 

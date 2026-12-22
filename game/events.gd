@@ -118,7 +118,9 @@ func clear():
  gang=null
  job=null
  victim=null
- if city.hero.act.has("hold"):city.hero.release()
+ city.hero.release()
+ city.hero.cradle=false
+ city.hero.haul=0.0
  blocked=false
  city.block.hazard_z=999.0
  city.hero.carrying=false
@@ -344,7 +346,7 @@ func tick_rescue(dt):
   if time>70:
    finish("fail","The fire crew's air cushion caught him. Shaken, but alive.")
  elif stage==1:
-  worker.position=city.hero.position+Vector3(0,1.75,0)
+  cradle(worker)
 
 # ---------- traffic accident ----------
 const CRASH_Z=21.0
@@ -414,6 +416,26 @@ func tick_lost_property(_dt):
   finish("fail","The student headed home to check for a spare bag.")
 
 # ---------- shared ----------
+# Someone rescued: sitting across both arms, head by the right shoulder.
+func cradle(n):
+ var h=city.hero
+ h.cradle=true
+ var v=h.visual.global_basis.orthonormalized()
+ var spine=v.x*.72+v.y*.69
+ var back=-(v.y*.72-v.x*.69)
+ n.global_basis=Basis(spine.cross(back),spine,back)
+ n.global_position=h.position+v.y*1.06-v.z*.36-spine*.45
+ n.state="sit"
+ n.timer=1e9
+
+func put_down(n):
+ city.hero.cradle=false
+ n.rotation=Vector3.ZERO
+ n.position=city.hero.position+city.hero.visual.global_basis.x*1.1
+ n.position.y=0
+ n.state="react"
+ n.timer=1e9
+
 func alert(text):
  city.game.notify(text.get_slice("   /   ",1))
  city.game.alert_text=text
@@ -800,6 +822,7 @@ func use(hero):
     hero.carrying=true
     worker.say("Oh thank god. Don't drop me. Please don't drop me.",3)
    else:
+    put_down(worker)
     finish("success","Worker safe on solid ground. The crowd is losing it.")
   "accident":
    if not aided and hero.position.distance_to(driver.position)<1.8:

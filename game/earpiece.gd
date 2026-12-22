@@ -24,7 +24,7 @@ const LINES={
   "chase":["Stolen van on the avenues, and it is MOVING. Land on it, get in front of it, whatever you do. Just stop it."],
   "fire":["Fire on Loop Street! There are people in the windows. Cool the flames first, then carry them down."],
   "copter":["The news helicopter is falling. Get under it! The stadium's empty, put it down there!"],
-  "train":["The elevated lost its brakes. The track ends at the harbor side. You have to stop it with your hands."],
+  "train":["The elevated lost its brakes. Get up on the track over the north avenue and stop it with your hands."],
   "called":["Somebody just called it in. Help's rolling.","I'm hearing it on the scanner. Units on the way."],
   "super":["Whoa. Your readings are off the chart. Let it OUT!","You're glowing. Is that normal? Use it!"],
   "ghost":["I was watching the whole time and even I missed it."]}}

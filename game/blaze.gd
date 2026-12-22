@@ -70,7 +70,11 @@ func work(dt):
   if s.who is NPC:s.who.tick(dt)
   if s.state=="trapped" and s.name!="Beans" and fmod(clock+spots.find(s)*3,9)<dt:s.who.say(["It's getting hot out here!","Please hurry!","The stairs are gone!"][randi()%3],2.6)
  if held:
-  held.who.position=hero.position+(Vector3(0,1.75,0) if held.name!="Beans" else Vector3(0,1.9,0))
+  if held.name!="Beans":events.cradle(held.who)
+  else:
+   hero.cradle=true
+   held.who.position=hero.position+Vector3.UP*1.08-hero.visual.global_basis.z*.36
+   held.who.rotation.y=hero.visual.rotation.y+PI/2
   if hero.is_on_floor() and hero.position.y<1:set_down()
  if clock>LIMIT:events.finish("fail","The ladder truck got the last ones out. Everybody made it.")
 
@@ -119,8 +123,11 @@ func set_down():
  held=null
  s.state="safe"
  hero.carrying=false
- s.who.position=hero.position+hero.visual.global_basis.x*1.1
- s.who.position.y=0
+ if s.name!="Beans":events.put_down(s.who)
+ else:
+  hero.cradle=false
+  s.who.position=hero.position+hero.visual.global_basis.x*1.1
+  s.who.position.y=0
  game.charge(12)
  game.sfx.play("success",1.2,-4)
  game.moments.moment(hero.position+Vector3.UP,7.0+spots.find(s),"face")
@@ -142,5 +149,5 @@ func objective():
  if hero.civilian:return "Suit up at the booth"
  if held:return "Set %s down on the street"%("Beans" if held.name=="Beans" else "them")
  for s in spots:
-  if s.state=="trapped":return ("Blast the flames, then grab %s"%s.name if s.heat>0 else "Grab %s"%s.name)+"   /   %d left"%left()
+  if s.state=="trapped":return ("Blast the flames by %s"%s.name if s.heat>0 else "Grab %s"%s.name)+"   /   %d left"%left()
  return "Everyone's out"

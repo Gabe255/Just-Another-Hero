@@ -553,9 +553,9 @@ func animate(h,dt,boost,carrying):
    shoulder=lerpf(shoulder,-1.2,flinch*.6)
    elbow=lerpf(elbow,-1.9,flinch*.6)
   if carrying:
-   shoulder=-2.86-trunk
-   elbow=-.2
-   spread=-.17
+   shoulder=-2.86-trunk if not h.cradle else -.5-trunk
+   elbow=-.2 if not h.cradle else -1.32
+   spread=-.17 if not h.cradle else .02
   # Ease every joint toward its target so state changes blend instead of snapping (rolls stay crisp).
   var pose=[thigh,knee,shoulder,elbow,spread]
   var last=smooth.get(side,pose)

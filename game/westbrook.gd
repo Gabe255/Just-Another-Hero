@@ -9,8 +9,11 @@ const SIGNS=["ALL CITY RECORDS","RELAY  •  BIKE SHOP","NIGHT OWL BOOKS","SUNRI
 const PAINT=["f36443","16aaac","8357be","ed9b31","cb4951","3075c2","45916e"]
 var kit
 var pieces=[]
+const RAIL=9.92
 var train:Node3D
 var train_x=null # a runaway train drives itself
+var train_run=-12.0
+var coaches=[]
 var lights=[]
 var clock=0.0
 var watcher
@@ -213,8 +216,6 @@ func finish(block):
  signboard(Vector3(0,6,-29.3),0,"WESTBROOK STATION",.019,17)
  for i in range(-8,9):
   detail(i*1.23,8.28,-30,1.03,2.29,.28,GLASS)
- detail(0,9.52,-32,61,.8,5,INK)
- detail(0,9.55,-29.43,61,.19,.18,"ef9c32")
  furnish(block)
  clutter()
  architecture()
@@ -222,20 +223,30 @@ func finish(block):
  train=Node3D.new()
  add_child(train)
  for i in range(-1,2):
-  var x=i*10
-  detail(x,11.52,0,9.74,2.97,2.6,"dce8ec")
-  detail(x,10.42,1.32,9.74,.49,.08,"ed5644")
-  detail(x,13.09,0,9.5,.22,2.3,INK)
-  for j in range(-3,4):
-   detail(x+j*1.3,11.98,1.33,1.05,1.15,.09,GLASS)
- batch(train)
- train.position=Vector3(-12,0,-32)
+  var c=AnimatableBody3D.new() # solid, so you can ride the roof
+  c.sync_to_physics=false
+  train.add_child(c)
+  c.position.x=i*10
+  var m=kit.prop("TrainCar" if i==0 else "TrainHead")
+  c.add_child(m)
+  m.rotation.y=-PI/2 if i<0 else PI/2
+  var shape=CollisionShape3D.new()
+  shape.shape=BoxShape3D.new()
+  shape.shape.size=Vector3(9.5,2.7,2.5)
+  shape.position.y=1.62
+  c.add_child(shape)
+  coaches.append(c)
+ train.position=Vector3(-12,RAIL,-42)
  advance(0)
 
 func advance(dt):
  clock=fmod(clock+dt,16.0)
  animate_life(dt)
- train.position.x=wrapf(-12+clock*8,-64,64) if train_x==null else train_x
+ train_run=wrapf(train_run+dt*8,-140,140) if train_x==null else train_x
+ train.position.x=train_run
+ for c in coaches: # the sheds at both ends swallow one car at a time
+  c.visible=absf(train_run+c.position.x)<115.5
+  c.collision_layer=1 if c.visible else 0
  var phase=2 if clock<9 else (1 if clock<11 else 0)
  for i in lights.size():
   lights[i].material_override.albedo_color=Color(["ff3425","ffce22","16ff92"][phase] if i%3==phase else "323957")
@@ -499,6 +510,16 @@ func life():
   mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
   mat.albedo_color=Color(1,1,1,.22)
   puff.material=mat
+  var soft=GradientTexture2D.new()
+  soft.fill=GradientTexture2D.FILL_RADIAL
+  soft.fill_from=Vector2(.5,.5)
+  soft.fill_to=Vector2(1,.5)
+  soft.width=48
+  soft.height=48
+  soft.gradient=Gradient.new()
+  soft.gradient.set_color(0,Color.WHITE)
+  soft.gradient.set_color(1,Color(1,1,1,0))
+  mat.albedo_texture=soft
   steam.mesh=puff
   steam.visibility_range_end=45
 

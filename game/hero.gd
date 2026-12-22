@@ -11,6 +11,8 @@ var camera=Camera3D.new()
 var visual=preload("res://avatar.gd").new()
 var civilian=false
 var carrying=false
+var cradle=false # a person in both arms, not a car overhead
+var haul=0.0 # extra camera distance for something huge
 const STRIKE_GAP=.94 # Centre to centre, including the drone shell.
 const TARGET_HEIGHT=1.26
 var combat=preload("res://combat.gd").new()
@@ -156,7 +158,7 @@ func step_act(dt):
  if act.has("super"):
   step_super(dt)
   return
- if act.has("hold"):
+ if act.has("strain"):
   step_hold(dt)
   return
  clock+=dt
@@ -188,7 +190,7 @@ const SUPER_RELEASE=.62
 const SUPER_LENGTH=1.25
 # Feet planted, both palms on something enormous. Whoever started it moves act.at.
 func brace(at,facing):
- act={"hold":true,"t":0.0,"at":at,"yaw":atan2(-facing.x,-facing.z)+PI,"strain":0.0}
+ act={"t":0.0,"at":at,"yaw":atan2(-facing.x,-facing.z),"strain":0.0}
  combat.clear()
  velocity=Vector3.ZERO
  flying=false
@@ -197,7 +199,7 @@ func brace(at,facing):
  landing=0
 
 func release():
- if act.has("hold"):act={}
+ if act.has("strain"):act={}
 
 func straining():return Input.is_action_pressed("boost") or controls.touch_boost
 
@@ -213,6 +215,11 @@ func step_hold(dt):
  pivot.rotation.y-=controls.look.x*.003+pad.x*dt*2.4
  pivot.rotation.x=clamp(pivot.rotation.x-controls.look.y*.003-pad.y*dt*2.0,-1.12,.75)
  controls.look=Vector2.ZERO
+ if act.t<.9: # swing round behind the hero, off one shoulder, so what they are holding fills the frame
+  var turn=1-exp(-dt*9)
+  pivot.rotation.y=lerp_angle(pivot.rotation.y,act.yaw+.62,turn)
+  pivot.rotation.x=lerpf(pivot.rotation.x,-.1,turn)
+ arm.spring_length=lerpf(arm.spring_length,5.4,1-exp(-dt*6))
  state="Idle"
  visual.animate(self,dt,false,false)
  visual.push(smoothstep(0,.16,act.t),act.strain)
@@ -518,7 +525,7 @@ func step(dt):
  var push=5.5*sin(PI*finish_punch/.32)
  camera.fov=lerpf(camera.fov,68+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
  # Indoors the camera sits closer. After a wall squeezes it in, ease back out instead of popping.
- arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace if bounds==Vector3.ZERO else 3.1,1-exp(-dt*7))
+ arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace+haul if bounds==Vector3.ZERO else 3.1,1-exp(-dt*7))
 
 # Pull the torso toward the target in three dimensions. Movement still goes through
 # move_and_slide, with a short braking phase to prevent overshooting during windup.

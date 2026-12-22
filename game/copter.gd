@@ -72,8 +72,9 @@ func work(dt):
   stage=2
   done=3.2
   hero.carrying=false
+  hero.haul=0.0
   bird.position=Vector3(hero.position.x,ground(),hero.position.z)
-  hero.position+=Vector3(0,0,0)+hero.visual.global_basis.x*3.4
+  hero.position+=hero.visual.global_basis.x*3.4
   bird.rotation=Vector3(0,bird.rotation.y,0)
   game.sfx.play("slam",.9)
   hero.fx.impact(bird.position,3.0)
@@ -93,6 +94,7 @@ func use(h):
  last=h.velocity
  game.sfx.play("heavy",.6,2)
  hero.shake=1.0
+ hero.haul=4.6
  pilot.say("We stopped falling. Why did we stop falling?",3)
  game.moments.moment(bird.position,10.0,"side")
 

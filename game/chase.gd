@@ -146,7 +146,6 @@ func hit(kind):
 func stop():
  done=3.4
  pace=0
- if held:hero.release()
  held=false
  van.rotation.z=0
  for b in barrels:b[0].queue_free()
@@ -154,7 +153,7 @@ func stop():
  if fumes==null:fumes=smoke(van,Vector3(0,1.3,2.0),18,.25)
  game.sfx.play("boom",1.2)
  hero.shake=1.0
- game.moments.finisher(hero.position+Vector3.UP if hero.position.distance_to(van.position)<9 else van.position+Vector3.UP)
+ game.moments.finisher(van.to_global(Vector3(0,1.2,1.6)))
  for s in [-1,1]:
   var n=person(940+s,"Getaway driver" if s<0 else "Getaway guy",van.to_global(Vector3(s*2.0,0,.9)))
   n.look_at(n.global_position+Vector3(s,0,.2))

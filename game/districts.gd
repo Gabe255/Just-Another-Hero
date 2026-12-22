@@ -33,6 +33,11 @@ var stops={} # loop -> lane -> [distance, axis]
 var blockers=[] # parked emergency vehicles
 var sirens=[] # moving ones: traffic pulls over
 
+# A car the camera has backed into would fill the screen with its insides.
+func clear_of(p):
+ var eye=get_viewport().get_camera_3d() if is_inside_tree() else null
+ return eye==null or eye.global_position.distance_squared_to(p)>6.0
+
 func ring_corners(loop,lane):
  var c=LOOPS[loop]
  return c if lane==0 else [c[0],c[3],c[2],c[1]]
@@ -142,6 +147,7 @@ func advance(dt):
   c[6]=Vector3(sin(at[1]),0,cos(at[1]))
   c[0].position=at[0]+Vector3(-c[6].z,.53,c[6].x)*Vector3(c[5]*1.6,1,c[5]*1.6)
   c[0].rotation.y=at[1]+sin(c[5]*PI)*.12
+  c[0].visible=clear_of(c[0].position)
 
 func build(b):
  block=b
@@ -263,6 +269,43 @@ func junctions():
   n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   add_child(n)
   lamps.append([key[0],key[1],mat])
+
+# The elevated line: steel legs on both kerbs of the north avenue, a shed at each end and a platform at the station.
+func elevated():
+ var steel="38566b"
+ var z=-42.0
+ solid(0,9.62,z,236,.24,4.6,"2c3f52")
+ for e in [-1,1]:
+  detail(0,9.22,z+e*2.0,236,.7,.3,steel)
+  detail(0,9.84,z+e*.76,236,.12,.09,"a9bccb")
+  detail(0,9.8,z+e*2.24,236,.14,.12,"ef9c32")
+ for k in range(-58,59):detail(k*2,9.76,z,.32,.07,2.5,"4a3b36")
+ for k in range(-7,8):
+  var x=k*16.0
+  if on_road(x,z+20) or absf(absf(x)-40)<5.5 or absf(absf(x)-80)<8 or k==0:continue
+  for e in [-1,1]:
+   solid(x,4.4,z+e*5.75,.5,8.8,.5,steel)
+   detail(x,.25,z+e*5.75,.85,.5,.85,"6f7889")
+   detail(x,8.2,z+e*4.7,.34,.5,1.6,steel)
+  detail(x,8.7,z,.55,.6,12.1,steel)
+  detail(x,8.98,z,.75,.12,12.3,"ef9c32")
+ for e in [-1,1]:
+  var x=e*117.0
+  for s in [-1,1]:solid(x,13,z+s*3.1,10,7.4,.5,"7c4038")
+  solid(x,16.9,z,10.6,.5,7.2,INK)
+  solid(x+e*4.8,13,z,.5,7.4,6.0,"7c4038")
+  detail(x-e*5.05,15.9,z,.12,1.3,6.0,steel)
+  for s in [-1,1]:solid(x,4.7,z+s*3.1,1.2,9.4,1.2,"6f7889")
+ # Platform over the sidewalk, reached from the station roof or by jumping up.
+ solid(0,9.72,-35.2,26,.34,8.6,"8f98a8")
+ detail(0,9.91,-39.2,26,.03,.4,"ffc25d")
+ for k in range(-2,3):
+  detail(k*5.6,11.5,-36.4,.16,3.2,.16,INK)
+  detail(k*5.6,13.0,-37,.16,.2,4.4,INK)
+ solid(0,13.2,-37,25,.18,4.6,"c9543f")
+ for k in [-1,1]:
+  detail(k*6.6,10.35,-35.9,3.0,.1,.55,"b0703c")
+  detail(k*6.6,10.1,-35.9,2.6,.4,.12,INK)
 
 func shelter(x,z,yaw):
  kit.place("Shelter",Vector3(x,0,z),yaw,Vector3.ONE,85)
@@ -481,6 +524,7 @@ func ground():
     tree(t+10,40+e*7.2,.9)
     tree(40+e*7.2,t+10,.9)
  junctions()
+ elevated()
  for p in [[16,46.7,PI],[-62,-35.3,PI],[60,-48.7,0.0],[46.7,-16,-PI/2],[-46.7,22,PI/2],[60,46.7,PI]]:shelter(p[0],p[1],p[2])
  for p in [[-34,-20,PI/2],[34,16,PI/2],[-20,46.6,0.0],[26,-48.6,0.0],[-46.4,-24,PI/2],[-70,46.6,0.0]]:kit.place("Bikes",Vector3(p[0],0,p[1]),p[2],Vector3.ONE,55)
  # Kerbside parking runs with the traffic, inside the outer edge of the ring roads.

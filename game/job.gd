@@ -19,6 +19,7 @@ func tick(dt):
  clock+=dt
  if done>0:
   done-=dt
+  if done<2.0:hero.release()
   if done<=0:events.finish("success",win())
   return
  work(dt)
