@@ -48,6 +48,8 @@ func turn():
  words.visible_characters=0
  g.sfx.speak(who,line)
 
+# Inside a cutscene the speaker has a balloon already: only the answers show.
+func bare():return g.cutscene.playing
 func last():return at>=pages.size()-1
 func choosing():return last() and g.options.size()>1
 
@@ -59,6 +61,7 @@ func box():
 func choice(i):
  var b=box()
  var h=minf(48,(b.position.y-56)/g.options.size())
+ if bare():b.position+=Vector2(g.screen().x-34-b.end.x,g.screen().y-20-b.position.y)
  return Rect2(b.end.x-390,b.position.y-26-h*(g.options.size()-i),390,h-6)
 
 # p is the tap point; null means a key or pad button.
@@ -86,7 +89,8 @@ func press(p=null):
 func _process(dt):
  if not visible:return
  clock+=dt
- shown=minf(shown+dt*58,words.text.length())
+ shown=float(words.text.length()) if bare() else minf(shown+dt*58,words.text.length())
+ words.visible=not bare()
  words.visible_characters=int(shown)
  var b=box()
  words.position=b.position+Vector2(34,28)
@@ -105,11 +109,12 @@ func blob(r,color,radius):
 
 func _draw():
  var b=box()
- blob(b,PAPER,30)
- var mine=who=="YOU"
- var w=HEAD.get_string_size(who,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+36
- blob(Rect2(b.position+Vector2(26,-22),Vector2(w,38)),ICE if mine else GOLD,14)
- draw_string(HEAD,b.position+Vector2(44,5),who,HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)
+ if not bare():
+  blob(b,PAPER,30)
+  var mine=who=="YOU"
+  var w=HEAD.get_string_size(who,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+36
+  blob(Rect2(b.position+Vector2(26,-22),Vector2(w,38)),ICE if mine else GOLD,14)
+  draw_string(HEAD,b.position+Vector2(44,5),who,HORIZONTAL_ALIGNMENT_LEFT,-1,20,INK)
  if note!="":
   var nw=HEAD.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+30
   blob(Rect2(b.end.x-nw-26,b.position.y-18,nw,34),PAPER,12)

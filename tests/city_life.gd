@@ -380,3 +380,48 @@ func suit_link():
  came=await until(func():return c.hero_network.guest=="",900)
  check(came and c.hero_network.partners.Overkill.state=="patrol" and c.hero_network.relationship("Overkill").teamups==1,"he goes back to his patrol and remembers the team-up")
  h.reset()
+ await comic_scenes()
+
+# Your name, doors that lead into a scene, and questions asked inside a panel.
+func comic_scenes():
+ var old=c.data.name
+ var got=[0]
+ g.type_name(func():got[0]+=1)
+ var hit=func(k):
+  for r in g.typing.ROWS.size():
+   var i=g.typing.ROWS[r].find(k)
+   if i<0:continue
+   var e=InputEventMouseButton.new()
+   e.button_index=MOUSE_BUTTON_LEFT
+   e.pressed=true
+   e.position=g.typing.global_position+g.typing.key(r,i).get_center()
+   g._input(e)
+ hit.call("DONE")
+ check(g.page=="typing" and got[0]==0,"an empty name is not accepted")
+ for k in ["Z","O","E","SPACE","SPACE","K","A","Y","S","DEL","DONE"]:hit.call(k)
+ check(c.data.name=="Zoe Kay" and got[0]==1 and not g.typing.visible,"your own name can be typed by tapping")
+ g.type_name(func():got[0]+=1)
+ hit.call("BACK")
+ check(g.page=="city" and got[0]==1 and g.options.has("Type my own"),"back returns to the list of names")
+ g.menu("")
+ c.data.name=old
+ var S=g.campaign.issues
+ var shot=S.S(Vector3(0,0,20),[Vector3(2,1.6,2),Vector3(0,1.4,0)],[["YOU",Vector3.ZERO,Vector3(1,0,1),"slump"]],[["YOU","Hello?"]])
+ g.subtitle("Jordan","Still talking.",9.0,4)
+ g.door.begin(Vector3.FORWARD,func():g.cutscene.roll([shot],func():pass))
+ await until(func():return g.cutscene.playing,200)
+ await wait(3)
+ check(g.cutscene.playing and not g.hud_layer.visible,"a door into a scene leaves no box on the picture")
+ g.cutscene.stop()
+ var picked=[-1]
+ shot.ask={"who":"YOU","text":"Left or right?","options":["Left","Right"],"pick":func(k):picked[0]=k}
+ g.cutscene.roll([shot],func():got[0]=9)
+ await wait(2)
+ g.cutscene.press() # tapped ahead before the line was said
+ g.back()
+ await wait(60)
+ check(g.cutscene.asking and g.talk.visible and g.talk.bare() and g.cutscene.page.words=="LEFT OR RIGHT?" and not g.hud_layer.visible,"a question is a balloon in the panel and can't be skipped")
+ g.index=1
+ g.choose()
+ await wait(2)
+ check(picked[0]==1 and got[0]==9 and not g.cutscene.playing and g.page=="","your answer ends the scene")

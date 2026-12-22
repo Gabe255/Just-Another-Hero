@@ -35,6 +35,7 @@ var core_light
 var suit
 var shake=0.0
 var flash_at=-9.0
+var asking=false # the last panel holds while you pick an answer
 
 func setup(g):
  game=g
@@ -106,12 +107,34 @@ func play(which,scene="origin"):
 
 # A press jumps to the next shot and arms the skip; a second press within 2.5 s skips the rest.
 func press():
- if armed>0:stop()
+ if armed>0 and shots[-1].has("ask"): # a question can't be skipped, only the way to it
+  shot=shots.size()-2
+  next_shot()
+  t=shots[-1].len
+ elif armed>0:stop()
  else:
   armed=2.5
   next_shot()
 
+# "ask": {who, text, options, pick}: the speaker's balloon and your answers, on the panel itself.
+func ask():
+ var q=shots[shot].ask
+ t=maxf(t,shots[shot].len) # tapped ahead: her earlier lines must not talk over the question
+ page.speak(q.text)
+ var v=voice_of(q.who)
+ if v:v.say(clampf(q.text.length()*.05,.58,2.65))
+ asking=true
+ caption_box.hide()
+ game.skin="talk"
+ game.dialog(q.who,[q.who+": "+q.text],q.options,func(k,_a):
+  asking=false
+  q.pick.call(k)
+  stop())
+
 func next_shot():
+ if shot>=0 and shots[shot].has("ask"):
+  ask()
+  return
  shot+=1
  t=0.0
  flash_at=-9.0
@@ -239,6 +262,8 @@ func act_cast(s,A,dt,tt):
 
 func stop():
  playing=false
+ asking=false
+ page.keep_above=0.0
  set_process(false)
  layer.hide()
  page.close_panels()
@@ -284,7 +309,7 @@ func _process(dt):
  var s=shots[shot]
  page.wipe=0.0
  if t<.2 and shot>0 and not s.has("cut"):page.wipe=1.0+t/.2
- elif t>s.len-.16 and not (shot+1<shots.size() and shots[shot+1].has("cut")):page.wipe=clampf((t-s.len+.16)/.15,.01,1)
+ elif t>s.len-.16 and not s.has("ask") and not (shot+1<shots.size() and shots[shot+1].has("cut")):page.wipe=clampf((t-s.len+.16)/.15,.01,1)
  var k=smoothstep(0,s.len,t)
  if s.has("cam"):
   aim(cam,s.cam,k)
@@ -298,7 +323,7 @@ func _process(dt):
   p.cam.fov=spec[5]
   if t<.12+i*.45:p.age=-.001
  for line in s.get("cap",[]):
-  if t>=line[0]:
+  if t>=line[0] and not asking:
    caption.text=line[1]
    caption_box.show()
  var speaker=""
@@ -310,6 +335,9 @@ func _process(dt):
     game.sfx.speak("PATCH" if speaker=="SPEAKER" else speaker,line[2])
     var v=voice_of(speaker)
     if v:v.say(clampf(line[2].length()*.05,.58,2.65))
+ if asking:speaker=s.ask.who
+ skip_hint.visible=not asking
+ page.keep_above=game.talk.choice(0).position.y if asking else 0.0
  flash.color=Color(1,1,1,clampf(1.0-(t-flash_at)/.28,0,1) if t>=flash_at else 0.0)
  if hero.visible:
   hero.visual.idle(dt)
@@ -325,7 +353,7 @@ func _process(dt):
  if v and page.panels.is_empty():
   var mouth=v.joint("Head")+Vector3.UP*.06
   if not cam.is_position_behind(mouth) and Rect2(Vector2.ZERO,page.size).has_point(cam.unproject_position(mouth)):page.tail=cam.unproject_position(mouth)
- if t>=s.len:next_shot()
+ if t>=s.len and not asking:next_shot()
 
 func aim(c,path,k):
  c.global_position=path[0].lerp(path[2],k)

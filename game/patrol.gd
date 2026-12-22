@@ -638,7 +638,7 @@ func start(origin,resume=false):
 # ---------- who are you when the mask is off ----------
 const NAMES_FIRST=["Eli","Marcus","Dez","Andre","Jace","Malik","Nico","Remy","Quinn","Sam","Avery","Theo"]
 const NAMES_LAST=["Brooks","Reed","Carter","Cole","Holloway","Vance","Okoye","Lane","Mercer","Banks","Ellis","Hayes"]
-var typing=LineEdit.new()
+var typing=preload("res://name_pad.gd").new()
 func called(whole=true):
  var n=str(city.data.get("name",""))
  if n=="":n="Eli Brooks"
@@ -668,33 +668,16 @@ func type_name(after):
  for r in rows:r.text=""
  for i in icons:i.hide()
  title.text="YOUR NAME"
- footer.text="Enter   Confirm        Esc   Back"
+ footer.text=""
  sel_bar.hide()
  if typing.get_parent()==null:
   panel.add_child(typing)
-  typing.position=Vector2(36,120)
-  typing.size=Vector2(400,56)
-  typing.max_length=22
-  typing.placeholder_text="First and last name"
-  typing.add_theme_font_size_override("font_size",24)
-  var box=StyleBoxFlat.new()
-  box.bg_color=Color("fbf7ea")
-  box.set_corner_radius_all(10)
-  box.set_content_margin_all(12)
-  for k in ["normal","focus"]:typing.add_theme_stylebox_override(k,box)
-  typing.add_theme_color_override("font_color",Color("10131f"))
-  typing.add_theme_color_override("caret_color",Color("10131f"))
-  typing.add_theme_color_override("font_placeholder_color",Color("10131f88"))
- typing.text=""
- typing.show()
- typing.grab_focus()
- for c in typing.text_submitted.get_connections():typing.text_submitted.disconnect(c.callable)
- typing.text_submitted.connect(func(t):
-  typing.hide()
-  if t.strip_edges()=="":
+  typing.position=Vector2(36,116)
+ typing.open(func(t):
+  if t=="":
    name_menu(after)
    return
-  city.data.name=t.strip_edges()
+  city.data.name=t
   save()
   after.call())
 
@@ -1009,11 +992,11 @@ func change_outfit(private=false):
  city.on_outfit_change(private)
 
 func back():
- if page=="door":return
+ if page=="door" or cutscene.asking:return
  if page in ["bind","more","assist"]:menu("settings")
  elif page=="settings":menu("pause" if incident and not from_title else "select")
  elif page=="messages":menu("phone")
- elif page=="city":menu("")
+ elif page=="city":menu("" if incident else "select") # naming yourself from the title screen
  elif page!="select":menu("")
 
 var from_title=true
@@ -1021,9 +1004,6 @@ func _input(e):
  if not is_node_ready():return
  controls.detect(e)
  show_touch()
- if page=="story_scene":
-  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
-  return
  if page in ["grade","cover"]:
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):grade.done()
   return
@@ -1037,7 +1017,7 @@ func _input(e):
   derby.input(e)
   return
  if page=="typing":
-  if e.is_action_pressed("ui_cancel"):typing.text_submitted.emit("")
+  typing.input(e)
   return
  if page=="cutscene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):cutscene.press()

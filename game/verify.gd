@@ -1246,7 +1246,8 @@ func intro_checks():
   check(g.story.inspect() and g.story.cue_index()==i+1,"rehearsal cue advances once")
  g.hero.position=g.story.target()
  check(g.story.inspect() and g.story.scene_playing,"final cue opens reveal cinematic")
- for i in 3:g.story.advance()
+ check(g.cutscene.cast.has("THE DIRECTOR") or g.cutscene.shots.size()==2,"the reveal is a comic scene")
+ g.cutscene.stop()
  check(g.story.stage()==5 and g.page=="" and not g.story.scene_playing,"reveal restores gameplay and saves completion")
 
 func pose_checks():

@@ -12,6 +12,7 @@ var loud=false
 var tail=null # screen point of the speaker's mouth, or null when they are off-panel
 var age=0.0
 var keep_below=0.0 # the caption box owns the top-left corner
+var keep_above=0.0 # answer buttons own the bottom right; 0 = none
 var wipe=0.0 # 0..1 covers the page, 1..2 uncovers it, 0 = nothing
 
 func _ready():
@@ -114,9 +115,11 @@ func balloon():
  if tail!=null:
   var side=1.0 if tail.x<s.x*.5 else -1.0
   at=tail+Vector2(side*(half.x+70),-half.y-46)
+ elif keep_above>0:at=Vector2.ZERO # nobody to point at: top corner, clear of faces and answers
  at.x=clampf(at.x,half.x+34,s.x-half.x-34)
  at.y=clampf(at.y,half.y+34,s.y-half.y-40)
  if at.x-half.x<480:at.y=maxf(at.y,keep_below+half.y+12)
+ if keep_above>0:at.y=minf(at.y,keep_above-half.y-16)
  var pop=1.0-.35*pow(1.0-clampf(age/.13,0,1),2)
  half*=pop
  var shape=PackedVector2Array()

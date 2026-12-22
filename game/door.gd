@@ -67,7 +67,7 @@ func clear():
 
 func shut():
  clear()
- game.hud_layer.show()
+ game.hud_layer.visible=game.page in ["","door"] # never over a scene that just started
  layer.hide()
 
 func tick(dt):

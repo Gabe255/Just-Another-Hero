@@ -191,7 +191,10 @@ func aim_at():
 
 # ---------- scene ----------
 func do_scene():
- var list=step.shots.call(self) if step.shots is Callable else step.shots
+ var list=(step.shots.call(self) if step.shots is Callable else step.shots).duplicate()
+ if i+1<info.steps.size() and info.steps[i+1].do=="choice":
+  list[-1]=list[-1].duplicate()
+  list[-1].ask=question(info.steps[i+1])
  game.cutscene.roll(list,func():
   if step.has("leave"):hero.position=step.leave
   advance())
@@ -209,17 +212,26 @@ func do_call():
  over(step.get("wait",.05))
 
 # ---------- choice ----------
-func do_choice():
- clock=0.0
- var opts=step.options.map(func(o):return o[0])
- game.skin="talk"
- game.dialog(step.who,[step.who+": "+step.text.replace("%NAME%",game.called())],opts,func(k,_a):
-  game.menu("")
-  step.options[clampi(k,0,opts.size()-1)][1].call(self)
-  over(.6))
+# Asked inside the last panel of the scene before it, or in a panel of its own.
+var picked=-1
+func question(s):
+ return {"who":s.who,"text":s.text.replace("%NAME%",game.called()),"options":s.options.map(func(o):return o[0]),"pick":func(k):picked=k}
 
-func tick_choice(_dt): # backed out of the question: it is still a question
- if game.page=="" and clock>.4:do_choice()
+func do_choice():
+ if picked<0:
+  var way=-hero.visual.global_basis.z
+  way=Vector3(way.x,0,way.z).normalized()
+  var side=way.cross(Vector3.UP)
+  var cast=[["YOU",Vector3.ZERO,way*3,"slump"]]
+  if step.who!="JORDAN":cast.append([step.who,way*1.9,Vector3.ZERO,"Phone"])
+  var s=campaign.issues.S(floor_at(hero.position),[way*2.6+side*2.2+Vector3.UP*1.7,way*.7+Vector3.UP*1.35,way*2.3+side*2.0+Vector3.UP*1.65,way*.7+Vector3.UP*1.4],cast,[],{"civ":hero.civilian})
+  s.ask=question(step)
+  game.cutscene.roll([s],do_choice)
+  return
+ var k=picked
+ picked=-1
+ step.options[k][1].call(self)
+ over(.6)
 
 # ---------- clues ----------
 # spots: [where, prompt, [[who, line]...], evidence prop]
