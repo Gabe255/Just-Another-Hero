@@ -673,6 +673,7 @@ func build_lab():
   suit.equip(AVATAR.ARMORED)
   suit.position=Vector3(1.5,.95,-3.6)
   suit.sample_parts("Unseal",1.0)
+ preload("res://lab_detail.gd").new().install(self)
  kit.batch(set_root)
  var before=set_root.get_child_count()
  glows.batch(set_root)
@@ -779,7 +780,7 @@ func accident():
   {"len":4.8,"hour":2,"fov":40,"key":[LAB+Vector3(-1.2,1.5,-1.9),"7fe9ff",2.0],"cam":[LAB+Vector3(-.35,1.55,-1.75),LAB+Vector3(-1.95,1.42,-.75),LAB+Vector3(-.6,1.55,-1.6),LAB+Vector3(-1.95,1.45,-.75)],
    "cap":[[.3,"UNIVERSITY PHYSICS WING. 2:14 AM."]],"say":[[1.4,"YOU","Last reading of the night. Then dinner."]],"enter":lab_enter,"tick":read_tick},
   {"len":4.6,"fov":52,"key":[LAB+Vector3(-.4,2.4,-1.9),"ff4a4a",2.4],"cam":[LAB+Vector3(-3.4,1.9,1.5),LAB+Vector3(-.6,1.6,-3.4),LAB+Vector3(-2.9,1.8,.9),LAB+Vector3(-.4,1.7,-3.4)],
-   "say":[[.3,"SPEAKER","Containment at ninety percent. Sixty. Eleven."],[2.8,"YOU","Why would you skip numbers?"]],"enter":alarm_enter,"tick":alarm_tick},
+   "say":[[.3,"SPEAKER","Containment at ninety percent. Sixty. Eleven."],[2.8,"YOU","Cut the power!"]],"enter":alarm_enter,"tick":alarm_tick},
   {"len":3.0,"cut":true,"fov":60,"key":[LAB+Vector3(0,1.9,-2.2),"8ff2ff",5.0],"cam":[LAB+Vector3(1.6,.45,1.4),LAB+Vector3(-1.4,1.3,-1.6),LAB+Vector3(1.2,.5,2.0),LAB+Vector3(-2.2,.9,1.6)],"enter":alarm_enter,"tick":blast_tick},
   {"len":5.0,"cut":true,"fov":46,"key":[LAB+Vector3(-1.2,2.2,3.2),"ff5a4a",1.4],"cam":[LAB+Vector3(-2.5,3.6,2.4),LAB+Vector3(-2.3,0,2.3),LAB+Vector3(-2.4,2.7,2.4),LAB+Vector3(-2.3,0,2.35)],
    "cap":[[.9,"THREE HOURS LATER."]],"say":[[3.2,"YOU","...Ow."]],"enter":out_cold,"tick":cold_tick},
@@ -901,6 +902,7 @@ func read_tick(dt,tt):
  key.light_energy=2.0+.7*sin(tt*13)*smoothstep(3.2,4.4,tt)
 
 func alarm_enter():
+ set_root.get_node("LabDetail").alarm()
  stand(LAB+Vector3(-1.95,.05,-.7),LAB+Vector3(0,0,-3.6))
 
 func alarm_tick(dt,tt):
