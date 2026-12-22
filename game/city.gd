@@ -435,7 +435,7 @@ func suspect(amount,line):
 
 func on_outfit_change(private):
  if private:return
- var seen=witnesses(Vector3(-3,0,15),3.4)
+ var seen=witnesses(game.block.BOOTH,3.4)
  if seen>0:suspect(8*seen,"Someone saw who walked into the booth. Suspicion +%d"%(8*seen))
 
 func find_prompt():

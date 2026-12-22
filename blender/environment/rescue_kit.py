@@ -286,12 +286,41 @@ for x in [-.45]:
     box(x,.88,-.22,.12,.05,.26,K,cut=.03);bar((x-.24,1.0,.36),(x+.24,1.0,.36),.022,K,5)
 finish("Bikes")
 
+# Street photo booth: the changing room. Half-drawn ice-blue curtain, stool, bulbs round the sign, sample strips.
+start()
+R="c8433f";W="fbf4e2"
+box(0,.09,0,1.66,.18,1.5,K,cut=.03)
+box(0,1.2,-.68,1.56,2.1,.1,R);box(-.73,1.2,0,.1,2.1,1.4,R);box(.73,1.2,0,.1,2.1,1.4,R)
+box(0,2.29,0,1.7,.12,1.54,K,cut=.03);box(0,.2,0,1.4,.04,1.3,"6d4a34")
+box(.42,1.2,.66,.66,2.06,.1,R)                       # the panel with the machine in it
+box(.42,1.55,.72,.5,.62,.03,K)
+for i,c in enumerate(["ffd23c","63efff","ff7a35","8fd77a"]):
+    box(.3+(i%2)*.24,1.7-(i//2)*.29,.74,.2,.25,.02,W);box(.3+(i%2)*.24,1.71-(i//2)*.29,.753,.16,.18,.01,c)
+    bar((.3+(i%2)*.24,1.7-(i//2)*.29,.75),(.3+(i%2)*.24,1.7-(i//2)*.29,.765),.05,"8a5638",10)
+    box(.3+(i%2)*.24,1.635-(i//2)*.29,.762,.11,.05,.012,I)
+box(.42,1.02,.73,.42,.26,.05,M,cut=.02);box(.34,1.05,.765,.05,.12,.02,K);box(.5,1.03,.765,.16,.09,.02,"+63ff9b");box(.42,.72,.73,.3,.1,.04,K,cut=.02)
+for s in [-1,1]:
+    for y in [.38,2.1]:box(s*.79,y,0,.03,.05,1.36,W)
+    box(s*.79,1.24,0,.02,.9,.86,W);box(s*.803,1.24,0,.02,.78,.74,"63cfe0")
+    for y,w in [(1.44,.4),(1.26,.56),(1.08,.32)]:box(s*.815,y,.0,.02,.07,w,W)
+# curtain: folds, drawn two thirds across
+folds=[(-.66+.076*i,(.03 if i%2 else -.03)) for i in range(9)]
+for (x0,z0),(x1,z1) in zip(folds,folds[1:]):
+    pane([(x0,.62,.66+z0*1.5),(x1,.62,.66+z1*1.5),(x1,2.14,.66+z1),(x0,2.14,.66+z0)],"63cfe0" if z0<0 else "3fa6c4",.012)
+bar((-.7,2.15,.66),(.1,2.15,.66),.018,M,8)
+bar((-.3,.2,-.1),(-.3,.56,-.1),.04,M,8);bar((-.3,.56,-.1),(-.3,.64,-.1),.2,"ff7a35",16)
+# lit sign box on the roof with bulbs
+box(0,2.56,.5,1.5,.44,.26,K,cut=.05);box(0,2.56,.64,1.36,.32,.02,W)
+for i in range(9):
+    for y in [2.76,2.36]:bar((-.68+.17*i,y,.63),(-.68+.17*i,y,.675),.026,"+ffd23c",8)
+finish("PhotoBooth")
+
 bpy.ops.export_scene.gltf(filepath=str(root/'game/assets/city/Rescue.glb'),export_format='GLB',export_yup=True,export_animations=False,**({'export_vertex_color':'ACTIVE'} if bpy.app.version>=(4,2,0) else {'export_colors':True}))
 
 # Contact sheet for review: every part on its own turntable spot.
 out=Path(sys.argv[-1]) if sys.argv[-1].endswith('.png') else None
 if out:
-    spots={"Van":(-9,0),"Copter":(0,0),"Rotor":(0,0),"TailRotor":(0,0),"Flame":(6,0),"Barrel":(8,0),"Snowman":(10,0),"Balloon":(15,0),"Police":(-8,-8),"Ambulance":(-3,-8),"FireTruck":(3,-8),"Signal":(9,-8),"Shelter":(13,-8),"Bikes":(17,-8),"TrainHead":(-14,-8),"TrainCar":(-18,-8)}
+    spots={"Van":(-9,0),"Copter":(0,0),"Rotor":(0,0),"TailRotor":(0,0),"Flame":(6,0),"Barrel":(8,0),"Snowman":(10,0),"Balloon":(15,0),"Police":(-8,-8),"Ambulance":(-3,-8),"FireTruck":(3,-8),"Signal":(9,-8),"Shelter":(13,-8),"Bikes":(17,-8),"PhotoBooth":(5,-13),"TrainHead":(-14,-8),"TrainCar":(-18,-8)}
     for name,(x,y) in spots.items():
         o=bpy.data.objects[name];o.location=(x,y,3.02 if name=="Rotor" else (2.86 if name=="TailRotor" else 0))
         if name=="TailRotor":o.location=(x+.12,5.98,2.86)

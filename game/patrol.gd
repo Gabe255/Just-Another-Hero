@@ -75,6 +75,7 @@ var door=preload("res://door.gd").new()
 var earpiece=preload("res://earpiece.gd").new()
 var story=preload("res://story_case.gd").new()
 var campaign=preload("res://campaign.gd").new()
+var front=preload("res://front.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_moves=[]
@@ -92,7 +93,8 @@ var dialog_cb
 var dialog_lines=[]
 const FLAGS=["auto vault","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting"]
 const SETTINGS=["deadzone","camera","flight","rumble","resolution"]
-const NAMES={"deadzone":"Stick dead zone","camera":"Camera speed","flight":"Flying camera speed","rumble":"Vibration","resolution":"Picture sharpness","Movement + targeting":"Auto moves + aim help"}
+const NAMES={"deadzone":"Stick dead zone","camera":"Camera speed","flight":"Flying camera speed","rumble":"Vibration","resolution":"Picture sharpness","Movement + targeting":"Auto moves + aim help",
+ "▶  CONTINUE":"CONTINUE","▶  PLAY   Powered Human":"NEW GAME   /   POWERS","▶  PLAY   Armored Hero":"NEW GAME   /   ARMOR"}
 
 func _ready():
  testing="--verify" in OS.get_cmdline_user_args()
@@ -130,9 +132,9 @@ func _ready():
   hero.shake=.9)
  hero.foes=foes
  add_child(portrait)
- portrait.position=Vector3(-.95,1.08,18.85)
- portrait.fov=33
- portrait.rotation.x=-.035
+ portrait.fov=40
+ portrait.position=front.ROOF+Vector3(-1.35,.62,4.6)
+ portrait.rotation=Vector3(.1,0,0)
  add_child(hud)
  hud.add_child(speed_lines)
  hud.add_child(hud_layer)
@@ -220,6 +222,8 @@ func _ready():
  derby.setup(self)
  hud.add_child(grade)
  grade.setup(self)
+ hud.add_child(front)
+ front.setup(self)
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -734,8 +738,9 @@ func menu(next):
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="" and touch_ui.get_child_count()==0 else Input.MOUSE_MODE_VISIBLE
  match page:
   "select":
-   title.text="JUST ANOTHER HERO"
-   hero.position=hero.spawn
+   title.text=""
+   hero.position=front.ROOF
+   block.daylight(1158.0) # the city sits at sunset behind the logo
    hero.visual.reset_pose()
    hero.visual.rotation.y=PI-.26
    hero.fx.clear()
@@ -744,7 +749,7 @@ func menu(next):
    options=["▶  PLAY   Powered Human","▶  PLAY   Armored Hero","Starting outfit","Settings"]
    if profile.data.origin>=0:options.push_front("▶  CONTINUE")
   "pause":
-   title.text="PATROL PAUSED"
+   title.text="PAUSED"
    options=["Resume","Settings","Save and return to title"]
    if hero.origin==1 and not hero.civilian:
     options.append("Close helmet" if hero.visual.helmet_open else "Retract helmet")
@@ -819,11 +824,8 @@ func draw_menu():
    preview=hero.visual.CIVILIAN
   hero.visual.equip(preview)
   hero.visual.rotation.y=PI-.26
-  rows[5].text="FIRST PATROL    /    Westbrook crossing"
-  rows[6].text="Stop two drones and free the courier."
-  rows[7].text="Use CityWatch to dispatch medics."
-  rows[8].text="Change suits in the blue booth on the left."
-  rows[9].text=profile.error
+  rows[5].text=profile.error
+  footer.text=footer.text.get_slice("        Esc",0).get_slice("        %s  Back"%("Circle" if controls.ps else "B"),0)
  if page=="phone":
   rows[8].text=city.time_text()+"    /    %s    /    LEVEL %d"%["NO LIST, JUST A HERO" if grade.unplugged() else "#%d ON THE LIST"%grade.place(),1+int(profile.data.get("xp",0))/300]
   rows[9].text=zone_name
@@ -962,7 +964,13 @@ func dress_panel():
  st.set_corner_radius_all(52 if phone else 6)
  panel.size=Vector2(444 if phone else 512,568)
  panel.position=Vector2(screen().x-panel.size.x-64 if phone else 48.0,40+(screen().y-648)*.5)
- for n in deco:n.visible=not phone
+ var drawn=not phone and (page=="select" or page in front.MENUS) # front.gd paints behind these
+ if drawn:
+  st.bg_color=Color.TRANSPARENT
+  st.set_border_width_all(0)
+  if page=="select":panel.position=Vector2(14,screen().y-442)
+ st.shadow_size=0 if drawn else 10
+ for n in deco:n.visible=not phone and not drawn
  for n in icons:n.hide()
  phone_bar.visible=phone
  title.position=Vector2(40,48) if phone else Vector2(32,20)
@@ -976,9 +984,9 @@ func dress_panel():
  reading.add_theme_color_override("font_color",Color("2a3350" if phone else "cfe0ff"))
  reading.position.x=40 if phone else 36
  reading.size.x=364 if phone else 438
- footer.position.x=40 if phone else 32
+ footer.position=Vector2(40 if phone else 32,404 if page=="select" else 528)
  footer.add_theme_color_override("font_color",Color("6b7898" if phone else "a8bcdf"))
- dim.visible=page in ["pause","settings","assist","bind","more"] or page=="city" and skin=="pause"
+ dim.visible=page=="city" and skin=="pause"
 var zone_name=""
 func change_outfit(private=false):
  set_touch_boost(false)
@@ -1201,7 +1209,7 @@ func _physics_process(dt):
  if incident.info.rescued and incident.info.hp.max()>0:
   target=incident.drones[0 if incident.info.hp[0]>0 else 1].position+Vector3.UP*1.3
  if goal.begins_with("Suit up") and city.inside.place=="":
-  target=Vector3(-3,2.6,15)
+  target=block.BOOTH+Vector3.UP*2.9
   show_pin=true
  if city.inside.place!="":goal=""
  if not incident.info.closed and incident.info.hp.max()==0 and incident.info.rescued:show_pin=false

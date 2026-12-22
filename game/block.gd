@@ -40,15 +40,20 @@ func avatar(h):
  h.shield.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  h.visual.add_child(h.shield)
  h.shield.hide()
- # Temporary changing booth beside the patrol spawn.
- box(self,Vector3(-3,1.25,15),Vector3(1.5,2.5,1.45),NAVY,true)
- box(self,Vector3(-3,2.38,15),Vector3(1.54,.12,1.5),ICE)
- for s in [-1,1]:
-  var stripe=box(self,Vector3(-2.23,1.36+s*.22,15),Vector3(.04,.55,.15),ICE)
-  stripe.rotation.x=.65*s
+ # The changing room: a photo booth on the pavement behind the patrol spawn.
+ box(self,BOOTH+Vector3.UP*1.25,Vector3(1.5,2.5,1.6),NAVY,true).hide()
+ var booth=MeshInstance3D.new()
+ booth.mesh=borough.library.PhotoBooth
+ booth.material_override=borough.enamel()
+ add_child(booth)
+ booth.position=BOOTH
+ booth.rotation.y=PI*.5
+ booth.visibility_range_end=90
+ districts.words(BOOTH+Vector3(.665,2.56,0),PI*.5,"PHOTOS","c8433f",.0042,60)
 
+const BOOTH=Vector3(-9.3,0,20) # curtain faces the street
 func at_booth(hero):
- return hero.position.distance_to(Vector3(-3,0,15))<2.35 and hero.is_on_floor() and not hero.flying and not carried
+ return hero.position.distance_to(BOOTH)<2.35 and hero.is_on_floor() and not hero.flying and not carried
 
 func vehicle(x,z,paint):
  return borough.vehicle(self,x,z,paint)
