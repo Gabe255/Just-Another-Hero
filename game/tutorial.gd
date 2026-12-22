@@ -13,14 +13,11 @@ var count=Label.new()
 
 func steps():
  var touch=not game.touch_buttons.is_empty()
- var list=[
-  ["Drag your LEFT thumb to move" if touch else "Move with W A S D","",func():return moved>4.0],
-  ["Drag the RIGHT side of the screen to look around" if touch else "Move the mouse to look around","",func():return looked>.9],
- ]
- if not game.hero.civilian:
-  list.append(["Tap STRIKE to punch. Tap it again to chain a combo" if touch else "Click or press J to punch. Keep pressing to chain a combo","strike",func():return game.hero.combat.move!=""])
-  list.append(["Tap FLY to take off" if touch else "Press F to fly","fly",func():return game.hero.flying])
- return list
+ var move=["Drag your LEFT thumb to move" if touch else "Move with W A S D","",func():return moved>2.5]
+ var look=["Drag the RIGHT side of the screen to look around" if touch else "Move the mouse to look around","",func():return looked>.9]
+ if game.hero.civilian:return [move,look]
+ return [move,["Tap STRIKE to punch. Tap it again to chain a combo" if touch else "Click or press J to punch. Keep pressing to chain a combo","strike",func():return game.hero.combat.move!=""],
+  look,["Tap FLY to take off" if touch else "Press F to fly","fly",func():return game.hero.flying]]
 
 func setup(owner_game):
  game=owner_game
@@ -60,7 +57,7 @@ func begin():
 func show_step():
  var list=steps()
  if step>=list.size():
-  label.text="You're ready, hero. Follow the yellow marker!"
+  label.text="Up you go." if game.chapter.cold else "You're ready, hero. Follow the yellow marker!"
   count.text="TRAINING COMPLETE"
   hold=3.0
   game.profile.data.tutorial_done=true
@@ -84,6 +81,11 @@ func tick(dt):
  looked+=absf(wrapf(game.hero.pivot.rotation.y-last_yaw,-PI,PI))
  last_yaw=game.hero.pivot.rotation.y
  var list=steps()
+ if game.chapter.cold and step==list.size()-1 and not game.chapter.down(): # finish the crew first
+  box.hide()
+  light("fly",false)
+  return
+ light(list[step][1] if step<list.size() else "",true)
  if step<list.size() and list[step][2].call():
   light(list[step][1],false)
   step+=1

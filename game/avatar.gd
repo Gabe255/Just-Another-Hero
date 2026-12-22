@@ -28,6 +28,17 @@ var mounted := func():pass # the hero's colors go back on whenever the body chan
 func equip(which: int):
  if which == outfit: return
  _mount(MODELS[which].instantiate(), which)
+ for m in model.find_children("*","MeshInstance3D",true,false):m.material_overlay=halo()
+
+# Paper edge around the player, like a cut-out panel: a dark suit on a dark road still reads.
+static var edge
+static func halo():
+ if edge==null:
+  edge=ShaderMaterial.new()
+  edge.shader=preload("res://assets/art/shaders/comic_rim.gdshader")
+  edge.set_shader_parameter("ink",Color("fbf4e2"))
+  edge.set_shader_parameter("width_px",3.2)
+ return edge
 
 # Optional NPC assets do not become mandatory imports or alter hero selection.
 func equip_npc(path: String) -> bool:
@@ -429,7 +440,7 @@ func animate(h,dt,boost,carrying):
  var shove=(.24+.12*commit)*hit-.13*cock if h.combat.move!="" and not blast and not pulse and not comet else 0.0
  position.x-=sin(rotation.y)*shove
  position.z=-cos(rotation.y)*shove
- position.y=.9-.015*hit*float(shove>0)+.014*sin(h.clock*8)*fight_mix*(1-stride)-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+hop-.065*commit*hit*float(not launcher)-.17*cock*float(launcher and not airborne)
+ position.y=.9-.015*hit*float(shove>0)+.007*(1+sin(h.clock*8))*fight_mix*(1-stride)-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+hop-.065*commit*hit*float(not launcher)-.17*cock*float(launcher and not airborne)
  var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.14*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch+.24*recoil+.19*takeoff

@@ -194,7 +194,7 @@ func _ready():
   sfx.play(sound)
   if sound=="slam":smash.burst(hero.position,3.2,Vector3.ZERO))
  tutorial.setup(self)
- cutscene.finished.connect(func():chapter.begin(cutscene.origin) if cutscene.act=="morning" else chapter.after_origin(cutscene.origin))
+ cutscene.finished.connect(func():chapter.begin(cutscene.origin) if cutscene.act=="morning" else start(cutscene.origin))
  add_child(chapter)
  chapter.setup(self)
  add_child(story)
@@ -463,6 +463,11 @@ func update_hud(goal,prompt,point,show_pin):
  if touch_buttons.has("descend"):
   touch_buttons.descend.visible=hero.flying and not hero.civilian
   touch_buttons.use.visible=prompt!=""
+  # Only what the moment needs: no guard on a quiet street, no sprint in the middle of a brawl.
+  var hero_time=not hero.civilian
+  touch_buttons.guard.visible=hero_time and (crime or city.events.active!="" or smash.brawling() or hero.brawl_time>0)
+  touch_buttons.boost.visible=hero.flying or not smash.brawling()
+  for b in ["strike","blast","fly"]:touch_buttons[b].visible=hero_time
  var area="UNIVERSITY LAB" if chapter.lab_active else (city.inside.PLACES[city.inside.place][0] if city.inside.place!="" else block.districts.zone(hero.position))
  if area!=zone_name:
   hud_time=4
@@ -488,8 +493,8 @@ func update_hud(goal,prompt,point,show_pin):
  pill.position.x=screen().x/2-pill.size.x/2
  if touch_buttons.has("use"):touch_buttons.use.set_lit(prompt!="")
 
-# action: [caption, position, radius, accent]. Thumb arc around JUMP; system buttons top right.
-const TOUCH={"jump":["JUMP",Vector2(1070,560),46,"59e9ff"],"strike":["STRIKE",Vector2(960,592),36,"ffd24a"],
+# action: [caption, position, radius, accent]. Thumb arc around STRIKE; system buttons top right.
+const TOUCH={"jump":["JUMP",Vector2(956,592),36,"59e9ff"],"strike":["STRIKE",Vector2(1068,556),50,"ffd24a"],
  "blast":["BLAST",Vector2(966,490),32,"59e9ff"],"dash":["DODGE",Vector2(1078,452),29,"b9c8e6"],
  "guard":["GUARD",Vector2(864,604),28,"b9c8e6"],"fly":["FLY",Vector2(1090,356),27,"59e9ff"],
  "descend":["DOWN",Vector2(1004,394),25,"b9c8e6"],"boost":["BOOST",Vector2(870,512),27,"ff8a3d"],
@@ -557,7 +562,7 @@ func refresh_touch():
 
 func save():
  # Do not overwrite an existing checkpoint during the unsaved civilian prologue.
- if chapter.active:return
+ if chapter.active or chapter.cold:return
  profile.data.city=city.data
  if incident:
   profile.data.origin=hero.origin
@@ -582,7 +587,6 @@ func leave_interior():
 func start(origin,resume=false):
  if chapter.active:chapter.cleanup()
  story.ink.hide()
- chapter.practice_pending=false
  leave_interior()
  city.events.clear()
  campaign.load_book()
@@ -630,7 +634,7 @@ func start(origin,resume=false):
  menu("")
  earpiece.reset()
  link.reset()
- if not resume:earpiece.say("drones")
+ if not resume and not chapter.cold:earpiece.say("drones")
  if not testing and not profile.data.get("tutorial_done",false):tutorial.begin()
  save()
 
@@ -683,13 +687,8 @@ func type_name(after):
 
 func intro(origin):
  if profile.error!="":profile.discard_broken()
- if not testing and city.data.name=="":
-  name_menu(intro.bind(origin))
-  return
- if testing:
-  start(origin)
-  return
- play_origin(origin,"morning")
+ if testing:start(origin)
+ else:chapter.cold_open(origin)
 
 func play_origin(origin,scene="origin"):
  page="cutscene"
@@ -699,10 +698,10 @@ func play_origin(origin,scene="origin"):
  cutscene.play(origin,scene)
 
 func menu(next):
- if chapter.active and next=="phone":
+ if (chapter.active or chapter.cold) and next=="phone":
   chapter.phone()
   return
- if chapter.active and next=="pause":
+ if (chapter.active or chapter.cold) and next=="pause":
   chapter.pause_menu()
   return
  resume_wait=2
@@ -1168,13 +1167,16 @@ func _physics_process(dt):
  block.tick(dt,not incident.info.closed)
  var was=incident.info.closed
  incident.tick(dt)
+ if chapter.cold:
+  chapter.cold_tick(dt)
+  if page!="":return
  if not was and incident.info.closed:
   campaign.first_night()
   return
  timer-=dt
  if timer<=0: message.text=""
  var goal=incident.objective()
- if incident.info.closed and city.events.active!="":goal=city.events.objective()
+ if incident.info.closed and city.events.active!="":goal="Take off" if chapter.cold and chapter.down() else city.events.objective()
  elif incident.info.closed and city.inside.place=="":goal="Patrol Westbrook   /   next call in %ds"%ceili(maxf(city.events.cool,1))
  if hero.civilian and incident.info.hp.max()>0:goal="Suit up at the booth"
  var car_prompt="" if city_used or city.events.hands_full() else block.lift(hero,not hero.civilian and not block.at_booth(hero) and (incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3))

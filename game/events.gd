@@ -465,7 +465,9 @@ func put_down(n):
  n.timer=1e9
 
 func alert(text):
- city.game.notify(text.get_slice("   /   ",1))
+ # Jordan and the red alert already say it. The banner is only for when he's off the air.
+ if city.game.link.dead():city.game.notify(text.get_slice("   /   ",1))
+ else:city.game.sfx.play("alert",1.0,-4)
  city.game.alert_text=text
 
 func hands_full():

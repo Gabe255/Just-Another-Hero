@@ -715,12 +715,20 @@ const THREE=[[Vector2(.018,.03),Vector2(.37,.03),Vector2(.3,.97),Vector2(.018,.9
 const TWO=[[Vector2(.018,.03),Vector2(.56,.03),Vector2(.46,.97),Vector2(.018,.97)],
  [Vector2(.575,.03),Vector2(.982,.03),Vector2(.982,.97),Vector2(.475,.97)]]
 
+const UP_HERE=Vector3(0,23,8)
+# The opening fight, frozen mid-leap while the caption backs the story up.
+func held_tick(dt,tt):
+ body(.9,-.5)
+ pose(hero.visual,"leap",dt,10 if tt<.3 else 0)
+
 # Prologue, before the player wakes up: the city's famous heroes, then the one nobody has heard of.
 func morning():
  var A=game.city.inside.ORIGIN
  var R=roof(-19,22)
  var S=Vector3(-1.5,0,-6)
  return [
+  {"len":3.6,"hour":18.4,"fov":46,"cam":[UP_HERE+Vector3(2.6,-.5,-4.2),UP_HERE+Vector3(0,1.1,0),UP_HERE+Vector3(2.2,-.2,-3.4),UP_HERE+Vector3(0,1.2,0)],
+   "cap":[[.2,"OKAY. HOLD ON."],[1.5,"BACK UP. A FEW WEEKS EARLIER."]],"enter":func():stand(UP_HERE,UP_HERE+Vector3(1,0,-6)),"tick":held_tick},
   {"len":5.6,"hour":7.2,"cam":[Vector3(6,31,58),Vector3(-4,20,0),Vector3(1,27,44),Vector3(0,22,-20)],
    "cap":[[.4,"WESTBROOK. EIGHT MILLION PEOPLE."],[3.0,"ABOUT FORTY OF THEM CAN DO THAT."]],"enter":dawn_enter,"tick":dawn_tick},
   {"len":5.0,"hour":7.6,"cap":[[.5,"THEY GET THE STATUES. THE CEREAL BOXES. THE THEME SONGS."]],
