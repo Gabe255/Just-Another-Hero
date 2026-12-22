@@ -85,47 +85,50 @@ func dress():
  fx.FADE=Color(.01,.23,1,0)
  for k in ["deep","bright"]:hero.shield.material_override.set_shader_parameter(k,null)
  if game.city.data.is_empty():return
- var wardrobe=closet(not hero.civilian)
- var look=wardrobe[int(game.city.data.clothes if hero.civilian else mine("look"))]
- if look.size()>2:
-  var colors={}
-  if hero.civilian:
-   for k in ["Indigo_Fabric","Navy_Fabric"]:colors[k]=Color(look[2])
-   for k in ["Cloth_Fabric","Fold_Fabric"]:colors[k]=Color(look[3])
-  else:
-   var glow=Color(look[2])
-   for k in GLOW:colors[k]=glow.darkened(1-GLOW[k]) if GLOW[k]<=1 else glow.lightened(.75)
-   for k in CLOTH:colors[k]=Color(look[3])
-   for k in PLATES:colors[k]=Color(look[4])
-   fx.BLUE=Color(glow.darkened(.3),.88)
-   fx.CYAN=Color(glow.lightened(.12),.93)
-   fx.FADE=Color(glow.darkened(.5),0)
-   var pane={"deep":glow.darkened(.25),"bright":glow.lightened(.35)}
-   for k in pane:
-    var c=pane[k].srgb_to_linear()
-    hero.shield.material_override.set_shader_parameter(k,Vector3(c.r,c.g,c.b))
-  for mi in hero.visual.model.find_children("*","MeshInstance3D",true,false):
-   for i in mi.mesh.get_surface_count():
-    var id=str(mi.mesh.surface_get_material(i).resource_name)
-    if not colors.has(id):continue
-    var m=mi.get_surface_override_material(i).duplicate()
-    m.set_shader_parameter("albedo",colors[id])
-    if GLOW.has(id):m.set_shader_parameter("emission_color",colors[id])
-    mi.set_surface_override_material(i,m)
-  if look.size()>5:put_on(look[5])
+ var look=closet(not hero.civilian)[int(game.city.data.clothes if hero.civilian else mine("look"))]
+ if look.size()>2 and not hero.civilian:
+  var glow=Color(look[2])
+  fx.BLUE=Color(glow.darkened(.3),.88)
+  fx.CYAN=Color(glow.lightened(.12),.93)
+  fx.FADE=Color(glow.darkened(.5),0)
+  var pane={"deep":glow.darkened(.25),"bright":glow.lightened(.35)}
+  for k in pane:
+   var c=pane[k].srgb_to_linear()
+   hero.shield.material_override.set_shader_parameter(k,Vector3(c.r,c.g,c.b))
+ paint(hero.visual,look,not hero.civilian)
  scuff()
 
-func closet(suit):return LOOKS+[SUITS[hero.origin]] if suit else CLOTHES
-
-func put_on(kit_name):
- var kit=load("res://assets/heroes/suits/%s.glb"%kit_name).instantiate()
- hero.visual.COMIC.apply(kit,.8)
+# Colors a body and hangs the modeled suit on it. Also used by the wardrobe's stand-in.
+func paint(who,look,suit):
+ if look.size()<3:return
+ var colors={}
+ if suit:
+  var glow=Color(look[2])
+  for k in GLOW:colors[k]=glow.darkened(1-GLOW[k]) if GLOW[k]<=1 else glow.lightened(.75)
+  for k in CLOTH:colors[k]=Color(look[3])
+  for k in PLATES:colors[k]=Color(look[4])
+ else:
+  for k in ["Indigo_Fabric","Navy_Fabric"]:colors[k]=Color(look[2])
+  for k in ["Cloth_Fabric","Fold_Fabric"]:colors[k]=Color(look[3])
+ for mi in who.model.find_children("*","MeshInstance3D",true,false):
+  for i in mi.mesh.get_surface_count():
+   var id=str(mi.mesh.surface_get_material(i).resource_name)
+   if not colors.has(id):continue
+   var m=mi.get_surface_override_material(i).duplicate()
+   m.set_shader_parameter("albedo",colors[id])
+   if GLOW.has(id):m.set_shader_parameter("emission_color",colors[id])
+   mi.set_surface_override_material(i,m)
+ if look.size()<6:return
+ var kit=load("res://assets/heroes/suits/%s.glb"%look[5]).instantiate()
+ who.COMIC.apply(kit,.8)
  var cloth=kit.find_children("*","MeshInstance3D",true,false)[0]
  cloth.owner=null
  cloth.get_parent().remove_child(cloth)
- hero.visual.rig.add_child(cloth)
+ who.rig.add_child(cloth)
  cloth.skeleton=NodePath("..")
  kit.free()
+
+func closet(suit):return LOOKS+[SUITS[hero.origin]] if suit else CLOTHES
 
 func wear():return float(game.city.data.wear.get(str(hero.origin),0)) if not hero.civilian else 0.0
 
@@ -172,8 +175,8 @@ func patch_up():
 
 # ---------- menus ----------
 func menu():
- game.dialog("HERO FILE",["Hero rank %d     $%d"%[1+int(game.profile.data.get("xp",0))/300,game.city.data.money]],["Powers   /   %d to spend"%points(),"Suits","Streetwear","My comics","Photo mode","Name   /   "+game.called(),"Back to CityWatch"],func(i,_a):
-  [powers,looks.bind(true),looks.bind(false),game.moments.open,game.photo.open,game.name_menu.bind(func():game.menu("phone")),game.menu.bind("phone")][i].call())
+ game.dialog("HERO FILE",["Hero rank %d     $%d"%[1+int(game.profile.data.get("xp",0))/300,game.city.data.money]],["Powers   /   %d to spend"%points(),"Wardrobe","My comics","Photo mode","Name   /   "+game.called(),"Back to CityWatch"],func(i,_a):
+  [powers,game.wardrobe.open.bind(true,menu),game.moments.open,game.photo.open,game.name_menu.bind(func():game.menu("phone")),game.menu.bind("phone")][i].call())
 
 func powers(branch=-1):
  var own=mine("powers")
@@ -200,38 +203,30 @@ func powers(branch=-1):
    powers(branch)
   else:powers())
 
-func looks(suit):
- var list=closet(suit)
+func has_it(i,l):return i==0 or l[0] in game.city.data.owned
+func affords(l):return game.city.data.money>=l[1] and (l[1]>=0 or game.city.data.hideouts.size()>=game.life.CAMP.CAMPS.size())
+
+# Puts on suit or outfit number i, buying it first if needed. False means you cannot have it yet.
+func choose(suit,i):
  var d=game.city.data
- var owned=d.owned
- var now=int(mine("look") if suit else d.clothes)
- var opts=[]
- for i in list.size():
-  var l=list[i]
-  var free=i==0 or l[0] in owned
-  opts.append(l[0]+("     wearing" if i==now else ("" if free else ("     $%d"%l[1] if l[1]>0 else "     clear every hideout"))))
- game.dialog("SUITS" if suit else "STREETWEAR",["$%d"%d.money],opts+["Back"],func(i,_a):
-  if i>=list.size():
-   menu()
-   return
-  var l=list[i]
-  if i>0 and not l[0] in owned:
-   if l[1]<0 and d.hideouts.size()<game.life.CAMP.CAMPS.size() or d.money<l[1]:
-    game.sfx.play("block")
-    return
-   d.money-=maxi(0,l[1])
-   owned.append(l[0])
-   game.sfx.play("success")
-  if suit:d.look[str(hero.origin)]=i
-  else:
-   # New clothes, new silhouette: people stop connecting the dots. Works once a day.
-   if i!=now and d.disguised!=d.day:
-    d.disguised=d.day
-    d.suspicion=maxf(0,d.suspicion-15)
-   d.clothes=i
-  redress()
-  game.save()
-  looks(suit))
+ var l=closet(suit)[i]
+ if not has_it(i,l):
+  if not affords(l):
+   game.sfx.play("block")
+   return false
+  d.money-=maxi(0,l[1])
+  d.owned.append(l[0])
+ if suit:d.look[str(hero.origin)]=i
+ else:
+  # New clothes, new silhouette: people stop connecting the dots. Works once a day.
+  if i!=int(d.clothes) and d.disguised!=d.day:
+   d.disguised=d.day
+   d.suspicion=maxf(0,d.suspicion-15)
+  d.clothes=i
+ redress()
+ game.save()
+ game.sfx.play("success")
+ return true
 
 func redress():
  var o=hero.visual.outfit

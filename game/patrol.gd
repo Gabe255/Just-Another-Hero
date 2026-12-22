@@ -66,6 +66,7 @@ var weather=preload("res://weather.gd").new()
 var life=preload("res://life.gd").new()
 var gear=preload("res://gear.gd").new()
 var photo=preload("res://photo.gd").new()
+var wardrobe=preload("res://wardrobe.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
@@ -219,6 +220,8 @@ func _ready():
  gear.setup(self)
  hud.add_child(photo)
  photo.setup(self)
+ hud.add_child(wardrobe)
+ wardrobe.setup(self)
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -1009,6 +1012,9 @@ func _input(e):
  show_touch()
  if page=="story_scene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
+  return
+ if page=="wardrobe":
+  wardrobe.input(e)
   return
  if page=="photo":
   photo.input(e)
