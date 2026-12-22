@@ -31,6 +31,7 @@ const LINES={
   "countdown":["Neon Rats put four slime bombs around the block. Same clock on all of them. Get them UP and let go."],
   "streetrace":["Redliners are racing on the avenues. Plant your feet and block one head-on. Please film it."],
   "skyheist":["They didn't rob the bank, they took the BANK. Vault's on a cable. Break the clamp and then, um. Catch it."],
+  "bank":["Bank job! Three people on the steps, so go in quiet. And, um, that van has its engine on."],
   "turfwar":["Two gangs on one corner. Good news, they hate each other. Bad news, they both hate you."],
   "rampage":["That's a demolition walker. It's four stories. Okay. Okay! Knees. Everything with knees hates getting hit in the knees."],
   "blackout":["Whole street's dark. Three breaker boxes, all popped. Get the lights back before people get clever."],

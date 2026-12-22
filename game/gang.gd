@@ -708,7 +708,7 @@ func give_up():
  if standing().is_empty():events.gang_down()
 
 func bolt_for_it(t):
- if events.active in ["hideout","blackout","parade","turfwar","skyheist"]:return false # nowhere to run to: this is home
+ if events.active in ["hideout","blackout","parade","turfwar","skyheist","bank"]:return false # nowhere to run to: this is home
  if t.kind in ["bruiser","shield","nemesis","boss"] or (t.kind!="jet" and randf()>.4):return false
  t.mode="run"
  run_time=0

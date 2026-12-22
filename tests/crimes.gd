@@ -47,7 +47,7 @@ func run():
  ev.cool=9999
  await wait(10)
  var only=OS.get_environment("ONLY")
- for t in ["snatch","countdown","streetrace","skyheist","turfwar","rampage"]:
+ for t in ["snatch","countdown","streetrace","skyheist","turfwar","rampage","bank"]:
   if only=="" or t in only.split(","):await call(t)
  print("Crime failures ",failed)
  quit(1 if failed else 0)
@@ -200,3 +200,31 @@ func rampage():
  var out=await until(func():return ev.active!="rampage" or j.driver!=null,900)
  check(out and ev.active=="rampage","rampage: the driver gives up")
  check(await ends("rampage"),"rampage: over")
+
+func bank():
+ h.flying=false
+ put(Vector3(-20,.2,38))
+ ev.open("bank")
+ await wait(5)
+ var j=ev.job
+ check(ev.gang.quiet and ev.gang.thugs.size()==5 and j.people.size()==3,"bank: a crew, three people, nobody has seen you")
+ check(ev.gang.thugs.all(func(t):return h.ray(t.n.position+Vector3.UP*.4,t.n.position+Vector3.UP*1.7).is_empty()),"bank: nobody stands inside a wall")
+ var from=j.chase.van.position
+ await wait(60)
+ check(j.chase.van.position==from,"bank: the van waits")
+ for t in ev.gang.thugs:ev.gang.hurt(t,30,Vector3.RIGHT,true)
+ check(await until(func():return j.stage==2,900),"bank: the last one makes a run for the van")
+ await wait(150)
+ check(j.chase.van.position.distance_to(from)>15 and j.bags[0].position.distance_to(j.chase.van.position)<5,"bank: it turns into a car chase, bags on the roof")
+ check(not j.chase.van.position.y>1,"bank: van on the road")
+ j.chase.damage(30,j.chase.van.position)
+ check(await until(func():return ev.active!="bank",900) and ev.last_result=="success","bank: money back")
+ # The quick way: catch him on the pavement.
+ ev.open("bank")
+ await wait(3)
+ j=ev.job
+ for t in ev.gang.thugs:ev.gang.hurt(t,30,Vector3.RIGHT,true)
+ await until(func():return j.boss!=null,600)
+ put(j.boss.position+Vector3(1.6,.1,0))
+ check(ev.job.hit("strike"),"bank: caught on the pavement")
+ check(await until(func():return ev.active!="bank",900) and ev.last_result=="success" and j==j,"bank: no chase needed")

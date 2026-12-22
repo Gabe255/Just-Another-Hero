@@ -197,6 +197,7 @@ func build(b):
    node.get_child(i).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
    node.get_child(i).material_override=earth
   flatkit.free()
+ savings()
  kit.flush()
  set_time(1050.)
 
@@ -379,6 +380,18 @@ func elevated():
  for k in [-1,1]:
   detail(k*6.6,10.35,-35.9,3.0,.1,.55,"b0703c")
   detail(k*6.6,10.1,-35.9,2.6,.4,.12,INK)
+
+# Westbrook Savings, on the blank corner across from the stadium. bank.gd robs it.
+func savings():
+ var at=preload("res://bank.gd").AT
+ kit.place("BankFront",at,PI/2,Vector3.ONE,130)
+ words(at+Vector3(1.93,4.5,0),PI/2,"WESTBROOK SAVINGS","fff4d0",.0135,90.0)
+ for q in [[1.35,.075,0,2.7,.15,8.0],[1.15,.225,0,2.3,.15,8.0],[.95,.375,0,1.9,.15,8.0],[.95,5.0,0,1.9,1.3,8.1],[.2,2.5,0,.4,4.2,7.7],[1.4,2.4,-3.3,.6,3.6,.6],[1.4,2.4,-1.75,.6,3.6,.6],[1.4,2.4,1.75,.6,3.6,.6],[1.4,2.4,3.3,.6,3.6,.6]]:
+  var c=CollisionShape3D.new()
+  c.shape=BoxShape3D.new()
+  c.shape.size=Vector3(q[3],q[4],q[5])
+  c.position=at+Vector3(q[0],q[1],q[2])
+  body.add_child(c)
 
 func shelter(x,z,yaw):
  kit.place("Shelter",Vector3(x,0,z),yaw,Vector3.ONE,85)
