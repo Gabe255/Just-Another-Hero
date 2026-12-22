@@ -13,6 +13,31 @@ const PEOPLE=["PedCommuter","PedElder","PedJogger","PedStudent","PedKid",""]
 static func crowd_asset(seed_id:int)->String:
  var pick=PEOPLE[posmod(seed_id*7+3,PEOPLE.size())]
  return "" if pick=="" else "res://assets/street_npcs/%s.glb"%pick
+const WEAR=preload("res://assets/city/Wear.glb") # hats, hair, vests, coats: blender/environment/wear_kit.py
+const FACE=["Glasses","Shades","Beard","Bandana","Headset","Headphones","Sweatband"] # sits on top of the hair they already have
+const LOW=["Coat","Skirt","Apron"] # swing free of the legs, so they come off while somebody sits
+# People with a job or a name. "Part:colour" puts it on, "-Surface" takes it off.
+const NAMED={
+ "Jordan":"Headset:e8742f",
+ "Rosa":"HairBun:2b1a12 Glasses Apron:2f8f5a -Pack -Hood -String",
+ "Theo":"Beanie:c9493f Beard:2b1a12 Apron:24524c -Pack -Hood -String",
+ "Mr. Okafor":"HairShort:cfd2da Beard:cfd2da Glasses Apron:c9493f -Pack -Hood -String",
+ "Dot":"HairPuffs:7a2e8e Headphones:ff4fae -Pack",
+ "Nia":"HairAfro:1a1a22 Glasses Coat:f4f7fa -Pack -Hood -String",
+ "Ines":"HairLong:5a2f1e Glasses Scarf:d8434a -Pack -Hood",
+ "Professor":"HairShort:dcdfe6 Beard:dcdfe6 Glasses Coat:f4f4f8 Tie:8c1a34 -Pack -Hood -String",
+ "Sgt. Park":"HairShort:3a3f4c VestPolice -Pack -Hood -String",
+ "Nurse":"HairPony:5a3a1e MedicBag -Pack -Hood -String",
+ "Dock worker":"HardHat:ffc93c VestSafety:ff7a2f -Pack -Hood",
+ "Night guard":"CapPolice VestSafety:ffd23c -Pack -Hood",
+ "Reporter":"HairBob:7a2e1e Coat:d8434a Tie:22407c -Pack -Hood -String",
+ "Walt":"SunHat:8a6a44 Beard:cfd2da -Pack",
+ "Fan one":"HairPony:b88a4a Skirt:ef7fa8 -Pack","Fan two":"CapBack:3c8fff Glasses -Pack"}
+const JOBS={2:"HairBun:2b1a12 MedicBag -Pack -Hood -String",3:"CapPolice VestPolice -Pack -Hood -String",4:"HelmetFire:e0392f VestSafety:c99a3a -Pack -Hood -String"}
+static var parts={}
+static var cloth={}
+static var gone
+var low=[]
 var visual
 var id=""
 var traits=""
@@ -48,19 +73,37 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  add_child(visual)
  if asset_path=="" and look==1:
   asset_path="res://assets/street_npcs/%s.glb"%STREET_MODELS[posmod(seed_id,STREET_MODELS.size())]
+ var outfit=str(NAMED.get(name_id.capitalize() if name_id==name_id.to_upper() else name_id,JOBS.get(look,"")))
+ var own=asset_path=="" and look!=0 # only Jordan borrows your body
+ if own:asset_path="res://assets/street_npcs/%s.glb"%("PedStudent" if "Cap" in outfit or "H" in outfit and ("Hat" in outfit or "Helmet" in outfit) or "Beanie" in outfit else "PedCommuter")
  var custom=visual.equip_npc(asset_path)
  if not custom:visual.equip(AVATAR.CIVILIAN)
  child=custom and asset_path.ends_with("PedKid.glb")
  if child:
   traits="fan"
   speed*=.85
- var colors={"Navy_Fabric":TOPS[r.randi()%TOPS.size()],"Cloth_Fabric":TOPS[r.randi()%TOPS.size()],
-  "Denim_Fabric":PANTS[r.randi()%PANTS.size()],"Hair_Fabric":HAIR[r.randi()%HAIR.size()]}
+ # Navy = yoke and hood, Denim = jacket, Indigo = shirt, Cloth = trousers
+ var colors={"Navy_Fabric":TOPS[r.randi()%TOPS.size()],"Cloth_Fabric":PANTS[r.randi()%PANTS.size()],
+  "Denim_Fabric":TOPS[r.randi()%TOPS.size()],"Indigo_Fabric":(TOPS+["f4f0e4","f4f0e4","2b2b33"])[r.randi()%(TOPS.size()+3)],"Hair_Fabric":HAIR[r.randi()%HAIR.size()]}
  var skin=SKIN[r.randi()%SKIN.size()]
  for k in ["Skin_Skin","Skin2_Skin","Lip_Skin"]:colors[k]=skin
  if look>=0:colors=look_for(look)
- if not custom:tint(colors)
+ if look!=1 and "Ped" in asset_path and not child:
+  if outfit=="" and "/Ped" in asset_path:outfit=pick_outfit(r,asset_path)
+  if "Coat:" in outfit: # one garment: sleeves and collar match the skirt of the coat
+   colors.Denim_Fabric=outfit.get_slice("Coat:",1).get_slice(" ",0)
+   colors.Navy_Fabric=colors.Denim_Fabric
+  colors.merge({"Hood_Fabric":colors.Navy_Fabric,"Pack_Fabric":TOPS[r.randi()%TOPS.size()],"Shoe_Fabric":["f4f4f8","2b2b33","c9493f","f4f4f8"][r.randi()%4]})
+  if look>1:colors.Shoe_Fabric="1c1c24"
+  tint(colors)
+ elif not custom:tint(colors)
  visual.scale=Vector3.ONE*r.randf_range(.92,1.05)
+ if look==-1:visual.scale*=Vector3(r.randf_range(.88,1.03),1,r.randf_range(.9,1.03))
+ if outfit=="" and child:outfit=pick_outfit(r,asset_path)
+ if outfit!="":
+  if "-Pack" in outfit and "Vest" not in outfit and look!=1:outfit+=" Back:"+str(colors.Denim_Fabric)
+  if look>1 or "Coat" in outfit or "Apron" in outfit or r.randf()<.6:outfit+=" -Rip"
+  wear(outfit,colors.get("Hair_Fabric","2b1a12"))
  phase=r.randf()
  visual.face_clock=clock
 
@@ -69,10 +112,80 @@ func look_for(which):
  match which:
   0:return {"Navy_Fabric":"e8742f","Cloth_Fabric":"f4e4c1","Denim_Fabric":"3a5a3a","Hair_Fabric":"0e0a08","Skin_Skin":"6b4430","Skin2_Skin":"6b4430","Lip_Skin":"6b4430"}
   1:return {"Navy_Fabric":"1c1c22","Cloth_Fabric":"b3242f","Denim_Fabric":"18181c","Hair_Fabric":"2b1d19","Skin_Skin":"9e7255","Skin2_Skin":"784c39","Lip_Skin":"805047"}
-  2:return {"Navy_Fabric":"f2f6f8","Cloth_Fabric":"2a8a6a","Denim_Fabric":"2a3a5a","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
-  3:return {"Navy_Fabric":"22407c","Cloth_Fabric":"dfe6f2","Denim_Fabric":"16203c","Hair_Fabric":"120c0a","Skin_Skin":"8d5a3b","Skin2_Skin":"8d5a3b","Lip_Skin":"8d5a3b"}
-  4:return {"Navy_Fabric":"c99a3a","Cloth_Fabric":"f2f0dc","Denim_Fabric":"3a3226","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
+  2:return {"Navy_Fabric":"2a8a6a","Cloth_Fabric":"1f3a5a","Denim_Fabric":"f2f6f8","Indigo_Fabric":"2a8a6a","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
+  3:return {"Navy_Fabric":"16203c","Cloth_Fabric":"18223f","Denim_Fabric":"2f57a6","Indigo_Fabric":"dfe6f2","Hair_Fabric":"120c0a","Skin_Skin":"8d5a3b","Skin2_Skin":"8d5a3b","Lip_Skin":"8d5a3b"}
+  4:return {"Navy_Fabric":"3a3226","Cloth_Fabric":"b8862e","Denim_Fabric":"c99a3a","Indigo_Fabric":"2b2b33","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
  return {}
+
+# Nobody in Westbrook dresses twice the same: hair, hat, glasses, coat, skirt, scarf and bags, by seed.
+func pick_outfit(r,asset):
+ var any=func(list):return list[r.randi()%list.size()]
+ var tone=func():return any.call(TOPS+["f4e4c1","24306a","1f2433"])
+ var on=[]
+ if child:return any.call(["HairPuffs","HairBraids","HairAfro","BallCap:"+tone.call(),"BeaniePom:"+tone.call(),"","","CapBack:"+tone.call()])
+ var old="Elder" in asset
+ if "Student" in asset and r.randf()<.6:on.append(any.call(["Beanie:","BeaniePom:","BallCap:","CapBack:","SunHat:"])+tone.call())
+ elif not old and r.randf()<.86:on.append(any.call(["HairLong","HairBun","HairPony","HairAfro","HairBob","HairLocs","HairBraids","HairPuffs","HairShort"]))
+ if r.randf()<(.5 if old else .2):on.append("Glasses")
+ elif r.randf()<.1:on.append("Shades")
+ if r.randf()<.16:on.append("Beard")
+ var kit=r.randf()
+ if "Jogger" in asset:
+  on.append("Sweatband:"+tone.call() if on.is_empty() else ("Headphones:"+tone.call() if kit<.5 else ""))
+  return " ".join(on)+" -Pack -Hood"
+ if kit<.22:on.append("Coat:"+tone.call()+" -Pack -Hood -String"+(" Tie:"+tone.call() if r.randf()<.5 else ""))
+ elif kit<.42:on.append("Skirt:"+tone.call()+" -Pack"+(" -Hood" if r.randf()<.6 else ""))
+ elif kit<.54:on.append("Scarf:"+tone.call()+" -Pack -Hood")
+ elif kit<.64:on.append("Tote:"+tone.call()+" -Pack")
+ elif kit<.84:on.append("-Pack"+(" -Hood -String" if r.randf()<.5 else ""))
+ return " ".join(on)
+
+func wear(list,hair="2b1a12"):
+ if parts.is_empty():
+  var pack=WEAR.instantiate()
+  for n in pack.get_children():parts[str(n.name)]=n.mesh
+  pack.free()
+  gone=ShaderMaterial.new()
+  gone.shader=Shader.new()
+  gone.shader.code="shader_type spatial;render_mode unshaded,shadows_disabled;void vertex(){VERTEX=vec3(0.);POSITION=vec4(9.,9.,9.,1.);}"
+ var off=[]
+ for item in list.split(" ",false):
+  if item.begins_with("-"):
+   off.append(item.substr(1)+"_Fabric")
+   continue
+  var id=item.get_slice(":",0)
+  var tone=item.get_slice(":",1) if ":" in item else (hair if id.begins_with("Hair") or id=="Beard" else "ffffff")
+  var on_head=id not in ["VestPolice","VestSafety","Apron","MedicBag","Coat","Skirt","Scarf","Tie","Tote","Back"]
+  if id.begins_with("Hair"):off.append_array(["Hair_Fabric","Cap_Fabric"])
+  elif on_head and id not in FACE:off.append("Cap_Fabric")
+  var socket=BoneAttachment3D.new()
+  socket.bone_name="Head" if on_head else "Spine2"
+  visual.rig.add_child(socket)
+  var n=MeshInstance3D.new()
+  n.mesh=parts[id]
+  n.material_override=dye(tone,id!="Glasses")
+  n.visibility_range_end=70.0 if on_head else 45.0
+  if child:n.scale=Vector3.ONE*1.06
+  if id=="Headset":n.scale=Vector3(1.16,1.24,1.12)
+  socket.add_child(n)
+  if id in LOW:low.append(n)
+ for mi in visual.model.find_children("*","MeshInstance3D",true,false):
+  if mi.mesh==null or mi.get_parent() is BoneAttachment3D:continue
+  for i in mi.mesh.get_surface_count():
+   if mi.mesh.surface_get_material(i) and str(mi.mesh.surface_get_material(i).resource_name) in off:mi.set_surface_override_material(i,gone)
+
+static func dye(tone,ink=true):
+ var key=tone+str(ink)
+ if not cloth.has(key):
+  var m=ShaderMaterial.new()
+  m.shader=preload("res://assets/city/enamel.gdshader")
+  m.set_shader_parameter("paint",Color(tone))
+  if ink and not preload("res://patrol.gd").lite():
+   m.next_pass=ShaderMaterial.new()
+   m.next_pass.shader=preload("res://assets/art/shaders/comic_outline.gdshader")
+   m.next_pass.set_shader_parameter("width_px",2.0)
+  cloth[key]=m
+ return cloth[key]
 
 static var _tints={}
 func tint(colors):
@@ -171,6 +284,7 @@ func animate(dt,v):
  visual.bend("Hips",0,.019*beat,-.058*beat)
  visual.bend("Spine1",-.02*breath-.07*chat,shift*.05,.116*beat+.05*chat)
  sit_mix=move_toward(sit_mix,1.0 if sitting else 0.0,step*4.0)
+ for n in low:n.visible=sit_mix<.3
  for s in [-1,1]:
   var side=".L" if s==1 else ".R"
   var t=fposmod(phase+(.5 if s<0 else 0.0),1)

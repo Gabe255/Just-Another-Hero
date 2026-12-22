@@ -658,7 +658,7 @@ func tick(dt):
   var at=eye.global_position-ORIGIN
   for w in walls:w[0].visible=(at-w[1]).dot(w[2])>.06
   var playing=eye==game.hero.camera
-  for n in people:n.visible=not playing or n.position.distance_to(Vector3(at.x,n.position.y+minf(1.5,absf(at.y-n.position.y)),at.z))>.95
+  for n in people:n.visible=not playing or n.position.distance_to(Vector3(at.x,n.position.y+minf(1.5,absf(at.y-n.position.y)),at.z))>1.3
   var head=game.hero.position-ORIGIN+Vector3.UP*1.3
   for t in tall:t[0].visible=(t[3]==null or t[3][0].visible) and (not playing or not t[2].intersects_segment(t[1]*at,t[1]*head))
  for n in people:

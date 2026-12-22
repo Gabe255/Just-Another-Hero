@@ -17,6 +17,11 @@ const KINDS={
  # Runs a hideout. Never turns his back while his crew is still standing.
  "boss":{"hp":20,"size":1.24,"model":"RobberBomber","reach":1.9,"wind":.62,"hurt":16,"clip":"Kick"},
  "nemesis":{"hp":12,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
+# One colour per crew, one silhouette per job, so you can read a fight from across the street. % is the crew colour.
+const CREWS=["d8434a","9a4fd0","f08a2c","b8cc3a"]
+const GEAR={"brawler":"Beanie:% Bandana:%","kicker":"HairCrest:% -Pack -Hood","bruiser":"Sweatband:% Beard:2b1a12 -Pack -Hood","shooter":"CapBack:% Shades -Pack",
+ "shield":"HardHat:% VestSafety:%","wall":"Beanie:% Shades -Pack","jet":"Headphones:% Shades","boss":"SunHat:1c1c28 Shades Coat:% Tie:1c1c28 -Pack -Hood -String","nemesis":"HairCrest:% Shades Scarf:% -Pack"}
+const JACKET={"RobberOlive":"5d6232","RobberTrack":"1a2751","RobberBomber":"6b1721"}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
 const GUNS=["shooter","jet","wall"]
@@ -77,6 +82,10 @@ func setup(e,at,roster,beats=[]):
 
 # Shield and jetpack are built from the same boxes as the street, so they match it.
 func dress(n,kind):
+ var tone=CREWS[posmod(int(center.x/37)+int(center.z/41)*3,CREWS.size())]
+ var jacket=tone if kind=="boss" else JACKET[KINDS[kind].model]
+ if kind=="boss":n.tint({"Denim_Fabric":tone,"Navy_Fabric":tone})
+ n.wear(GEAR[kind].replace("%",tone)+(" Back:"+jacket if "-Pack" in GEAR[kind] else ""))
  var b=events.city.block
  if kind=="shield":
   var plate=Node3D.new()
