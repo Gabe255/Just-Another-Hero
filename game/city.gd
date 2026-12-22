@@ -619,6 +619,7 @@ func jordan_line():
  if events.last_kind!="":c.append([events.last_kind+events.last_result,
   {"robberysuccess":"Okafor gave me free noodles for 'my roommate's friend the hero.' I said I'd pass it on.","robberyfail":"Robber got away, huh? Hey. You can't catch everyone. Even you.",
   "ambushsuccess":"Five on one? The rider posted the whole thing. You have FANS now.","ambushfail":"They got the bike. Rider's fine though. Bikes are replaceable, you're not.",
+  "dealsuccess":"Six guys asleep in a container yard and nobody knows why. The internet thinks it was a gas leak.","dealfail":"The harbor thing got away. We'll find the next one.",
   "rescuesuccess":"You caught a window washer out of the sky and I burned toast. We both had a day.","rescuefail":"Fire crew got him. He's fine. You're allowed to be late sometimes.",
   "accidentsuccess":"The news showed the crash. You flipped a car like a pancake. Do pancakes next.","accidentfail":"I saw the crash on CityWatch. Everybody made it. Don't do the brooding thing."}.get(events.last_kind+events.last_result,"Long day?")])
  if data.suspicion>=50:c.append(["sus","Mrs. Park asked if you're 'that hero.' I told her you get winded climbing stairs. You're welcome.","Your secret identity is held together by tape and my lying skills."])

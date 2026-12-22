@@ -673,6 +673,74 @@ func city_checks():
  check(c.events.active=="" and c.events.last_kind=="ambush" and c.events.last_result=="success","ambush ends when the crew is down")
  c.data.done=had
  c.events.clear()
+ # Harbor deal: unaware guards, blind spots, both takedowns, being noticed, and losing them again.
+ c.data.done.deal=0
+ c.events.next_kind=5
+ c.events.spawn()
+ gang=c.events.gang
+ h.flying=false
+ h.position=Vector3(98,20,-19.5)
+ check(c.events.active=="deal" and gang.quiet and gang.thugs.size()==4,"a harbor deal starts with nobody looking")
+ check(gang.thugs.all(func(t):return t.n.position.y==0 and h.ray(t.n.position+Vector3.UP*30,t.n.position+Vector3.UP*2).is_empty()),"guards start in the open lanes")
+ var was_at=gang.thugs.map(func(t):return t.n.position)
+ for i in 300:gang.tick(1/60.0)
+ check(gang.quiet and range(4).any(func(i):return gang.thugs[i].n.position.distance_to(was_at[i])>2),"guards walk their rounds and never look up")
+ one=gang.thugs[0]
+ for t in gang.thugs:
+  t.mode="held" if t!=one else "guard"
+  t.n.position=Vector3(108.6,0,-29) if t!=one else Vector3(95,0,-23.3)
+ one.n.rotation.y=0
+ one.eye=0.0
+ h.position=Vector3(95,.05,-24.9)
+ check(gang.sees(one,h.position+Vector3.UP) and gang.pick().is_empty(),"a guard sees what is in front of him")
+ h.position=Vector3(95,.05,-21.4)
+ check(not gang.sees(one,h.position+Vector3.UP) and gang.use_prompt()=="Silent takedown   /   clear","behind his back is safe")
+ h.civilian=true
+ check(gang.use_prompt()=="","no takedowns in street clothes")
+ h.civilian=false
+ gang.use()
+ for i in 90:
+  h.step(1/60.0)
+  gang.tick(1/60.0)
+ check(one.hp==0 and one.mode=="out" and h.act.is_empty() and gang.quiet and gang.ghost,"silent takedown puts one out and keeps the rest unaware")
+ var two=gang.thugs[1]
+ two.mode="guard"
+ two.n.position=Vector3(95,0,-15.7)
+ two.n.rotation.y=0
+ h.position=Vector3(95,7,-14.4)
+ check(gang.use_prompt()=="Drop takedown   /   clear","a perch offers a drop takedown (%s)"%gang.use_prompt())
+ gang.use()
+ for i in 100:
+  h.step(1/60.0)
+  gang.tick(1/60.0)
+ check(two.mode=="out" and h.position.y<.4,"drop takedown lands beside him")
+ var three=gang.thugs[2]
+ three.mode="guard"
+ three.n.position=Vector3(95,0,-23.3)
+ three.n.rotation.y=0
+ three.knows=[one,two]
+ gang.noise(Vector3(90,0,-23.3))
+ check(three.mode=="look" and gang.quiet,"noise draws a guard without raising the alarm")
+ three.mode="guard"
+ three.n.rotation.y=0
+ h.velocity=Vector3.ZERO
+ for i in 60:
+  h.position=three.n.position-three.n.global_basis.z*3
+  gang.tick(1/60.0)
+ check(not gang.quiet and not gang.ghost,"standing in front of a guard gets you noticed")
+ for t in gang.standing():t.mode="circle"
+ h.position=Vector3(0,.05,15)
+ for i in 700:gang.tick(1/60.0)
+ check(gang.quiet and not gang.ghost,"stay out of sight and they go back to work")
+ h.hp=100
+ for t in gang.standing():
+  gang.quiet=false
+  gang.hurt(t,20,Vector3.RIGHT,true)
+ for i in 260:
+  if c.events.active=="deal":c.events.tick(1/60.0,true)
+ check(c.events.last_kind=="deal" and c.events.last_result=="success" and not c.events.last_ghost,"deal ends when the crew is down")
+ c.data.done=had
+ c.events.clear()
  # Every parked car sits on asphalt, never on a sidewalk.
  var rolling=[]
  for lot in g.block.parked+g.block.districts.kerbside:
@@ -1078,8 +1146,7 @@ func hud_checks():
  check(ui.arrow.x>0 and ui.arrow.y>0 and Rect2(Vector2.ZERO,g.screen()).has_point(ui.pin),"off-screen cue stays in viewport")
  ui.navigate(h,h.position+Vector3.UP,true)
  check(ui.opacity==0,"waypoint fades at objective")
- # The voice in the ear: Jordan for powers, Patch for the armor, and every cue has a line from both.
- check(g.earpiece.LINES.Jordan.keys()==g.earpiece.LINES.Patch.keys(),"both voices cover every cue")
+ # Jordan is in the ear for both heroes.
  check(c.events.KINDS.all(func(k):return k in g.earpiece.LINES.Jordan) and c.events.VILLAINS.keys().all(func(k):return k in g.earpiece.LINES.Jordan),"every call and villain has a briefing")
  var was_origin=h.origin
  var was_civil=h.civilian
@@ -1089,8 +1156,7 @@ func hud_checks():
   g.voice_time=0
   g.earpiece.reset()
   g.earpiece.say("hurt")
-  check(g.sfx.syllables>0 and g.sfx.robot==(o==1),"origin %d has its own talk sound"%o)
-  check(g.spoken.text.begins_with("PATCH" if o else "JORDAN"),"origin %d has its own voice"%o)
+  check(g.sfx.syllables>0 and g.spoken.text.begins_with("JORDAN"),"Jordan talks to origin %d"%o)
   check(not g.earpiece.say("hurt"),"a warning is not repeated back to back")
  h.origin=was_origin
  h.civilian=was_civil

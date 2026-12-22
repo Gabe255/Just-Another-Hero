@@ -1045,5 +1045,5 @@ func foes():
  var ev=city.events
  if ev.active=="robbery" and ev.stage==0 and ev.robber:out.append(ev.robber.position)
  if ev.active=="villain" and ev.villain:out.append(ev.villain.position)
- if ev.active=="ambush" and ev.gang:out+=ev.gang.targets()
+ if ev.gang:out+=ev.gang.targets()
  return out

@@ -29,6 +29,8 @@ var wall_normal=Vector3.ZERO
 var overhang=0.0
 var overhang_out=Vector3.ZERO
 var state_was=""
+var sneak=false # set each tick by a crew that hasn't noticed you
+var act={} # a takedown in progress owns the body until it ends
 var lock=Vector3.ZERO # soft lock-on: the foe you last attacked
 var lock_time=0.0
 var flying=false
@@ -104,6 +106,8 @@ func reset():
  visual.reset_pose()
  combat.clear()
  fx.clear()
+ act={}
+ sneak=false
  landing=0
  bank=0
  camera_lag=Vector2.ZERO
@@ -131,7 +135,7 @@ func ray(a,b):
  return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1,[get_rid()]))
 
 func hit(damage):
- if invulnerable>0 or guard: return
+ if invulnerable>0 or guard or not act.is_empty(): return
  hp-=damage
  hurt=.34
  controls.vibrate()
@@ -140,7 +144,36 @@ func hit(damage):
   reset()
   recovered.emit()
 
+# Travel in an arc, land next to him, hold the pose, hand control back.
+func step_act(dt):
+ clock+=dt
+ act.t+=dt
+ var p=clampf(act.t/act.travel,0,1)
+ var was=position
+ var flat=act.from.lerp(act.to,smoothstep(0,1,p))
+ position=Vector3(flat.x,lerpf(act.from.y,act.to.y,p*p)+(sin(PI*p)*.9*(1-p) if act.drop else 0.0),flat.z)
+ velocity=(position-was)/maxf(dt,.001) if p<1 else Vector3.ZERO
+ flying=false
+ var to=act.look-position
+ if Vector2(to.x,to.z).length()>.1:visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-to.x,-to.z),1-exp(-dt*24))
+ # Swing the camera behind the shoulder and lean in for the moment it lands.
+ pivot.rotation.y=lerp_angle(pivot.rotation.y,visual.rotation.y+.55,1-exp(-dt*3.5))
+ pivot.rotation.x=lerpf(pivot.rotation.x,-.16,1-exp(-dt*4))
+ camera.fov=lerpf(camera.fov,54.0 if p>=1 else 62.0,1-exp(-dt*6))
+ landing=.3*smoothstep(1.0,.35,(act.t-act.travel)/act.hold) if act.drop and p>=1 else 0.0
+ state="Landing" if landing>0 else "Air"
+ visual.animate(self,dt,false,false)
+ if p>=1:visual.subdue(sin(PI*clampf((act.t-act.travel)/act.hold,0,1)),act.drop)
+ fx.tick(self,dt)
+ if act.t>=act.travel+act.hold:
+  act={}
+  velocity=Vector3.ZERO
+  invulnerable=maxf(invulnerable,.25)
+
 func step(dt):
+ if not act.is_empty():
+  step_act(dt)
+  return
  clock+=dt
  hurt=maxf(0,hurt-dt)
  var cfg=controls.cfg
@@ -206,6 +239,7 @@ func step(dt):
   # Fast initial push, longer stride into top speed.
   speed=lerpf(12,tuning.speed,smoothstep(4,13,horizontal.length()))
  if guard: speed*=0.48
+ if sneak and grounded and not boost:speed=minf(speed,3.6)
  if grounded or flying:fast_vault=false
  if dash_time<=0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)
@@ -366,6 +400,7 @@ func step(dt):
  elif combat.move!="" or guard:
   visual.rotation.y=lerp_angle(visual.rotation.y,pivot.rotation.y,1-exp(-dt*26))
  visual.animate(self,dt,boost,carrying)
+ sneak=false
  if fire:
   cue.emit("blast" if combat.ranged() else "swing")
   attack.emit("blast" if combat.ranged() else "strike")

@@ -189,6 +189,16 @@ func converse():
  bend("UpperArm.R",-.43*voice,-.14*voice)
  bend("ForeArm.R",(-1.1+.28*sin(face_clock*6))*voice)
 
+# Silent takedown, laid over the current pose: both arms around him, or one palm pressing him down after a drop.
+func subdue(mix,drop):
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  if drop and s==1:continue
+  bend("Shoulder"+side,0,0,0)
+  bend("UpperArm"+side,lerpf(0,-1.15 if drop else -1.5,mix),s*lerpf(.12,-.3,mix))
+  bend("ForeArm"+side,lerpf(0,-.2 if drop else -1.05,mix),0)
+ if not drop:bend("Spine",.22*mix,0)
+
 func bend(bone: String, x: float, z: float=0.0, yaw: float=0.0):
  # Transform a model-space swing into this bone's local rest axes.
  var axis: Quaternion = axes[bone]
@@ -205,6 +215,7 @@ func joint(bone: String) -> Vector3:
 var air_mix:=0.0
 var flight_mix:=0.0
 var brace:=0.0
+var sneak_mix:=0.0
 var gait:="Idle"
 var fight_mix:=0.0
 var dip:=0.0
@@ -298,6 +309,8 @@ func animate(h,dt,boost,carrying):
  var stride_length=minf(.43+.16*turbo,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
  var support=cos(TAU*(phase*2-lerpf(.56,.31,run)))
  var drop=stride*(.041+.025*run+(.015+.044*run)*support)
+ sneak_mix=move_toward(sneak_mix,float(h.sneak and not airborne and h.combat.move==""),dt*5)
+ drop+=.2*sneak_mix
  var swing=sin(TAU*(phase+.07))*stride*(1.0-fight_mix)
  var rock=.038*swing*(1-run)
  position.x=rock
@@ -353,6 +366,7 @@ func animate(h,dt,boost,carrying):
  if hook:trunk-=.12*hit
  if kicking:trunk+=.52*hit # lean away as the leg comes up
  trunk+=.3*flare
+ trunk-=.42*sneak_mix
  if rolling:trunk=-.43
  if h.climbing:trunk=-.18
  var mantle=clampf(1-h.mantle_time/.42,0,1) if h.mantle_time>0 else -1.0
@@ -433,6 +447,11 @@ func animate(h,dt,boost,carrying):
    spread=.25
    thigh=lerpf(-1.4 if s==1 else -.3,-.2,smoothstep(.4,1,mantle))
    knee=lerpf(1.8 if s==1 else .6,.3,smoothstep(.4,1,mantle))
+  # Sneaking: hips low (the standing half of the bend; steps get theirs from leg_cycle), hands ready.
+  thigh-=.69*sneak_mix*(1-stride)
+  knee+=1.38*sneak_mix*(1-stride)
+  shoulder=lerpf(shoulder,-.5+shoulder*.35,sneak_mix)
+  elbow=lerpf(elbow,-1.25,sneak_mix)
   # Dodge: legs split wide in a quick side-step.
   thigh-=soft*.38
   knee+=soft*.62

@@ -14,8 +14,14 @@ var hero
 var thugs=[]
 var turn=.9
 var center=Vector3.ZERO
+var posts=[] # patrol pairs; a crew with posts starts out unaware
+var quiet=false
+var ghost=true # nobody has raised the alarm yet
+var nervous=false # they have found a sleeping friend
+var lost=0.0
+var take={} # the silent takedown being performed
 
-func setup(e,at,roster):
+func setup(e,at,roster,beats=[]):
  events=e
  hero=e.city.hero
  center=at
@@ -28,8 +34,16 @@ func setup(e,at,roster):
   n.said.connect(events.city.speak)
   n.position=at+Vector3(cos(i*TAU/roster.size()),0,sin(i*TAU/roster.size()))*2.2
   if roster[i]=="shooter":n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
-  thugs.append({"n":n,"kind":roster[i],"k":k,"hp":k.hp,"mode":"circle","t":0.0,"v":Vector3.ZERO,"slot":i*TAU/roster.size(),"spin":0.0})
- thugs[0].n.say(TAUNTS[randi()%TAUNTS.size()],3)
+  thugs.append({"n":n,"kind":roster[i],"k":k,"hp":k.hp,"mode":"circle","t":0.0,"v":Vector3.ZERO,"slot":i*TAU/roster.size(),"spin":0.0,"eye":0.0,"leg":0,"goal":at,"knows":[]})
+ posts=beats
+ quiet=not posts.is_empty()
+ if not quiet:
+  thugs[0].n.say(TAUNTS[randi()%TAUNTS.size()],3)
+  return
+ for i in thugs.size():
+  thugs[i].mode="guard"
+  thugs[i].n.position=posts[i][0]
+  thugs[i].t=i*.7
 
 func standing():return thugs.filter(func(t):return t.hp>0)
 
@@ -51,6 +65,23 @@ func threat():
  return best
 
 func tick(dt):
+ if not take.is_empty():tick_take(dt)
+ if quiet:
+  watch(dt)
+  return
+ # Break line of sight for long enough and the crew goes back to its rounds.
+ if not posts.is_empty() and not standing().is_empty():
+  var gone=hero.position.distance_to(center)>34 or standing().all(func(t):return not hero.ray(eyes(t),hero.position+Vector3.UP*1.2).is_empty())
+  lost=lost+dt if gone else 0.0
+  if lost>9 and thugs.all(func(t):return t.mode in ["circle","out"]):
+   quiet=true
+   lost=0
+   for t in standing():
+    t.mode="guard"
+    t.eye=0.0
+    t.t=randf()*2
+   standing()[0].n.say("Lost him. Back to work. Nobody tell the boss.",3)
+   return
  turn-=dt
  var busy=thugs.any(func(t):return t.mode in ["wind","swing"])
  var hunting=hero.position.distance_to(center)<26 and not hero.civilian and hero.position.y<9
@@ -116,8 +147,12 @@ func walk(t,goal,pace,dt):
  if d.length()<.35:
   play(t,"Idle",1,.2)
   return
- var step=d.normalized()*minf(pace*dt,d.length())
- if hero.ray(chest(t),chest(t)+d.normalized()*.7).is_empty():t.n.position+=step
+ # Slide around walls, crates and cars instead of jogging in place against them.
+ for bend in [0.0,.8,-.8,1.5,-1.5]:
+  var way=d.normalized().rotated(Vector3.UP,bend)
+  if hero.ray(chest(t),chest(t)+way*.75).is_empty():
+   t.n.position+=way*minf(pace*dt,d.length())
+   break
  play(t,"Run" if pace>3 else "Walk",1.0 if pace>3 else 1.3,.2)
 
 func slide(t,dt):
@@ -193,6 +228,9 @@ func area(at,radius,amount):
  return any
 
 func hurt(t,amount,away,launch,lift=4.6):
+ if quiet:
+  amount+=2 # nobody expects the first one
+  spotted(t)
  t.hp-=amount
  t.v=away
  if launch or t.hp<=0 or t.mode=="fly":
@@ -240,3 +278,162 @@ func fly(t,dt):
    t.mode="rise"
    t.t=.8
    play(t,"Cower",1,.3)
+
+# ---------- stealth ----------
+func eyes(t):return t.n.position+Vector3.UP*1.62*t.n.scale.y
+
+func facing(t):return -t.n.global_basis.z.normalized()
+
+# People watch the street, not the sky: anything well above eye level goes unseen.
+func sees(t,p,reach=15.0):
+ var gap=p-eyes(t)
+ var flat=Vector3(gap.x,0,gap.z)
+ if flat.length()>reach or gap.y>1.7+flat.length()*.12:return false
+ if flat.length()>.9 and flat.normalized().dot(facing(t))<.4:return false
+ return hero.ray(eyes(t),p).is_empty()
+
+func spotted(who):
+ if not quiet:return
+ quiet=false
+ ghost=false
+ lost=0
+ turn=.8
+ for t in standing():
+  t.eye=1.0
+  if t.mode!="held":t.mode="circle"
+ if who:who.n.say(["HEY! Up there! No, THERE!","It's the hero! Everybody up!","Intruder! I've always wanted to say that!"][randi()%3],3)
+ events.city.game.sfx.play("combo",.55)
+ events.city.game.earpiece.say("seen",1)
+
+# A sound pulls the nearest guard over to look. It never gives you away by itself.
+func noise(at):
+ if not quiet:return
+ var best=null
+ for t in standing():
+  if t.mode in ["guard","look"] and chest(t).distance_to(at)<22 and (best==null or chest(t).distance_to(at)<chest(best).distance_to(at)):best=t
+ if best==null:return
+ investigate(best,at)
+ best.n.say(["What was that?","Did you hear that?","If that's another raccoon...","Hello? Boss?"][randi()%4],2.4)
+
+func investigate(t,at):
+ t.mode="look"
+ t.goal=Vector3(at.x,0,at.z)
+ t.t=7.0
+ t.leg=t.leg # keeps his place on the route
+
+func watch(dt):
+ var flat=Vector2(hero.velocity.x,hero.velocity.z).length()
+ var near=INF
+ for t in standing():
+  if t.mode=="held":continue
+  t.t-=dt
+  var d=hero.position.distance_to(t.n.position)
+  near=minf(near,d)
+  # Hearing: sprinting feet or a low fast flyby. Walking is silent.
+  var loud=flat>11 and d<7 and absf(hero.position.y-t.n.position.y)<3
+  var seen=take.is_empty() and sees(t,hero.position+Vector3.UP*1.1)
+  if seen or loud:
+   t.eye+=dt*((2.6 if d<4 else (1.25 if d<9 else .7)) if seen else .8)*(1.5 if nervous else 1.0)
+   if t.eye>.35:t.n.face(hero.position,dt)
+   if t.eye>=1:
+    spotted(t)
+    return
+   if t.eye>.6 and t.mode=="guard":investigate(t,hero.position)
+  else:t.eye=maxf(0,t.eye-dt*.3)
+  for o in thugs:
+   if o.mode=="out" and o not in t.knows and sees(t,o.n.position+Vector3.UP*.3,11):
+    t.knows.append(o)
+    nervous=true
+    investigate(t,o.n.position)
+    t.n.say(["Dude? Are you napping?","Uh, guys? He's asleep. He was JUST awake.","Not again."][randi()%3],3)
+  var beat=posts[thugs.find(t)]
+  match t.mode:
+   "guard":
+    var to=beat[t.leg%beat.size()]
+    if t.n.position.distance_to(to)<.4:
+     if t.t<-2.4:
+      t.leg+=1
+      t.t=0
+     play(t,"Idle",1,.25)
+    else:
+     if t.t<0:t.t=0
+     if t.eye<=.35:t.n.face(to,dt*.7)
+     walk(t,to,1.35*(1.35 if nervous else 1.0),dt)
+   "look":
+    if t.n.position.distance_to(t.goal)>1.6 and t.t>3:
+     if t.eye<=.35:t.n.face(t.goal,dt)
+     walk(t,t.goal,2.1,dt)
+    else:
+     if t.t>3:t.t=3.0
+     play(t,"Idle",1,.25)
+     if t.eye<=.35:t.n.rotation.y+=sin(t.t*2.4)*dt*1.5 # looks around
+     if t.t<=0:t.mode="guard"
+ # Low and slow near a crew: the body follows the situation, no extra button.
+ hero.sneak=near<19 and not hero.flying and flat<11
+
+# The one guard you could take right now: {"t","drop","safe"}, or {}.
+func pick():
+ if not quiet or not take.is_empty() or hero.civilian:return {}
+ var best={}
+ var score=INF
+ for t in standing():
+  if not t.mode in ["guard","look"]:continue
+  var gap=hero.position-t.n.position
+  var flat=Vector2(gap.x,gap.z).length()
+  var drop=gap.y>2.0 and gap.y<17 and flat<7.5
+  if not drop and (absf(gap.y)>1.4 or flat>2.5 or facing(t).dot(Vector3(gap.x,0,gap.z).normalized())>.25):continue
+  if drop:
+   var top=(hero.position+chest(t))*.5
+   top.y=hero.position.y+1.5
+   if hero.ray(hero.position+Vector3.UP*1.3,top) or hero.ray(top,chest(t)+Vector3.UP*.4):continue
+  if flat<score:
+   score=flat
+   var body=chest(t)
+   best={"t":t,"drop":drop,"safe":not standing().any(func(o):return o!=t and sees(o,body))}
+ return best
+
+func use_prompt():
+ var p=pick()
+ if p.is_empty():return ""
+ return ("Drop takedown" if p.drop else "Silent takedown")+("   /   clear" if p.safe else "   /   someone's watching")
+
+func use():
+ var p=pick()
+ if p.is_empty():return
+ take=p
+ var t=p.t
+ t.mode="held"
+ t.n.visual.player.pause()
+ var gap=hero.position-t.n.position
+ gap.y=0
+ var side=(gap.normalized() if gap.length()>.3 else -facing(t)) if p.drop else -facing(t)
+ hero.act={"from":hero.position,"to":t.n.position+side*(.95 if p.drop else .62),"look":t.n.position,"t":0.0,"travel":clampf(hero.position.distance_to(t.n.position)/16.0,.26,.6) if p.drop else .2,"hold":.5 if p.drop else .62,"drop":p.drop}
+ events.city.game.sfx.play("dash",.8,-8)
+
+func tick_take(dt):
+ var t=take.t
+ var act=hero.act
+ if act.is_empty(): # finished
+  t.mode="out"
+  t.n.position.y=.12
+  t.n.rotation.x=PI/2
+  var safe=take.safe
+  take={}
+  if quiet and not safe:
+   for o in standing():
+    if sees(o,chest(t)) or sees(o,hero.position+Vector3.UP):
+     spotted(o)
+     break
+  if standing().is_empty():events.gang_down()
+  return
+ if act.t<act.travel:return
+ if t.hp>0:
+  t.hp=0
+  play(t,"Hit",.8,.05)
+  # A soft static pop for the powered hero, a puff of sleep foam from the gauntlet for the armored one.
+  hero.fx.bolt(hero.visual.hand("R"),chest(t),hero.origin==0)
+  events.city.game.sfx.play("hit",.62,-9)
+  hero.controls.vibrate()
+ var down=smoothstep(.12,.95,(act.t-act.travel)/act.hold)
+ t.n.rotation.x=PI/2*down
+ t.n.position.y=.12*down

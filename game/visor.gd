@@ -21,6 +21,7 @@ var pin=Vector2.ZERO
 var arrow=Vector2.ZERO
 var opacity=0.0
 var alert_dir=Vector2.ZERO
+var sights=[] # [screen point, how noticed, 0 none / 1 clear / 2 watched]
 var warning=1.0
 var target=Vector2.ZERO
 var pips=0
@@ -90,7 +91,7 @@ func update_state(game,objective,point,show_pin,dt):
  elif game.incident.info.closed:
   title="PATROL"
   if game.story.tracking():title="STORY"
-  if game.city.events.active!="":title="CRIME ALERT" if game.city.events.active in ["robbery","villain","ambush"] else "EMERGENCY"
+  if game.city.events.active!="":title="CRIME ALERT" if game.city.events.active in ["robbery","villain","ambush","deal"] else "EMERGENCY"
  crime=game.crime and game.incident!=null
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""
@@ -104,6 +105,15 @@ func update_state(game,objective,point,show_pin,dt):
   expires=h.combat.counter_time/.88 if counter else h.combat.pulse_time/.62
  warning=1
  pips=0
+ sights.clear()
+ var crew=game.city.events.gang if game.incident else null
+ if crew and crew.quiet and game.city.inside.place=="":
+  var chosen=crew.pick()
+  for t in crew.standing():
+   var over=crew.eyes(t)+Vector3.UP*.75
+   if over.distance_to(h.position)>42 or h.camera.is_position_behind(over):continue
+   var mark=0 if chosen.is_empty() or chosen.t!=t else (1 if chosen.safe else 2)
+   sights.append([h.camera.unproject_position(over),clampf(t.eye,0,1),mark])
  var battle=game.incident
  boss=""
  if battle==null or battle.info.closed:
@@ -120,7 +130,7 @@ func update_state(game,objective,point,show_pin,dt):
      warning=event.villain_timer
      var d=delta.rotated(Vector3.UP,-h.pivot.rotation.y)
      alert_dir=Vector2(d.x,d.z).normalized()
-  if event.active=="ambush" and event.gang and game.city.inside.place=="":
+  if event.gang and game.city.inside.place=="":
    var cue=event.gang.threat()
    if cue and cue[1]<=.65:
     warning=cue[1]
@@ -139,7 +149,25 @@ func update_state(game,objective,point,show_pin,dt):
    alert_dir=Vector2(dir.x,dir.z).normalized()
  queue_redraw()
 
+# A watchful eye over each guard: it fills as he notices you. The one in reach gets a ring:
+# blue when nobody would see it, red and broken when somebody would.
+func draw_sights():
+ for s in sights:
+  var p=s[0]
+  var tint=GOLD.lerp(RED,smoothstep(.45,.95,s[1]))
+  var lens=PackedVector2Array()
+  for i in 17:lens.append(p+Vector2(lerpf(-13,13,i/16.0),-7*sin(PI*i/16.0)))
+  for i in range(1,16):lens.append(p+Vector2(lerpf(13,-13,i/16.0),7*sin(PI*i/16.0)))
+  draw_circle(p,16,Color(INK,.82))
+  if s[1]>.02:draw_arc(p,18,-PI/2,-PI/2+TAU*s[1],32,tint,4,true)
+  draw_colored_polygon(lens,tint if s[1]>.02 else Color("c4d5ef"))
+  draw_circle(p,4.2,INK)
+  if s[2]==1:draw_arc(p,25,0,TAU,40,ICE,3,true)
+  if s[2]==2:
+   for k in 6:draw_arc(p,25,k*TAU/6,k*TAU/6+.62,8,RED,3,true)
+
 func _draw():
+ draw_sights()
  if active:
   slant(21,22,281,51,INK,15)
   slant(25,20,276,46,BLUE,14)

@@ -2,10 +2,10 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const KINDS=["robbery","rescue","accident","lost_property","ambush"]
+const KINDS=["robbery","rescue","accident","lost_property","ambush","deal"]
 const GANG=preload("res://gang.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
-const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush"}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal"}
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
@@ -40,6 +40,7 @@ var start_hp=100
 var report_time=0.0
 var last_kind=""
 var last_result=""
+var last_ghost=false
 var nodes=[]
 var robber
 var clerk
@@ -127,10 +128,11 @@ func finish(result,line,resolver="player"):
  if active=="":return
  last_kind=active
  last_result=result
+ last_ghost=gang!=null and gang.ghost
  var rep=city.game.profile.data
  if result=="success" and resolver=="player":
   rep.rep+=1
-  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!"}.get(active,"CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
+  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,"CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
   if assistant_name!="":city.hero_network.record_teamup(assistant_name)
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
@@ -238,11 +240,40 @@ func tick_ambush(dt):
   victim.focus=gang.center
  if time>150:finish("fail","The gang got the bike and scattered.")
 
+# ---------- harbor deal: the stealth call ----------
+# Guards walk the container lanes. Stacks on both sides are perches.
+const YARD=Vector3(98,0,-19.5)
+const BEATS=[
+ [Vector3(88,0,-23.3),Vector3(101,0,-23.3)],[Vector3(108.6,0,-22.4),Vector3(108.6,0,-29)],
+ [Vector3(94.5,0,-15.8),Vector3(94.5,0,-23)],[Vector3(108,0,-15.6),Vector3(98,0,-15.6)],
+ [Vector3(87.2,0,-9.5),Vector3(87.2,0,-17)],[Vector3(101.5,0,-9.2),Vector3(92,0,-9.2)]]
+func start_deal():
+ var wins=int(city.data.done.get("deal",0))
+ var roster=["brawler","kicker","brawler","kicker"]
+ if wins>=1:roster.append("shooter")
+ if wins>=2:roster.append("bruiser")
+ for at in [Vector3(96.4,.45,-23.9),Vector3(97.5,.45,-24.1),Vector3(97,1.25,-24)]:
+  var crate=keep(city.block.box(self,at,Vector3(.95,.8,.8),"3b4a63"))
+  city.block.box(crate,Vector3(0,.02,.41),Vector3(.7,.16,.02),"ff8a3d")
+ gang=keep(GANG.new())
+ add_child(gang)
+ gang.setup(self,YARD,roster,BEATS)
+ alert("GEAR DEAL   /   Stolen drone parts at Iron Harbor. They don't know you're coming.")
+
+func tick_deal(dt):
+ gang.tick(dt)
+ if stage==1:
+  report_time+=dt
+  if report_time>1.8:
+   if gang.ghost:city.data.money+=50
+   finish("success","Nobody saw a thing.   +$50 ghost bonus" if gang.ghost else "Loud, but it worked. The parts go back.")
+ elif time>300:finish("fail","The deal went through and the trucks are gone.")
+
 func gang_down():
  if stage==1:return
  stage=1
  report_time=0
- victim.say("Dude. DUDE. I'm giving you five stars.",4)
+ if victim:victim.say("Dude. DUDE. I'm giving you five stars.",4)
 
 # ---------- rooftop rescue ----------
 const RESCUE_Z=-20.0
@@ -618,6 +649,7 @@ func danger():
  match active:
   "villain":return [villain.position,10.0] if villain else []
   "ambush":return [gang.center,9.0]
+  "deal":return [] if gang.quiet else [gang.center,16.0]
   "robbery":return [robber.position,4.0] if stage==0 else []
   "accident":return [Vector3(0,0,CRASH_Z),6.5]
  return []
@@ -626,6 +658,7 @@ func marker():
  match active:
   "villain":return villain.position+Vector3.UP*1.6 if villain else null
   "ambush":return gang.targets()[0]+Vector3.UP*1.3 if gang and not gang.standing().is_empty() else gang.center+Vector3.UP*1.3
+  "deal":return gang.center+Vector3.UP*9 if gang.quiet or gang.standing().is_empty() else gang.targets()[0]+Vector3.UP*1.3
   "robbery":
    if stage==0:return robber.position+Vector3.UP*2.4
    return bag.position+Vector3.UP if carried==null else clerk.position+Vector3.UP*2.4
@@ -638,6 +671,11 @@ func objective():
  match active:
   "villain":return "Suit up at the booth" if city.hero.civilian else ("Stunned! Hit now" if villain_mode=="down" else VILLAINS[villain_name].get("tip","Counter the attack or strike back"))
   "ambush":return "Suit up at the booth" if city.hero.civilian else "Take down the crew   /   %d left"%gang.standing().size()
+  "deal":
+   if city.hero.civilian:return "Suit up at the booth"
+   var left=gang.standing().size()
+   if not gang.quiet:return "They saw you! Fight or break away   /   %d left"%left
+   return ("Take the crew down quietly   /   %d left"%left) if city.hero.position.distance_to(YARD)<45 else "Get above the harbor container yard"
   "robbery":return ["Stop the fleeing robber","Return the cash to Mr. Okafor" if carried==bag else "Grab the dropped cash bag"][stage]
   "rescue":return "Reach the dangling worker   %ds"%max(0,int(70-time)) if stage==0 else "Set him down on solid ground"
   "accident":
@@ -649,7 +687,7 @@ func objective():
  return ""
 
 func alert_short():
- return {"villain":"supervillain attack","robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag","ambush":"street ambush"}.get(active,"")
+ return {"villain":"supervillain attack","robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag","ambush":"street ambush","deal":"stolen gear deal at the harbor"}.get(active,"")
 
 func report(by_player=true):
  if active=="" or reported:return false
@@ -664,6 +702,7 @@ func report(by_player=true):
 
 func use_prompt(hero):
  match active:
+  "deal":return gang.use_prompt()
   "robbery":
    if stage==0 and hero.position.distance_to(robber.position)<1.8:return "Tackle the robber" if hero.civilian else "Strike to stop him   /   or Use to grab"
    if stage==1 and carried==null and hero.position.distance_to(bag.position)<1.6:return "Pick up the cash bag"
@@ -683,6 +722,7 @@ func use_prompt(hero):
 func use(hero):
  if use_prompt(hero)=="":return
  match active:
+  "deal":gang.use()
   "robbery":
    if stage==0:
     city.game.landed(robber.position+Vector3.UP*1.2,"tackle")
@@ -728,15 +768,22 @@ func use(hero):
 func car_hit(at):
  if active=="robbery" and stage==0 and robber.position.distance_to(at)<2.6:robbery_down()
  elif active=="villain" and villain and villain.position.distance_to(at)<3.2:damage_villain(3)
- elif active=="ambush":gang.area(at,2.6,4)
+ elif gang:
+  gang.noise(at)
+  gang.area(at,2.6,4)
 
 func hit(kind):
  if active=="villain" and villain_hit(kind):return
- if active=="ambush" and gang.hit(kind):return
+ if gang and gang.hit(kind):return
  if city.game.incident.info.closed and kind=="blast":
   var h=city.hero
   var start=h.visual.hand("R")
-  h.fx.bolt(start,start-h.pivot.global_basis.z*12,h.origin==0)
+  var aim=-h.pivot.global_basis.z
+  var wall=h.ray(start,start+aim*24)
+  h.fx.bolt(start,wall.position if wall else start+aim*12,h.origin==0)
+  if gang and wall: # a missed shot is bait
+   h.fx.impact(wall.position,.5)
+   gang.noise(wall.position)
  if active=="robbery" and stage==0 and city.hero.position.distance_to(robber.position)<3.2:
   city.game.landed(robber.position+Vector3.UP*1.2,"Blast" if kind=="blast" else city.hero.combat.move)
   robbery_down()
