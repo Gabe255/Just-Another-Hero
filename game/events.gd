@@ -2,10 +2,11 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const KINDS=["robbery","rescue","accident","lost_property","ambush","deal"]
+const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd")}
+const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train"]
 const GANG=preload("res://gang.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
-const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal"}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE}
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
@@ -27,6 +28,7 @@ const DAY_VILLAINS=["TheDirector","Heavyweight","Crashout"]
 const VILLAIN_SPOTS=[Vector3(2.9,0,9.4),Vector3(-3.5,0,16),Vector3(3.3,0,2),Vector3(0,0,22)]
 const PARTNERS="res://assets/supporting/%s.glb"
 const LOST_SPOTS=[Vector3(10.5,0,10),Vector3(10.5,0,29),Vector3(-10.5,0,-19)]
+var help=preload("res://responders.gd").new()
 var city
 var active=""
 var stage=0
@@ -34,6 +36,7 @@ var time=0.0
 var cool=25.0
 var next_kind=4 # the first call of a new game is a fist fight
 var gang
+var job # the big emergencies run themselves
 var victim
 var reported=false
 var start_hp=100
@@ -73,6 +76,8 @@ var ring_hit=false
 
 func setup(c):
  city=c
+ add_child(help)
+ help.setup(self)
 
 func spawn():
  clear()
@@ -85,7 +90,13 @@ func spawn():
  report_time=0.0
  aided=false
  freed=false
- call("start_"+active)
+
+ if JOBS.has(active):
+  job=keep(JOBS[active].new())
+  add_child(job)
+  job.setup(self)
+  alert(job.ALERT)
+ else:call("start_"+active)
 
 func clear():
  for n in nodes:
@@ -105,7 +116,9 @@ func clear():
  villain=null
  ring=null
  gang=null
+ job=null
  victim=null
+ if city.hero.act.has("hold"):city.hero.release()
  blocked=false
  city.block.hazard_z=999.0
  city.hero.carrying=false
@@ -132,9 +145,10 @@ func finish(result,line,resolver="player"):
  var rep=city.game.profile.data
  if result=="success" and resolver=="player":
   rep.rep+=1
-  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,"CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
+  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,job.DONE if job else "CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
   if assistant_name!="":city.hero_network.record_teamup(assistant_name)
-  if active in ["villain","ambush","deal"]:city.game.moments.print_page(villain_name.to_upper()+" GOES DOWN" if active=="villain" else {"ambush":"SIX ON ONE" if gang.thugs.size()>5 else "BAD ODDS","deal":"NOT A SOUND" if gang.ghost else "THE HARBOR DEAL"}[active],city.block.districts.zone(city.hero.position)+", "+city.time_text())
+  if job:city.game.moments.print_page(job.PAGE,city.block.districts.zone(city.hero.position)+", "+city.time_text())
+  elif active in ["villain","ambush","deal"]:city.game.moments.print_page(villain_name.to_upper()+" GOES DOWN" if active=="villain" else {"ambush":"SIX ON ONE" if gang.thugs.size()>5 else "BAD ODDS","deal":"NOT A SOUND" if gang.ghost else "THE HARBOR DEAL"}[active],city.block.districts.zone(city.hero.position)+", "+city.time_text())
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
  city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver,"invited_teamup":result=="success" and resolver=="player" and city.hero_network.accepted_teamup(assistant_name)})
@@ -225,7 +239,7 @@ func start_ambush():
  if wins>=1:roster.append("bruiser")
  if wins>=2:roster.append("shooter" if wins%2 else "shield")
  if wins>=3:roster.append("jet")
- if city.data.has("nemesis"):roster[0]="nemesis"
+ if city.data.nemesis:roster[0]="nemesis"
  gang=keep(GANG.new())
  add_child(gang)
  gang.setup(self,at,roster)
@@ -275,14 +289,14 @@ func tick_deal(dt):
 
 # Somebody who got away remembers it, gets a name and comes back with a grudge.
 func runner_escaped(kind):
- if city.data.has("nemesis"):return
+ if city.data.nemesis:return
  var known=int(city.data.get("grudges",0))
  city.data.grudges=known+1
  city.data.nemesis={"name":GANG.NAMES[known%GANG.NAMES.size()],"lost":0}
  city.game.notify("He got away. He'll be back, and he'll remember you.")
 
 func greet_nemesis():
- if not city.data.has("nemesis"):return
+ if not city.data.nemesis:return
  var foe=city.data.nemesis
  var t=gang.thugs[0]
  t["tag"]=foe.name
@@ -291,11 +305,11 @@ func greet_nemesis():
  t.n.say("Remember me? You should. I practiced." if int(foe.lost)==0 else "TWO times you embarrassed me. My mom saw the video.",4)
 
 func nemesis_down():
- if not city.data.has("nemesis"):return
+ if not city.data.nemesis:return
  var foe=city.data.nemesis
  foe.lost=int(foe.lost)+1
  if foe.lost<2:return
- city.data.erase("nemesis")
+ city.data.nemesis={}
  city.data.money+=60
  city.game.notify(foe.name+" is done with crime. For real this time.   +$60")
 
@@ -375,8 +389,9 @@ func tick_accident(dt):
    finish("success","Medics have both of them. Clean work, hero.")
    return
  if reported and not medic_van and time-report_time>=6.0:
-  medic_van=keep(city.block.box(self,Vector3(-5,.82,-30),Vector3(2.3,1.6,4),"f6ffff"))
-  city.block.box(medic_van,Vector3(0,.88,0),Vector3(1.8,.2,.43),"ff3a3a")
+  medic_van=keep(city.block.borough.prop("Ambulance"))
+  add_child(medic_van)
+  medic_van.position=Vector3(-5,0,-30)
 
  if time>150:
   finish("fail","Firefighters cut the passenger out. Everyone's okay, no thanks to us.")
@@ -404,9 +419,11 @@ func alert(text):
  city.game.alert_text=text
 
 func hands_full():
+ if job:return job.busy()
  return (gang!=null and gang.held!=null) or carried!=null or (active=="rescue" and stage==1) or (active=="lost_property" and stage==2)
 
 func tick(dt,allowed):
+ help.tick(dt)
  if active=="":
   if allowed:
    cool-=dt
@@ -419,7 +436,8 @@ func tick(dt,allowed):
  for actor in nodes:
   if is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.get_script()==NPC:
    actor.tick(dt)
- call("tick_"+active,dt)
+ if job:job.tick(dt)
+ else:call("tick_"+active,dt)
 
 func accept_hero_help(hero_name):
  if active=="" or assistant_name!="":return false
@@ -677,6 +695,7 @@ func resolve_partner_property(who):
  return true
 
 func danger():
+ if job:return job.danger()
  match active:
   "villain":return [villain.position,10.0] if villain else []
   "ambush":return [gang.center,9.0]
@@ -686,6 +705,7 @@ func danger():
  return []
 
 func marker():
+ if job:return job.marker()
  match active:
   "villain":return villain.position+Vector3.UP*1.6 if villain else null
   "ambush":return gang.targets()[0]+Vector3.UP*1.3 if gang and not gang.standing().is_empty() else gang.center+Vector3.UP*1.3
@@ -699,6 +719,7 @@ func marker():
  return null
 
 func objective():
+ if job:return job.objective()
  match active:
   "villain":return "Suit up at the booth" if city.hero.civilian else ("Stunned! Hit now" if villain_mode=="down" else VILLAINS[villain_name].get("tip","Counter the attack or strike back"))
   "ambush":return "Suit up at the booth" if city.hero.civilian else "Take down the crew   /   %d left"%gang.standing().size()
@@ -718,20 +739,24 @@ func objective():
  return ""
 
 func alert_short():
+ if job:return job.SHORT
  return {"villain":"supervillain attack","robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag","ambush":"street ambush","deal":"stolen gear deal at the harbor"}.get(active,"")
 
-func report(by_player=true):
+func report(by_player=true,who="A resident"):
  if active=="" or reported:return false
  reported=true
  var rewarded=by_player and active!="lost_property"
  if rewarded:city.data.money+=10
  var credit=" +$10 reporter credit." if rewarded else ""
- var source="Report filed." if by_player else "A resident reported the incident."
- city.game.notify("CityWatch   /   "+source+credit+("  Medics en route." if active=="accident" else ""))
+ var source="Report filed." if by_player else who+" called it in."
+ city.game.notify("CityWatch   /   "+source+credit+("  Medics en route." if active=="accident" else ("  %s on the way."%help.WHO[help.UNIT[active]] if help.UNIT.has(active) else "")))
  report_time=time
+ help.dispatch(active)
+ if not by_player and help.UNIT.has(active):city.game.earpiece.say("called",1)
  return true
 
 func use_prompt(hero):
+ if job:return job.use_prompt(hero)
  match active:
   "deal","ambush":return gang.use_prompt()
   "robbery":
@@ -752,6 +777,9 @@ func use_prompt(hero):
 
 func use(hero):
  if use_prompt(hero)=="":return
+ if job:
+  job.use(hero)
+  return
  match active:
   "deal","ambush":gang.use()
   "robbery":
@@ -806,6 +834,7 @@ func car_hit(at):
 func hit(kind):
  if kind=="super":return # the game deals that one out
  if active=="villain" and villain_hit(kind):return
+ if job and job.hit(kind):return
  if gang and gang.hit(kind):return
  if city.game.incident.info.closed and kind=="blast":
   var h=city.hero

@@ -573,6 +573,21 @@ func flames(t):
   if fire:fire.scale.y=.8+.5*randf()
 
 # The last man standing sometimes decides this is not worth it.
+# Sirens: the shakiest one still standing puts his hands up.
+func give_up():
+ var t=null
+ for o in standing():
+  if o.kind=="nemesis" or o==held or o.mode in ["fly","run"]:continue
+  if t==null or o.hp<t.hp:t=o
+ if t==null:return
+ t.hp=0
+ t.mode="out"
+ t.n.position.y=0
+ t.n.rotation.x=0
+ play(t,"Surrender")
+ t.n.say("Cops! Nope. Nope! I'm done, I'm sitting down.",3)
+ if standing().is_empty():events.gang_down()
+
 func bolt_for_it(t):
  if t.kind in ["bruiser","shield","nemesis"] or (t.kind!="jet" and randf()>.4):return false
  t.mode="run"

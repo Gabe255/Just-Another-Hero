@@ -16,8 +16,9 @@ func setup(world,h,saved):
  courier.timer=1e8
  delivery=block.box(self,Vector3(2,.38,-16.4),Vector3(2,.76,.5),"cb585c")
  delivery.visible=not info.rescued
- dispatch=block.box(self,Vector3(-5,.82,-30),Vector3(2.3,1.6,4),"f6ffff")
- block.box(dispatch,Vector3(0,.88,0),Vector3(1.8,.2,.43),"2878ff")
+ dispatch=block.borough.prop("Ambulance")
+ add_child(dispatch)
+ dispatch.position=Vector3(-5,0,-30)
 
  dispatch.visible=info.reported
  if info.closed: eta=0

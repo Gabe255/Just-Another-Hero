@@ -743,7 +743,7 @@ func city_checks():
  c.data.done=had
  c.events.clear()
  # Grabs, throws, walls, shields, jetpacks, runners and grudges.
- c.data.erase("nemesis")
+ c.data.nemesis={}
  c.data.done.ambush=3
  c.events.next_kind=4
  c.events.spawn()
@@ -800,13 +800,13 @@ func city_checks():
  check(flyer.hp<=0,"one hit ends the chase")
  c.events.clear()
  c.events.runner_escaped("jet")
- check(c.data.has("nemesis"),"somebody who escapes gets a name")
+ check(not c.data.nemesis.is_empty(),"somebody who escapes gets a name")
  c.events.next_kind=4
  c.events.spawn()
  check(c.events.gang.thugs[0].get("tag","")==c.data.nemesis.name,"and comes back with the next crew")
  c.events.nemesis_down()
  c.events.nemesis_down()
- check(not c.data.has("nemesis"),"two losses and he retires")
+ check(c.data.nemesis.is_empty(),"two losses and he retires")
  # The super: earned, spent once, hits everyone near, spares everyone else.
  gang=c.events.gang
  for t in gang.thugs:
@@ -909,7 +909,7 @@ func city_checks():
  h.invulnerable=0
  g.super_meter=0
  c.data.done=had
- c.data.erase("grudges")
+ c.data.grudges=0
  c.events.clear()
  # Every parked car sits on asphalt, never on a sidewalk.
  var rolling=[]

@@ -10,6 +10,7 @@ const STORES=["Vinyl","Gear","Books","Grocer","Bakery","Books","Gear",
 const FACES=["ff7441","33bbba","9c69d5","f39c25","13ae92","7160b8","288bcf",
  "f48341","e94183","2bb285","309c59","f69b36","e6433d","39a2ba"]
 const SMASH=preload("res://smash.gd")
+const RESCUE=preload("res://assets/city/Rescue.glb")
 var loose=[] # every breakable: {id, pose, mesh, j, down}
 var library={}
 var groups={}
@@ -31,6 +32,9 @@ func _init():
  var pack=KIT.instantiate()
  for node in pack.find_children("*","MeshInstance3D",true,false):
   library[str(node.name)]=node.mesh
+ pack.free()
+ pack=RESCUE.instantiate()
+ for node in pack.find_children("*","MeshInstance3D",true,false):library[str(node.name)]=node.mesh
  pack.free()
  library.merge(SMASH.kit())
 
@@ -75,6 +79,12 @@ func flush():
   if group.reach<=48:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   add_child(batch)
  groups.clear()
+
+func prop(id):
+ var n=MeshInstance3D.new()
+ n.mesh=library[id]
+ n.material_override=enamel()
+ return n
 
 func vehicle(parent,x,z,paint):
  var car=MeshInstance3D.new()

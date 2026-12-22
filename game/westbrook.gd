@@ -10,6 +10,7 @@ const PAINT=["f36443","16aaac","8357be","ed9b31","cb4951","3075c2","45916e"]
 var kit
 var pieces=[]
 var train:Node3D
+var train_x=null # a runaway train drives itself
 var lights=[]
 var clock=0.0
 var watcher
@@ -234,7 +235,7 @@ func finish(block):
 func advance(dt):
  clock=fmod(clock+dt,16.0)
  animate_life(dt)
- train.position.x=wrapf(-12+clock*8,-64,64)
+ train.position.x=wrapf(-12+clock*8,-64,64) if train_x==null else train_x
  var phase=2 if clock<9 else (1 if clock<11 else 0)
  for i in lights.size():
   lights[i].material_override.albedo_color=Color(["ff3425","ffce22","16ff92"][phase] if i%3==phase else "323957")

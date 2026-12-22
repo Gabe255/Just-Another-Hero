@@ -203,6 +203,18 @@ func power(mix,out):
  bend("Spine",lerpf(-.28,.2,out)*mix)
  bend("Head",lerpf(-.35,.05,out)*mix)
 
+# Stopping something enormous: palms out, front knee deep, back leg locked, everything shaking.
+func push(mix,strain):
+ var shiver=sin(face_clock*47)*.025*strain
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  bend("UpperArm"+side,(-1.62+.14*strain+shiver)*mix,s*.1*mix)
+  bend("ForeArm"+side,(-.34+.2*strain)*mix)
+  bend("UpLeg"+side,(-1.0 if s==1 else .62)*mix,-s*.1*mix)
+  bend("Leg"+side,(1.12 if s==1 else .28)*mix)
+ bend("Spine",(.34+.16*strain+shiver)*mix)
+ bend("Head",(-.34+.2*strain)*mix)
+
 # Silent takedown, laid over the current pose: both arms around him, or one palm pressing him down after a drop.
 func subdue(mix,drop):
  for s in [-1,1]:

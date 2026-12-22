@@ -64,12 +64,14 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  phase=r.randf()
  visual.face_clock=clock
 
-## Fixed outfits for named characters (0 = Jordan, 1 = masked robber, 2 = medic).
+## Fixed outfits for named characters (0 = Jordan, 1 = masked robber, 2 = medic, 3 = police, 4 = firefighter).
 func look_for(which):
  match which:
   0:return {"Navy_Fabric":"e8742f","Cloth_Fabric":"f4e4c1","Denim_Fabric":"3a5a3a","Hair_Fabric":"0e0a08","Skin_Skin":"6b4430","Skin2_Skin":"6b4430","Lip_Skin":"6b4430"}
   1:return {"Navy_Fabric":"1c1c22","Cloth_Fabric":"b3242f","Denim_Fabric":"18181c","Hair_Fabric":"2b1d19","Skin_Skin":"9e7255","Skin2_Skin":"784c39","Lip_Skin":"805047"}
   2:return {"Navy_Fabric":"f2f6f8","Cloth_Fabric":"2a8a6a","Denim_Fabric":"2a3a5a","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
+  3:return {"Navy_Fabric":"22407c","Cloth_Fabric":"dfe6f2","Denim_Fabric":"16203c","Hair_Fabric":"120c0a","Skin_Skin":"8d5a3b","Skin2_Skin":"8d5a3b","Lip_Skin":"8d5a3b"}
+  4:return {"Navy_Fabric":"c99a3a","Cloth_Fabric":"f2f0dc","Denim_Fabric":"3a3226","Hair_Fabric":"2b1a12","Skin_Skin":"c68a5e","Skin2_Skin":"c68a5e","Lip_Skin":"c68a5e"}
  return {}
 
 static var _tints={}

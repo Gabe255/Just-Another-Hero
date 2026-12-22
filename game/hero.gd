@@ -156,6 +156,9 @@ func step_act(dt):
  if act.has("super"):
   step_super(dt)
   return
+ if act.has("hold"):
+  step_hold(dt)
+  return
  clock+=dt
  act.t+=dt
  var p=clampf(act.t/act.travel,0,1)
@@ -183,6 +186,42 @@ func step_act(dt):
 # The big one: rise, gather, let go. Damage is dealt by the game at the release.
 const SUPER_RELEASE=.62
 const SUPER_LENGTH=1.25
+# Feet planted, both palms on something enormous. Whoever started it moves act.at.
+func brace(at,facing):
+ act={"hold":true,"t":0.0,"at":at,"yaw":atan2(-facing.x,-facing.z)+PI,"strain":0.0}
+ combat.clear()
+ velocity=Vector3.ZERO
+ flying=false
+ lunge_time=0
+ trick_time=0
+ landing=0
+
+func release():
+ if act.has("hold"):act={}
+
+func straining():return Input.is_action_pressed("boost") or controls.touch_boost
+
+func step_hold(dt):
+ clock+=dt
+ act.t+=dt
+ invulnerable=.3
+ velocity=Vector3.ZERO
+ position=position.lerp(act.at,1-exp(-dt*40))
+ act.strain=move_toward(act.strain,1.0 if straining() else .25,dt*4)
+ visual.rotation.y=lerp_angle(visual.rotation.y,act.yaw,1-exp(-dt*20))
+ var pad=Input.get_vector("cam_l","cam_r","cam_u","cam_d",controls.cfg.deadzone)
+ pivot.rotation.y-=controls.look.x*.003+pad.x*dt*2.4
+ pivot.rotation.x=clamp(pivot.rotation.x-controls.look.y*.003-pad.y*dt*2.0,-1.12,.75)
+ controls.look=Vector2.ZERO
+ state="Idle"
+ visual.animate(self,dt,false,false)
+ visual.push(smoothstep(0,.16,act.t),act.strain)
+ fx.tick(self,dt)
+ shake=move_toward(shake,0,dt*4)
+ camera.h_offset=randf_range(-1,1)*shake*.09
+ camera.v_offset=randf_range(-1,1)*shake*.09
+ camera.fov=lerpf(camera.fov,72.0,1-exp(-dt*4))
+
 func unleash():
  act={"super":true,"t":0.0,"fired":false,"y":position.y}
  combat.clear()

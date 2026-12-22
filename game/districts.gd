@@ -17,8 +17,38 @@ const LANE_OFFSET=[1.75,-1.75]
 var roads=[Rect2(-8.5,-35.5,17,71)] # asphalt footprints; parked cars must fit inside one
 var kerbside=[]
 
-func ring_point(lane,t):
- var corners=RING if lane==0 else [RING[0],RING[3],RING[2],RING[1]]
+# Loops traffic drives: the ring first, then harbor side, uptown and Bayview.
+const LOOPS=[RING,
+ [Vector2(40,-42),Vector2(82,-42),Vector2(82,40),Vector2(40,40)],
+ [Vector2(-80,-82),Vector2(40,-82),Vector2(40,-42),Vector2(-80,-42)],
+ [Vector2(40,40),Vector2(82,40),Vector2(82,82),Vector2(40,82)]]
+# Crossings and the sides traffic can enter from: N, S, W, E.
+const JUNCTIONS=[[-40,-42,"NSWE"],[40,-42,"NSWE"],[-40,40,"NSWE"],[40,40,"NSWE"],[-80,-42,"NWE"],[0,-42,"NWE"],[80,-42,"NSWE"],[82,40,"NSWE"],[0,40,"NWE"],[-80,-82,"NSWE"],[0,-82,"NSWE"],[-40,-82,"NSWE"],[40,-82,"NSW"],[82,82,"NSWE"],[40,82,"NSE"]]
+const HEADING={"N":Vector2(0,1),"S":Vector2(0,-1),"W":Vector2(1,0),"E":Vector2(-1,0)}
+const BEND=5.5 # cars start turning this far from the middle of a crossing
+const LAMP={"red":"ff3425","amber":"ffce22","green":"16ff92","off":"2a2f45"}
+var beat=0.0
+var lamps=[] # [axis, color slot, material]
+var stops={} # loop -> lane -> [distance, axis]
+var blockers=[] # parked emergency vehicles
+var sirens=[] # moving ones: traffic pulls over
+
+func ring_corners(loop,lane):
+ var c=LOOPS[loop]
+ return c if lane==0 else [c[0],c[3],c[2],c[1]]
+
+# 2 go, 1 slow, 0 stop. Axis 0 runs north-south, axis 1 east-west.
+func light(axis):
+ var t=fposmod(beat-(10.0 if axis==1 else 0.0),20.0)
+ return 2 if t<7.6 else (1 if t<9.4 else 0)
+
+func spot(corners,i,u,off):
+ var a=corners[i%4]
+ var way=(corners[(i+1)%4]-a).normalized()
+ return a+way*u+Vector2(-way.y,way.x)*off
+
+func ring_point(lane,t,loop=0):
+ var corners=ring_corners(loop,lane)
  var off=LANE_OFFSET[lane]
  var total=0.0
  for i in 4:total+=corners[i].distance_to(corners[(i+1)%4])
@@ -28,31 +58,90 @@ func ring_point(lane,t):
   var b=corners[(i+1)%4]
   var len=a.distance_to(b)
   if t<=len:
-   var dir=(b-a)/len
-   var p=a+dir*t+Vector2(-dir.y,dir.x)*off*(1 if lane==0 else -1)
-   return [Vector3(p.x,0,p.y),atan2(dir.x,dir.y),total]
+   var side=off*(1 if lane==0 else -1)
+   var from=i if t>=BEND else i+3
+   if t>=BEND and t<=len-BEND:
+    var p=spot(corners,i,t,side)
+    return [Vector3(p.x,0,p.y),atan2((b-a).x,(b-a).y),total]
+   # Round the corner on a curve instead of snapping through it.
+   var seg=corners[from%4].distance_to(corners[(from+1)%4])
+   var one=spot(corners,from,seg-BEND,side)
+   var three=spot(corners,from+1,BEND,side)
+   var in_way=(corners[(from+1)%4]-corners[from%4]).normalized()
+   var two=one+in_way*in_way.dot(three-one)
+   var k=(t+BEND)/(BEND*2) if t<BEND else (t-len+BEND)/(BEND*2)
+   var p=one.lerp(two,k).lerp(two.lerp(three,k),k)
+   var way=(two-one).lerp(three-two,k)
+   return [Vector3(p.x,0,p.y),atan2(way.x,way.y),total]
   t-=len
  return [Vector3(corners[0].x,0,corners[0].y),0.0,total]
 
 func spawn_traffic():
- for lane in 2:
-  for k in 7:
-   var car=block.vehicle(0,0,PAINTS[(k*3+lane)%PAINTS.size()])
-   ring.append([car,lane,k*46.0+lane*20])
+ var lite=preload("res://patrol.gd").lite()
+ for loop in LOOPS.size():
+  for lane in 2:
+   stops[[loop,lane]]=stop_lines(loop,lane)
+   var count=[7,2 if lite else 3,2 if lite else 4,1 if lite else 2][loop]
+   var total=ring_point(lane,0,loop)[2]
+   for k in count:
+    var car=block.vehicle(0,0,PAINTS[(k*3+lane+loop)%PAINTS.size()])
+    ring.append([car,lane,k*total/count+lane*20,loop,total,0.0,Vector3.FORWARD])
  advance(0)
 
+# Where each lane has to wait: just short of the stripes of every crossing it drives into.
+func stop_lines(loop,lane):
+ var out=[]
+ var corners=ring_corners(loop,lane)
+ var base=0.0
+ for i in 4:
+  var a=corners[i]
+  var way=corners[(i+1)%4]-a
+  var len=way.length()
+  way/=len
+  for j in JUNCTIONS:
+   var gap=Vector2(j[0],j[1])-a
+   var along=gap.dot(way)
+   if absf(gap.cross(way))<3.0 and along>12 and along<len+3:out.append([base+along-10.6,0 if absf(way.y)>.5 else 1])
+  base+=len
+ return out
+
 func advance(dt):
+ beat+=dt
+ for l in lamps:
+  var s=light(l[0])
+  l[2].albedo_color=Color(LAMP[["red","amber","green"][l[1]]] if l[1]==s else (LAMP.off if l[1]<3 else ("f4fbff" if s==2 else "ff8a3a")))
  for c in ring:
+  var here=c[0].position
   var travel=8.5*dt
+  var pull=0.0
+  for s in sirens:
+   if is_instance_valid(s) and s.position.distance_to(here)<26:
+    pull=1.0
+    travel=2.2*dt
+  for line in stops[[c[3],c[1]]]:
+   var room=fposmod(line[0]-c[2]+c[4]*.5,c[4])-c[4]*.5
+   if room>-.4 and room<20 and (light(line[1])==0 or (light(line[1])==1 and room>4)):travel=minf(travel,maxf(0,room))
   for o in ring:
-   if o==c or o[1]!=c[1]:continue
-   var gap=fposmod(o[2]-c[2],324.0)
-   if gap>0:travel=minf(travel,maxf(0,gap-6.5))
-  c[2]+=travel
-  var at=ring_point(c[1],c[2])
-  var target=at[0]+Vector3(0,.53,0)
-  c[0].position=target
-  c[0].rotation.y=lerp_angle(c[0].rotation.y,at[1],1-exp(-dt*6)) if dt>0 else at[1]
+   if o==c:continue
+   if o[3]==c[3] and o[1]==c[1]:
+    var gap=fposmod(o[2]-c[2],c[4])
+    if gap>0:travel=minf(travel,maxf(0,gap-6.5))
+   else: # other loops share some of the same lanes
+    var d=o[0].position-here
+    if absf(d.x)+absf(d.z)>12 or o[6].dot(c[6])<.5:continue
+    var ahead=d.dot(c[6])
+    if ahead>.5 and d.length_squared()-ahead*ahead<2.2:travel=minf(travel,maxf(0,ahead-6.5))
+  for b in blockers:
+   if not is_instance_valid(b):continue
+   var d=b.position-here
+   var ahead=d.dot(c[6])
+   if ahead>0 and ahead<20 and d.length_squared()-ahead*ahead<5.5:travel=minf(travel,maxf(0,ahead-8.5))
+  c[2]=fposmod(c[2]+travel,c[4])
+  c[5]=move_toward(c[5],pull,dt*1.4)
+  var at=ring_point(c[1],c[2],c[3])
+  c[6]=Vector3(sin(at[1]),0,cos(at[1]))
+  c[0].position=at[0]+Vector3(-c[6].z,.53,c[6].x)*Vector3(c[5]*1.6,1,c[5]*1.6)
+  c[0].rotation.y=at[1]+sin(c[5]*PI)*.12
 
 func build(b):
  block=b
@@ -130,7 +219,63 @@ func road(x,z,w,d):
 
 func pave(x,z,w,d,color,y=-.012):flatkit.detail(x,y,z,w,.01,d,color)
 
+# Nothing gets planted in the middle of a road.
+func on_road(x,z):
+ return absf(absf(x)-40)<5.5 or absf(z-40)<5.5 or absf(z+42)<5.5 or (absf(z+82)<5.5 and x<45) or (absf(z-82)<4.5 and x>40) or (absf(x+80)<5.5 and z<-42) or (absf(x)<5.5 and z<-42) or (absf(x)<9 and absf(z)<41) or (absf(x-81)<7.5 and z<45) or (absf(x-82)<4.5)
+
+func junctions():
+ var spots={}
+ for j in JUNCTIONS:
+  var wide=4.0 if j[0]==82 else 5.0
+  for side in j[2]:
+   var d=HEADING[side]
+   var r=Vector2(-d.y,d.x)
+   var c=Vector2(j[0],j[1])
+   for k in range(-4,5): # stripes across the road this side
+    var p=c-d*7+r*k
+    if absf(k)<wide:flatkit.detail(p.x,-.001,p.y,.5 if d.x==0 else 2.0,.01,2.0 if d.x==0 else .5,"dfe9f2")
+   var line=c-d*8.8+r*2.5
+   flatkit.detail(line.x,-.001,line.y,4.6 if d.x==0 else .3,.01,.3 if d.x==0 else 4.6,"ffe7c8")
+   var at=c+d*6.3+r*6.3
+   var yaw=atan2(-d.x,-d.y)
+   kit.place("Signal",Vector3(at.x,0,at.y),yaw,Vector3.ONE,110)
+   var frame=Transform3D(Basis(Vector3.UP,yaw),Vector3(at.x,0,at.y))
+   var axis=0 if d.x==0 else 1
+   for i in 4: # red, amber, green, then the walk box on the pole
+    var key=[axis,i]
+    if not spots.has(key):spots[key]=[]
+    spots[key].append(frame*(Vector3(-3.9,5.16-.38*i,.25) if i<3 else Vector3(0,2.75,.28)))
+ for key in spots:
+  var m=MultiMesh.new()
+  m.transform_format=MultiMesh.TRANSFORM_3D
+  m.mesh=SphereMesh.new()
+  m.mesh.radius=.135
+  m.mesh.height=.27
+  m.mesh.radial_segments=10
+  m.mesh.rings=5
+  m.instance_count=spots[key].size()
+  for i in m.instance_count:m.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(1,1,1)*(1.0 if key[1]<3 else .8)),spots[key][i]))
+  var mat=StandardMaterial3D.new()
+  mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  var n=MultiMeshInstance3D.new()
+  n.multimesh=m
+  n.material_override=mat
+  n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  add_child(n)
+  lamps.append([key[0],key[1],mat])
+
+func shelter(x,z,yaw):
+ kit.place("Shelter",Vector3(x,0,z),yaw,Vector3.ONE,85)
+ var back=Vector3(x,1.35,z)+Vector3(0,0,-.6).rotated(Vector3.UP,yaw)
+ var turned=absf(sin(yaw))>.5
+ var s=CollisionShape3D.new()
+ s.shape=BoxShape3D.new()
+ s.shape.size=Vector3(.12 if turned else 4.0,2.6,4.0 if turned else .12)
+ s.position=back
+ body.add_child(s)
+
 func streetlamp(x,z,dx,dz):
+ if on_road(x,z):return
  detail(x,2.6,z,.14,5.2,.14,INK)
  detail(x+dx*.55,5.15,z+dz*.55,.14+absf(dx)*1.1,.12,.14+absf(dz)*1.1,INK)
  g(x+dx*1.1,5.04,z+dz*1.1,.45,.08,.45,"fff2c8")
@@ -319,10 +464,7 @@ func ground():
    pave(i*2,40+e*6.5,.033,2.94,"656b7c",-.004)
    pave(i*2,-42+e*6.5,.033,2.94,"656b7c",-.004)
    for sx in [-40,40]:pave(sx+e*6.5,i*2,2.94,.033,"656b7c",-.004)
-  for z in [-42,40]:
-   pave(0,z+e*4.83,239,.085,"ffc25d",-.002)
-   for x in [-40,40]:
-    for j in [-1,1]:pave(x+j*2.58,z+e*8.9,4.3,.15,"ffe7c8",-.001)
+  for z in [-42,40]:pave(0,z+e*4.83,239,.085,"ffc25d",-.002)
  for e in [-1,1]:
   pave(0,40+e*6.5,240,3,"9da5b6")
   pave(0,-42+e*6.5,240,3,"9da5b6")
@@ -338,15 +480,9 @@ func ground():
    if absf(t)>45 and k%2==0:
     tree(t+10,40+e*7.2,.9)
     tree(40+e*7.2,t+10,.9)
- # Traffic signals and crosswalks at the four big intersections.
- for p in [Vector2(40,40),Vector2(-40,40),Vector2(40,-42),Vector2(-40,-42)]:
-  for e in [-1,1]:
-   detail(p.x+e*5.6,2.1,p.y+e*5.6,.16,4.2,.16,INK)
-   detail(p.x+e*5.6,3.9,p.y+e*5.6,.4,1.1,.4,INK)
-   g(p.x+e*5.6,4.2,p.y+e*5.6-e*.21,.22,.22,.02,"16ff92")
-   for k in range(-4,5):
-    detail(p.x+k,-.001,p.y+e*7,.5,.01,2,"cbdbeb")
-    detail(p.x+e*7,-.001,p.y+k,2,.01,.5,"cbdbeb")
+ junctions()
+ for p in [[16,46.7,PI],[-62,-35.3,PI],[60,-48.7,0.0],[46.7,-16,-PI/2],[-46.7,22,PI/2],[60,46.7,PI]]:shelter(p[0],p[1],p[2])
+ for p in [[-34,-20,PI/2],[34,16,PI/2],[-20,46.6,0.0],[26,-48.6,0.0],[-46.4,-24,PI/2],[-70,46.6,0.0]]:kit.place("Bikes",Vector3(p[0],0,p[1]),p[2],Vector3.ONE,55)
  # Kerbside parking runs with the traffic, inside the outer edge of the ring roads.
  for p in [[14,44,PI/2],[24,44,PI/2],[-24,44,PI/2],[44,10,0.0],[44,-22,0.0],[-44,10,0.0],[-44,-60,0.0],[20,-46,PI/2],[-60,-46,PI/2],[44,-70,0.0],[-44,70,0.0],[36,80,0.0]]:
   kerbside.append(car(p[0],p[1],p[2]))

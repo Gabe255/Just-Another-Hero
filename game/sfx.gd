@@ -29,6 +29,12 @@ func _ready():
  sounds.glass=make(.5,func(t,n,f):return (sin(TAU*(3100+900*sin(t*90))*t)*.2+n.call(1.0)*.4)*exp(-fmod(t,.07)*30)*exp(-t*6))
  sounds.spray=make(1.4,func(t,n,f):return n.call(.75)*.3*minf(1,t*20)*exp(-t*2.2))
  sounds.slam=sounds.boom
+ var wail=[0.0]
+ sounds.siren=make(2.4,func(t,n,f):
+  wail[0]+=TAU*lerpf(610,1180,.5-.5*cos(TAU*t/2.4))/RATE
+  return (sin(wail[0])*.5+sin(wail[0]*2)*.16)*.42)
+ sounds.siren.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ sounds.siren.loop_end=int(2.4*RATE)
  sounds.page=make(.16,func(t,n,f):return n.call(lerpf(.9,.2,t/.16))*exp(-t*20)*.6+sin(f.call(160.0,60.0,t,.05))*exp(-t*26)*.6)
  sounds.success=make(.55,func(t,n,f):return sin(TAU*[523.0,659.0,784.0,1047.0][mini(int(t/.12),3)]*t)*exp(-fmod(t,.12)*10)*.3)
  sounds.ah=vowel([730.0,1090.0])
