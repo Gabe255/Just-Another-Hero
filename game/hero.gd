@@ -16,6 +16,8 @@ var haul=0.0 # extra camera distance for something huge
 const STRIKE_GAP=.94 # Centre to centre, including the drone shell.
 const TARGET_HEIGHT=1.26
 var combat=preload("res://combat.gd").new()
+var brawl:=0.0
+var brawl_time:=0.0
 var fx=preload("res://power_fx.gd").new()
 var landing=0.0
 var camera_lag=Vector2.ZERO
@@ -525,8 +527,11 @@ func step(dt):
   cue.emit("blast" if combat.ranged() else "swing")
   attack.emit("blast" if combat.ranged() else "strike")
  fx.tick(self,dt)
- camera.h_offset=randf_range(-1,1)*shake*.09
- camera.v_offset=randf_range(-1,1)*shake*.09
+ # In a fight the camera slides over the shoulder, so you can see who you're hitting.
+ brawl_time=1.8 if combat.move!="" and not flying else maxf(0,brawl_time-dt)
+ brawl=lerpf(brawl,1.0 if brawl_time>0 and not flying and not civilian else 0.0,1-exp(-dt*3.5))
+ camera.h_offset=.85*brawl+randf_range(-1,1)*shake*.09
+ camera.v_offset=.22*brawl+randf_range(-1,1)*shake*.09
  shake=move_toward(shake,0,dt*5)
  camera.rotation.z=lerpf(camera.rotation.z,-wall_side*.09 if state=="WallRun" else 0.0,1-exp(-dt*6)) # tilt with the wall run
  var pace=smoothstep(7.0,24.0,horizontal.length())
@@ -536,7 +541,7 @@ func step(dt):
  var push=5.5*sin(PI*finish_punch/.32)
  camera.fov=lerpf(camera.fov,(68 if bounds==Vector3.ZERO else 58)+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
  # Indoors the camera sits closer. After a wall squeezes it in, ease back out instead of popping.
- arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace+haul if bounds==Vector3.ZERO else 3.5,1-exp(-dt*7))
+ arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace+.35*brawl+haul if bounds==Vector3.ZERO else 3.5,1-exp(-dt*7))
 
 # Pull the torso toward the target in three dimensions. Movement still goes through
 # move_and_slide, with a short braking phase to prevent overshooting during windup.
@@ -597,3 +602,4 @@ func track_lock(dt,look):
  var to=lock-position
  var off=wrapf(atan2(-to.x,-to.z)-pivot.rotation.y,-PI,PI)
  if look.length()<.002 and absf(off)>.55:pivot.rotation.y+=(off-signf(off)*.55)*(1-exp(-dt*3.5)) # only turn when the foe is leaving the view
+ elif look.length()<.002 and brawl_time>0 and off>-.42:pivot.rotation.y+=(off+.42)*(1-exp(-dt*2.6)) # not straight behind the hero, or his back hides the punch

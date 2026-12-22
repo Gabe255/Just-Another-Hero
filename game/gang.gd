@@ -521,7 +521,7 @@ func pick():
 func use_prompt():
  if not hero.act.is_empty():return ""
  if held:return "Slam him down   /   Strike to throw"
- if not quiet:return "Grab him" if grab_target()!=null else ""
+ if not quiet:return "Grab him" if hero.combat.move=="" and hero.combat.window<=0 and grab_target()!=null else "" # not between punches, it flickers
  var p=pick()
  if p.is_empty():return ""
  return ("Drop takedown" if p.drop else "Silent takedown")+("   /   clear" if p.safe else "   /   someone's watching")

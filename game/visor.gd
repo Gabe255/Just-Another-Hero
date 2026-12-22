@@ -104,7 +104,7 @@ func update_state(game,objective,point,show_pin,dt):
  var stalking=game.incident!=null and game.city.events.gang and game.city.events.gang.quiet and h.position.distance_to(game.city.events.gang.center)<32
  navigate(h,point,show_pin and not stalking) # the guards' eyes are the only thing to watch
  follow_up=""
- if h.combat.counter_time>0 or h.combat.pulse_time>0:
+ if h.combat.counter_time>0 or h.combat.pulse_time>0 and (game.combo%3==0 or game.combo<2): # every third hit is the natural opening
   var counter=h.combat.counter_time>0
   var input="strike" if counter else "blast"
   var button=game.controls.hint(input) if game.touch_buttons.is_empty() or game.controls.pad>=0 else input.to_upper()
