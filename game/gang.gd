@@ -21,6 +21,18 @@ const KINDS={
 const CREWS=["d8434a","9a4fd0","f08a2c","b8cc3a"]
 const GEAR={"brawler":"Beanie:% Bandana:%","kicker":"HairCrest:%","bruiser":"Shades","shooter":"CapBack:% Shades -Pack",
  "shield":"HardHat:% VestSafety:%","wall":"Beanie:% Shades -Pack","jet":"Headphones:% Shades","boss":"SunHat:1c1c28 Shades","nemesis":"HairCrest:% Shades Scarf:% -Pack"}
+# Every crew in town, dressed by its own idea of a good outfit. Tints keep five of them from looking like clones.
+const CREW={
+ "The Dockyard Kings":{"body":"RobberDocker","color":"ff8a3d","tints":[{},{"Denim_Fabric":"e8742f"},{"Shoe_Fabric":"c8433f"}]},
+ "The Salt Street Crew":{"body":"RobberSurf","color":"6fe6ff","tints":[{},{"Crew_Fabric":"ffd23c"},{"Denim_Fabric":"ff4f7a","Fold_Fabric":"ff4f7a"}]},
+ "The Overdues":{"body":"RobberPunk","color":"b8ff5a","tints":[{},{"Navy_Fabric":"8fd77a","Crew_Fabric":"8fd77a"},{"Denim_Fabric":"4a3b6b"}]},
+ "The Night Gardeners":{"body":"RobberGarden","color":"ff6fae","tints":[{},{"Cloth_Fabric":"6b4a8a","Fold_Fabric":"513769"},{"Denim_Fabric":"8fd77a"}]},
+ "The Suits":{"body":"RobberAgent","boss":"RobberBoss","color":"ffd23c","tints":[{},{"Crew_Fabric":"d8434a"},{"Denim_Fabric":"33415f","Cloth_Fabric":"33415f","Navy_Fabric":"26314a","Fold_Fabric":"26314a"}]},
+ "The Neon Rats":{"body":"RobberRat","color":"b8ff3c","tints":[{},{"Crew_Fabric":"ff4fa0"},{"Crew_Fabric":"3cf0ff"}]},
+ "The Understudies":{"body":"RobberMask","color":"ffd23c","tints":[{},{"Denim_Fabric":"1f3b6c"},{"Denim_Fabric":"1f5a40"}]},
+ "The Redliners":{"body":"RobberRacer","color":"d8434a","tints":[{},{"Denim_Fabric":"2f6bd8","Cloth_Fabric":"2f6bd8","Fold_Fabric":"234fa0"},{"Denim_Fabric":"2fae5d","Cloth_Fabric":"2fae5d","Fold_Fabric":"218045"}]},
+ "The Chrome Hounds":{"body":"RobberHeavy","color":"ff8a3d","tints":[{},{"Crew_Fabric":"ffd23c"},{"Crew_Fabric":"6fe6ff"}]},
+ "The Frequent Flyers":{"body":"RobberTrack","color":"6fe6ff","tints":[{}]}}
 const JACKET={"RobberOlive":"5d6232","RobberTrack":"1a2751","RobberBomber":"6b1721"}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
@@ -45,13 +57,17 @@ var level=1 # 0 story, 1 normal, 2 hard
 var run_time=0.0
 var run_leg=0
 
-func setup(e,at,roster,beats=[]):
+func setup(e,at,roster,beats=[],skins=[]):
  events=e
  hero=e.city.hero
  center=at
  level=int(e.city.game.profile.data.get("difficulty",1))
  for i in roster.size():
   var k=KINDS[roster[i]]
+  var skin=CREW[skins[i%skins.size()]] if not skins.is_empty() and roster[i]!="bruiser" else {}
+  if skin:
+   k=k.duplicate()
+   k.model=skin.get("boss",skin.body) if roster[i]=="boss" else skin.body
   var n=NPC.new()
   add_child(n)
   n.setup(700+i,"Thug",1,"res://assets/street_npcs/%s.glb"%k.model)
@@ -59,7 +75,7 @@ func setup(e,at,roster,beats=[]):
   n.said.connect(events.city.speak)
   n.position=at+Vector3(cos(i*TAU/roster.size()),0,sin(i*TAU/roster.size()))*2.2
   if roster[i] in GUNS:n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
-  dress(n,roster[i])
+  dress(n,roster[i],skin,i)
   thugs.append({"n":n,"kind":roster[i],"k":k,"hp":maxi(2,k.hp+[-1,0,2][level]),"mode":"circle","t":0.0,"v":Vector3.ZERO,"slot":i*TAU/roster.size(),"spin":0.0,"eye":0.0,"leg":0,"goal":at,"knows":[]})
  for t in thugs:
   if t.kind!="wall":continue
@@ -81,13 +97,16 @@ func setup(e,at,roster,beats=[]):
   thugs[i].t=i*.7
 
 # Shield and jetpack are built from the same boxes as the street, so they match it.
-func dress(n,kind):
+func dress(n,kind,skin={},i=0):
  var tone=CREWS[posmod(int(center.x/37)+int(center.z/41)*3,CREWS.size())]
+ if skin:tone=skin.color
  var jacket=JACKET.get(KINDS[kind].model,tone)
  var dark=Color(tone).darkened(.3).to_html(false)
- if kind=="boss":n.tint({"Denim_Fabric":tone,"Cloth_Fabric":tone,"Fold_Fabric":dark,"Crew_Fabric":"ffd23c"})
- if kind in ["kicker","bruiser"]:n.tint({"Navy_Fabric":tone,"Crew_Fabric":tone} if kind=="kicker" else {"Crew_Fabric":tone})
- n.wear(GEAR[kind].replace("%",tone)+(" Back:"+jacket if "-Pack" in GEAR[kind] else ""))
+ if skin and skin.body!="RobberTrack":
+  if kind!="boss":n.tint(skin.tints[i%skin.tints.size()])
+ elif kind=="boss":n.tint({"Denim_Fabric":tone,"Cloth_Fabric":tone,"Fold_Fabric":dark,"Crew_Fabric":"ffd23c"})
+ if not skin and kind in ["kicker","bruiser"]:n.tint({"Navy_Fabric":tone,"Crew_Fabric":tone} if kind=="kicker" else {"Crew_Fabric":tone})
+ if not skin or skin.body=="RobberTrack":n.wear(GEAR[kind].replace("%",tone)+(" Back:"+jacket if "-Pack" in GEAR[kind] else ""))
  var b=events.city.block
  if kind=="shield":
   var plate=Node3D.new()
@@ -689,7 +708,7 @@ func give_up():
  if standing().is_empty():events.gang_down()
 
 func bolt_for_it(t):
- if events.active in ["hideout","blackout","parade"]:return false # nowhere to run to: this is home
+ if events.active in ["hideout","blackout","parade","turfwar","skyheist"]:return false # nowhere to run to: this is home
  if t.kind in ["bruiser","shield","nemesis","boss"] or (t.kind!="jet" and randf()>.4):return false
  t.mode="run"
  run_time=0

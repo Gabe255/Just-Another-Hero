@@ -11,6 +11,8 @@ const FACES=["ff7441","33bbba","9c69d5","f39c25","13ae92","7160b8","288bcf",
  "f48341","e94183","2bb285","309c59","f69b36","e6433d","39a2ba"]
 const SMASH=preload("res://smash.gd")
 const RESCUE=preload("res://assets/city/Rescue.glb")
+const HEIST=preload("res://assets/city/Heist.glb")
+const STREET=preload("res://assets/city/Street.glb")
 var loose=[] # every breakable: {id, pose, mesh, j, down}
 var library={}
 var groups={}
@@ -34,9 +36,10 @@ func _init():
  for node in pack.find_children("*","MeshInstance3D",true,false):
   library[str(node.name)]=node.mesh
  pack.free()
- pack=RESCUE.instantiate()
- for node in pack.find_children("*","MeshInstance3D",true,false):library[str(node.name)]=node.mesh
- pack.free()
+ for kit in [RESCUE,HEIST,STREET]:
+  pack=kit.instantiate()
+  for node in pack.find_children("*","MeshInstance3D",true,false):library[str(node.name)]=node.mesh
+  pack.free()
  library.merge(SMASH.kit())
 
 func enamel(code="ffffff"):

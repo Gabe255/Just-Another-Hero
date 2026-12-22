@@ -139,7 +139,7 @@ func run():
   put(camp.at+Vector3(-14,9,14))
   h.flying=true
   await wait(3)
-  check(ev.active=="hideout" and ev.gang.quiet and ev.gang.thugs.size()==5,camp.crew+" are home")
+  check(ev.active=="hideout" and ev.gang.quiet and ev.gang.thugs.size()==camp.roster.size(),camp.crew+" are home")
   check(ev.gang.thugs.all(func(t):return absf(t.n.position.y)<.3 and h.ray(t.n.position+Vector3.UP*.4,t.n.position+Vector3.UP*1.7).is_empty()),camp.crew+" stand on open ground")
   var cash=c.data.money
   ev.gang.quiet=false
@@ -302,14 +302,14 @@ func run():
  check(await until(func():return not town.live.hoops.root.visible and not town.live.hoops.people[0].visible),"scenes sleep when you leave")
  # It all survives a save.
  var kept=JSON.parse_string(JSON.stringify(c.data))
- check(kept.hideouts.size()==5 and int(kept.zones.WESTBROOK)>=3,"hideouts and murals are saved")
+ check(kept.hideouts.size()==g.life.CAMP.CAMPS.size() and int(kept.zones.WESTBROOK)>=3,"hideouts and murals are saved")
  # And a new game starts clean.
  c.load_state({})
  g.start(1)
  g.tutorial.hide()
  if g.page!="":g.menu("")
- await until(func():return g.life.camps.size()==5 and g.life.set_up<=0)
- check(c.data.hideouts.is_empty() and g.life.camps.size()==5 and g.life.walls.is_empty() and g.life.stands==null,"a new game starts with every crew back")
+ await until(func():return g.life.camps.size()==g.life.CAMP.CAMPS.size() and g.life.set_up<=0)
+ check(c.data.hideouts.is_empty() and g.life.camps.size()==g.life.CAMP.CAMPS.size() and g.life.walls.is_empty() and g.life.stands==null,"a new game starts with every crew back")
  await suit_link()
  print("City failures ",failed)
  quit(1 if failed else 0)

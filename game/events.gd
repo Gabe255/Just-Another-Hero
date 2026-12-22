@@ -2,11 +2,14 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"hideout":preload("res://camp.gd"),"training":preload("res://training.gd"),"story":preload("res://mission.gd")}
-const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train","parade","standoff","blackout"]
+const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"snatch":preload("res://snatch.gd"),"countdown":preload("res://countdown.gd"),"streetrace":preload("res://streetrace.gd"),"skyheist":preload("res://skyheist.gd"),"turfwar":preload("res://turfwar.gd"),"rampage":preload("res://rampage.gd"),"hideout":preload("res://camp.gd"),"training":preload("res://training.gd"),"story":preload("res://mission.gd")}
+const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train","parade","standoff","blackout","snatch","countdown","streetrace","skyheist","turfwar","rampage"]
+# The night shift: small, loud, silly and enormous take turns, and no two neighbours ask for the same thing.
+const ORDER=["robbery","rescue","accident","lost_property","ambush","deal","snatch","fire","countdown","chase","copter","streetrace","train","skyheist","parade","turfwar","standoff","rampage","blackout"]
+const BIG=["skyheist","turfwar","rampage"] # not on your first night
 const GANG=preload("res://gang.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
-const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"hideout":JOBS.hideout.TITLE,"training":JOBS.training.TITLE,"story":JOBS.story.TITLE}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"snatch":JOBS.snatch.TITLE,"countdown":JOBS.countdown.TITLE,"streetrace":JOBS.streetrace.TITLE,"skyheist":JOBS.skyheist.TITLE,"turfwar":JOBS.turfwar.TITLE,"rampage":JOBS.rampage.TITLE,"hideout":JOBS.hideout.TITLE,"training":JOBS.training.TITLE,"story":JOBS.story.TITLE}
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
@@ -88,10 +91,13 @@ func setup(c):
  help.setup(self)
 
 func spawn():
- var kind=KINDS[next_kind%KINDS.size()]
+ var kind=ORDER[next_kind%ORDER.size()]
  next_kind+=1
- if kind=="blackout" and city.hour()<20 and city.hour()>=5: # nobody notices one at noon
-  kind=KINDS[next_kind%KINDS.size()]
+ var solved=0
+ for n in city.data.done.values():solved+=int(n)
+ # Nobody notices a blackout at noon, and nobody hands a rookie the giant robot.
+ if (kind=="blackout" and city.hour()<20 and city.hour()>=5) or (kind in BIG and solved<4):
+  kind=ORDER[next_kind%ORDER.size()]
   next_kind+=1
  open(kind)
 
@@ -908,12 +914,15 @@ func use(hero):
 func car_hit(at):
  if active=="robbery" and stage==0 and robber.position.distance_to(at)<2.6:robbery_down()
  elif villain and not untouchable and villain.position.distance_to(at)<3.2:damage_villain(3)
+ elif job and job.car_hit(at):return
  elif gang:
   gang.noise(at)
   gang.area(at,2.6,4)
 
 func hit(kind):
- if kind=="super":return # the game deals that one out
+ if kind=="super": # the game deals that one out to people; machines take it here
+  if job and job.foes():job.hit(kind)
+  return
  if villain and villain_hit(kind):return
  if job and job.hit(kind):return
  if gang and gang.hit(kind):return

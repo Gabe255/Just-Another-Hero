@@ -1284,4 +1284,5 @@ func foes():
  if ev.active=="robbery" and ev.stage==0 and ev.robber:out.append(ev.robber.position)
  if ev.villain and not ev.untouchable:out.append(ev.villain.position)
  if ev.gang:out+=ev.gang.targets()
+ if ev.job:out+=ev.job.foes()
  return out

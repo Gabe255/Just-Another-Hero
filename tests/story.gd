@@ -104,7 +104,7 @@ func issue(n):
   if g.page!="cutscene":break
   g.cutscene.t=99
   await physics_frame
- check(g.page=="" and ev.active=="" and h.bounds==Vector3.ZERO and h.visible,"issue %d hands the city back (page %s, call %s, bounds %s, seen %s)"%[n,g.page,ev.active,h.bounds,h.visible])
+ check(g.page=="" and ev.active=="" and h.bounds==Vector3.ZERO and h.visible,"issue %d hands the city back (page %s, call %s, bounds %s, seen %s, at %s)"%[n,g.page,ev.active,h.bounds,h.visible,h.position])
 
 func run():
  g=load("res://patrol.tscn").instantiate()

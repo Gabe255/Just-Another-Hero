@@ -30,18 +30,66 @@ func objective():return ""
 func use_prompt(_h):return muscles.use_prompt() if muscles else ""
 func use(_h):if muscles:muscles.use()
 func hit(_kind):return false
+func car_hit(_at):return false # a car the hero threw landed here
+func foes():return [] # points worth aiming at that are not people
 func busy():return muscles!=null and muscles.held!=null # both hands taken
 func danger():return [muscles.center,9.0] if muscles and not muscles.quiet and not muscles.standing().is_empty() else []
 
 # Hired muscle: the same crews as the street fights, running inside a bigger job.
 var muscles=null
-func muscle(at,roster,beats=[]):
+func muscle(at,roster,beats=[],skins=[]):
  muscles=preload("res://gang.gd").new()
  events.keep(muscles)
  events.add_child(muscles)
  events.stage=0
- muscles.setup(events,at,roster,beats)
+ muscles.setup(events,at,roster,beats,skins)
  events.gang=muscles
+
+# Things thrown at the hero: a perfect block bats them away.
+var shots=[] # {n, v, life, hurt, fall}
+func throw(n,from,to,speed,hurt,fall=14.0):
+ n.position=from
+ var t=clampf(from.distance_to(to)/speed,.35,2.2)
+ shots.append({"n":n,"v":(to-from)/t+Vector3.UP*fall*.5*t,"life":t+1.2,"hurt":hurt,"fall":fall})
+
+func fly_shots(dt):
+ for s in shots.duplicate():
+  s.life-=dt
+  s.v.y-=s.fall*dt
+  s.n.position+=s.v*dt
+  s.n.rotation+=Vector3(5,2,3)*dt
+  var gone=s.life<=0 or s.n.position.y<-.2
+  if s.n.position.distance_to(hero.position+Vector3.UP)<1.3:
+   if hero.parry>0:game.landed(s.n.position,"Parry")
+   else:hero.hit(s.hurt)
+   gone=true
+  if gone:
+   hero.fx.impact(s.n.position,.6)
+   for i in 4:game.smash.chip(s.n.position,Vector3(.2,.06,.2),"d5562f",game.smash.scatter()*5)
+   s.n.queue_free()
+   shots.erase(s)
+
+func orb(color,r):
+ var n=MeshInstance3D.new()
+ add_child(n)
+ n.mesh=SphereMesh.new()
+ n.mesh.radius=r
+ n.mesh.height=r*2
+ n.mesh.radial_segments=10
+ n.mesh.rings=5
+ n.material_override=game.smash.paint(color,true)
+ return n
+
+# Traffic waits for the fight to finish.
+var cones=[]
+func block_road(at):
+ var n=Node3D.new()
+ add_child(n)
+ n.position=at
+ cones.append(n)
+ game.block.districts.blockers.append(n)
+func _exit_tree():
+ for n in cones:game.block.districts.blockers.erase(n)
 
 func crew_marker():
  return muscles.targets()[0]+Vector3.UP*1.3 if muscles and not muscles.standing().is_empty() else null

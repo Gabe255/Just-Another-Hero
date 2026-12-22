@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/mural_you1.jpg-293c3229522f4e6a3ed27f58cc62c9
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.86
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -2,7 +2,7 @@ extends Node3D
 ## 911 for Westbrook. Someone who can really see the trouble phones it in, then police, medics or the fire
 ## engine drive to the scene, take a little weight off the hero, and leave when it is over.
 const NPC=preload("res://npc.gd")
-const UNIT={"sos":"Police","robbery":"Police","ambush":"Police","deal":"Police","villain":"Police","chase":"Police","train":"Police","rescue":"FireTruck","fire":"FireTruck","copter":"Ambulance","parade":"Police","standoff":"Police","blackout":"FireTruck","fine":"Police"}
+const UNIT={"sos":"Police","robbery":"Police","ambush":"Police","deal":"Police","villain":"Police","chase":"Police","train":"Police","rescue":"FireTruck","fire":"FireTruck","copter":"Ambulance","parade":"Police","standoff":"Police","blackout":"FireTruck","snatch":"Police","countdown":"FireTruck","streetrace":"Police","skyheist":"Police","turfwar":"Police","rampage":"Police","fine":"Police"}
 const WHO={"Police":"Police are","FireTruck":"The fire engine is","Ambulance":"An ambulance is"}
 const CALLS={
  "robbery":["Yes, hello, he just robbed the Sunrise store! He's RUNNING!"],
@@ -15,6 +15,12 @@ const CALLS={
  "fire":["Apartments on Loop Street, there's smoke everywhere, people are still up there!"],
  "copter":["A helicopter is falling. Yes. A helicopter. I'm looking at it."],
  "parade":["Somebody just jumped the parade! They cut the big balloon loose!"],
+ "snatch":["Kid on a skateboard just took a lady's bag! He WAVED at me!"],
+ "countdown":["There's a barrel on my corner and it's ticking. And it has EARS."],
+ "streetrace":["Three race cars just went through the crosswalk! I was IN the crosswalk!"],
+ "skyheist":["The bank is... there's a hole where the bank was. They took the VAULT. It's FLYING."],
+ "turfwar":["It's a gang fight. No, two gangs. No, they're fighting EACH OTHER."],
+ "rampage":["There's a robot. A big one. It's bigger than my building. I'm looking UP at it."],
  "standoff":["A man's got somebody outside the market. Please hurry. Please."],
  "blackout":["The whole street just went dark! Everything! Is it just us?"],
  "train":["The elevated isn't stopping! It just went through the station!"]}
@@ -257,7 +263,7 @@ func arrive():
   rally()
   return
  match kind:
-  "ambush","deal","parade":if events.gang:events.gang.give_up()
+  "ambush","deal","parade","turfwar":if events.gang:events.gang.give_up()
   "robbery":
    if events.stage==0:
     events.blocked=true
