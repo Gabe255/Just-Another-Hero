@@ -1,10 +1,13 @@
 shader_type spatial;
 render_mode specular_disabled;
 uniform float night=0.;
+global uniform float snow;
+varying float up;
 varying float mode;
 varying vec3 place;
 void vertex(){
  mode=INSTANCE_CUSTOM.x;
+ up=normalize((MODEL_MATRIX*vec4(NORMAL,0.)).xyz).y;
  place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
 void fragment(){
@@ -23,6 +26,7 @@ void fragment(){
    }else glow+=c*.13;
   } else glow+=c*(.24+night*1.27);
  }
+ c=mix(c,vec3(.86,.91,1.),snow*step(mode,.1)*smoothstep(.55,.8,up));
  ALBEDO=c;
  EMISSION=glow;
  ROUGHNESS=.91;

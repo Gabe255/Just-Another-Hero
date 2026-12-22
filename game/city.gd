@@ -17,7 +17,7 @@ var think=0.0
 var walk_light=false
 var jordan_hour=-1
 var hero_network=preload("res://hero_network.gd").new()
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0,"hero_relationships":{},"story":{},"nemesis":{},"grudges":0,"day_villain":0,"races":{},"comic_pages":[]}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0,"hero_relationships":{},"story":{},"nemesis":{},"grudges":0,"day_villain":0,"races":{},"comic_pages":[],"zones":{},"hideouts":[],"last_zone":"","fans":0}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -35,7 +35,21 @@ const DISTRICT_ROUTES=[
  ["EVERGREEN PARK","Finn",Vector3(-.8,0,57),Vector3(-.8,0,114)],
  ["EVERGREEN PARK","Leila",Vector3(-30,0,70),Vector3(-6,0,70)],
  ["UNIVERSITY DISTRICT","Imani",Vector3(-82,0,65),Vector3(-82,0,101)],
- ["UNIVERSITY DISTRICT","Noah",Vector3(-99,0,82),Vector3(-65,0,82)]
+ ["UNIVERSITY DISTRICT","Noah",Vector3(-99,0,82),Vector3(-65,0,82)],
+ ["CENTRAL DISTRICT","Priya",Vector3(-70,0,-76),Vector3(-52,0,-76)],
+ ["CENTRAL DISTRICT","Walt",Vector3(-12,0,-53),Vector3(4,0,-53)],
+ ["CENTRAL DISTRICT","Bea",Vector3(-10,0,-49),Vector3(-10,0,-60)],
+ ["THE STRIP","Cam",Vector3(73.6,0,-100),Vector3(73.6,0,-60)],
+ ["THE STRIP","Lola",Vector3(86.6,0,-90),Vector3(86.6,0,-62)],
+ ["IRON HARBOR","Gus",Vector3(94,0,36),Vector3(110,0,36)],
+ ["BAYVIEW","Theo",Vector3(108,0,52),Vector3(108,0,62)],
+ ["BAYVIEW","Rosa",Vector3(77,0,112),Vector3(77,0,94)],
+ ["EVERGREEN PARK","Mina",Vector3(-24,0,60),Vector3(-24,0,106)],
+ ["EVERGREEN PARK","Oscar",Vector3(8,0,76),Vector3(8,0,108)],
+ ["EVERGREEN PARK","Birdie",Vector3(28,0,76),Vector3(12,0,90)],
+ ["UNIVERSITY DISTRICT","Sol",Vector3(-82,0,100),Vector3(-82,0,68)],
+ ["UNIVERSITY DISTRICT","Wren",Vector3(-56,0,48),Vector3(-72,0,48)],
+ ["UNIVERSITY DISTRICT","Kit",Vector3(-102,0,46),Vector3(-90,0,46)]
 ]
 const DISTRICT_LINES={
  "CENTRAL DISTRICT":["Everybody's in a hurry downtown.","The plaza's a good place to clear your head."],
@@ -324,6 +338,8 @@ func react():
 func cheer(n):
  var rep=game.profile.data.rep
  var seen=int(data.hero_met.get(n.id,0))
+ if game.life.wanted:return ["You owe me a mailbox.","Oh no. Hide the benches.","My taxes paid for that hydrant!"][randi()%3]
+ if game.life.gossip()!="" and randf()<.45:return game.life.gossip()
  if seen>2 and n.traits in ["fan","chatty"]:return ["You again! Hi!","My favorite hero!","Good to see you back."][randi()%3]
  if int(n.memory.get("helped",0))>0 and n.traits!="busy":return "Thanks for helping our neighborhood earlier."
  match n.traits:

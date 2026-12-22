@@ -62,6 +62,8 @@ var speed_lines=preload("res://speed_lines.gd").new()
 var smash=preload("res://smash.gd").new()
 var moments=preload("res://moments.gd").new()
 var extras=preload("res://extras.gd").new()
+var weather=preload("res://weather.gd").new()
+var life=preload("res://life.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
@@ -207,6 +209,10 @@ func _ready():
  moments.setup(self)
  add_child(extras)
  extras.setup(self)
+ add_child(weather)
+ weather.setup(self)
+ add_child(life)
+ life.setup(self)
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -589,6 +595,7 @@ func start(origin,resume=false):
  smash.reset()
  moments.clear()
  extras.reset()
+ life.reset()
  city.events.help.reset()
  hero.camera.make_current()
  refresh_touch()
@@ -1055,6 +1062,8 @@ func _physics_process(dt):
    rise_label.queue_redraw()
    flight_label.queue_redraw()
  city.tick(dt,incident.info.closed)
+ weather.tick(dt)
+ life.tick(dt)
  story.tick(dt)
  tick_combo(dt)
  smash.tick(dt)
@@ -1063,6 +1072,9 @@ func _physics_process(dt):
  var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
  var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and use_city())
  if page!="":return
+ if not city_used and city.prompt=="" and life.prompt()!="" and Input.is_action_just_pressed("use"):
+  city_used=true
+  life.use()
  if not city_used and not hero.carrying and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()
  block.fly_car(dt,hero)
  block.tick(dt,not incident.info.closed)
@@ -1085,6 +1097,7 @@ func _physics_process(dt):
  if not incident.info.rescued and hero.position.distance_to(incident.courier.position)<3:car_prompt="Free the courier"
  if city.events.hands_full() and city.prompt=="":car_prompt=""
  if story.prompt()!="":car_prompt=story.prompt()
+ if car_prompt=="":car_prompt=life.prompt()
  var target=incident.courier.global_position+Vector3.UP*2.8
  if incident.info.hp.max()>0 and hero.position.distance_to(target)>15:target=Vector3(0,3,-13)
  var show_pin=not incident.info.closed and (not incident.info.rescued or incident.info.hp.max()>0)

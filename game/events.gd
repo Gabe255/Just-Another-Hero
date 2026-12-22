@@ -2,11 +2,11 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd")}
-const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train"]
+const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"hideout":preload("res://camp.gd")}
+const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train","parade","standoff","blackout"]
 const GANG=preload("res://gang.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
-const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"hideout":JOBS.hideout.TITLE}
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
@@ -80,9 +80,18 @@ func setup(c):
  help.setup(self)
 
 func spawn():
- clear()
- active=KINDS[next_kind%KINDS.size()]
+ var kind=KINDS[next_kind%KINDS.size()]
  next_kind+=1
+ if kind=="blackout" and city.hour()<20 and city.hour()>=5: # nobody notices one at noon
+  kind=KINDS[next_kind%KINDS.size()]
+  next_kind+=1
+ open(kind)
+
+var camp=0 # which hideout the hero just walked into
+
+func open(kind):
+ clear()
+ active=kind
  stage=0
  time=0.0
  reported=false
@@ -149,6 +158,7 @@ func finish(result,line,resolver="player"):
   rep.rep+=1
   city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,job.DONE if job else "CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
   if assistant_name!="":city.hero_network.record_teamup(assistant_name)
+  city.game.life.good_deed()
   if job:city.game.moments.print_page(job.PAGE,city.block.districts.zone(city.hero.position)+", "+city.time_text())
   elif active in ["villain","ambush","deal"]:city.game.moments.print_page(villain_name.to_upper()+" GOES DOWN" if active=="villain" else {"ambush":"SIX ON ONE" if gang.thugs.size()>5 else "BAD ODDS","deal":"NOT A SOUND" if gang.ghost else "THE HARBOR DEAL"}[active],city.block.districts.zone(city.hero.position)+", "+city.time_text())
  city.data.last=active+":"+result
@@ -165,7 +175,7 @@ func finish(result,line,resolver="player"):
    if randf()<.5:n.say(["YES!","Thank you!!","Did you see that?","Westbrook!"][randi()%4] if result=="success" else ["That was close.","Is everyone okay?"][randi()%2],2.4)
  city.hero.carrying=false
  clear()
- cool=randf_range(30,50) # keep the next call coming so patrol never goes quiet for long
+ cool=randf_range(30,50)+4*city.data.hideouts.size() # every crew off the map buys the city some quiet; keep the next call coming so patrol never goes quiet for long
  city.game.save()
 
 # ---------- robbery ----------

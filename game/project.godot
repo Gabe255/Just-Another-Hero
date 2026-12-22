@@ -13,3 +13,8 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 [physics]
 common/physics_interpolation=true
+[shader_globals]
+snow={
+"type": "float",
+"value": 0.0
+}

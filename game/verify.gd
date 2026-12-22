@@ -427,7 +427,7 @@ func city_checks():
   check(dz.zone(entry[2])==resident.home and dz.zone(entry[3])==resident.home,"district route endpoints are local")
   check(c.data.residents.has(resident.id),"outer district resident has persistent memory")
   check(not resident.path.is_empty() or resident.state in ["wait","phone"],"outer district resident has a walking routine")
- check(outer.size()==6 and c.crowd.size()==30,"six outer districts have twelve additional residents")
+ check(outer.size()==6 and c.crowd.size()==18+c.DISTRICT_ROUTES.size(),"six outer districts have their own residents")
  await frames(30)
  c.crowd[5].position=Vector3(11.3,0,-31)
  c.crowd[5].state="wait"

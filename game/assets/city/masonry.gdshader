@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform vec4 paint : source_color;
 uniform float finish=0.0;
+global uniform float snow;
 varying vec3 place;
 varying vec3 face;
 void vertex(){
@@ -41,6 +42,10 @@ void fragment(){
  }else{
   vec2 q=abs(fract(uv/2.6)-.5);
   col=mix(vec3(.092,.131,.185),vec3(.19,.22,.26),step(.484,max(q.x,q.y)));
+ }
+ if(face.y>.7&&finish!=1.){
+  float patchy=finish==2.?smoothstep(.25,.75,abs(sin(abs(uv.x)*1.9))):1.; // tyre tracks stay dark
+  col=mix(col,vec3(.84,.89,.98),snow*.9*patchy);
  }
  ALBEDO=col;
  ROUGHNESS=1.;

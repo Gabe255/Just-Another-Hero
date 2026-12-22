@@ -73,6 +73,9 @@ func setup(g):
  ink.hide()
  set_process(false)
 
+# Something scripted is running: nothing random may start on top of it.
+func busy():return scene_playing
+
 func stage():
  var raw=game.city.data.story.get("ink_case",0)
  return clampi(int(raw),0,5) if raw is int or raw is float else 0

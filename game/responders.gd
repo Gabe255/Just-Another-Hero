@@ -2,7 +2,7 @@ extends Node3D
 ## 911 for Westbrook. Someone who can really see the trouble phones it in, then police, medics or the fire
 ## engine drive to the scene, take a little weight off the hero, and leave when it is over.
 const NPC=preload("res://npc.gd")
-const UNIT={"robbery":"Police","ambush":"Police","deal":"Police","villain":"Police","chase":"Police","train":"Police","rescue":"FireTruck","fire":"FireTruck","copter":"Ambulance"}
+const UNIT={"robbery":"Police","ambush":"Police","deal":"Police","villain":"Police","chase":"Police","train":"Police","rescue":"FireTruck","fire":"FireTruck","copter":"Ambulance","parade":"Police","standoff":"Police","blackout":"FireTruck","fine":"Police"}
 const WHO={"Police":"Police are","FireTruck":"The fire engine is","Ambulance":"An ambulance is"}
 const CALLS={
  "robbery":["Yes, hello, he just robbed the Sunrise store! He's RUNNING!"],
@@ -14,6 +14,9 @@ const CALLS={
  "accident":["Two cars, bad crash, somebody's stuck inside!"],
  "fire":["Apartments on Loop Street, there's smoke everywhere, people are still up there!"],
  "copter":["A helicopter is falling. Yes. A helicopter. I'm looking at it."],
+ "parade":["Somebody just jumped the parade! They cut the big balloon loose!"],
+ "standoff":["A man's got somebody outside the market. Please hurry. Please."],
+ "blackout":["The whole street just went dark! Everything! Is it just us?"],
  "train":["The elevated isn't stopping! It just went through the station!"]}
 const ARRIVE={"Police":["Westbrook PD! Everybody back up!","Hero's got it. Hold the line."],"FireTruck":["Engine 9 on scene. Get that hose up!"],"Ambulance":["Medics here. Who's hurt?"]}
 const LEAVE={"success":["We'll take it from here. Nice work.","You make us look bad, you know that?"],"fail":["We've got it. Everyone go home."]}
@@ -83,7 +86,7 @@ func watch(dt):
    events.report(false,who)
   return
  look-=dt
- if look>0 or events.time<2.0 or (events.active=="deal" and events.gang.quiet):return
+ if look>0 or events.time<2.0 or (events.gang and events.gang.quiet):return
  look=.7
  var at=events.marker()
  if at==null:return
@@ -128,12 +131,12 @@ func route(at):
  var run=minf(80.0,(spot-r[2]) if d==axis else (r[3]-spot))
  return [best[0]-d*7+side,d,best[0]-d*run+side]
 
-func dispatch(what):
+func dispatch(what,at=null):
  if not UNIT.has(what):return
  clear()
  kind=what
  unit=UNIT[what]
- var plan=route(events.marker())
+ var plan=route(at if at!=null else events.marker())
  goal=plan[0]
  way=plan[1]
  rig=AnimatableBody3D.new()
@@ -231,7 +234,7 @@ func arrive():
   crew.append(n)
  crew[0].say(ARRIVE[unit][randi()%ARRIVE[unit].size()],3)
  match kind:
-  "ambush","deal":if events.gang:events.gang.give_up()
+  "ambush","deal","parade":if events.gang:events.gang.give_up()
   "robbery":
    if events.stage==0:
     events.blocked=true
@@ -255,15 +258,15 @@ func help(dt):
  if hose==null:
   hose=CPUParticles3D.new()
   add_child(hose)
-  hose.amount=70
+  hose.amount=110
   hose.lifetime=1.1
   hose.spread=2.5
   hose.gravity=Vector3.DOWN*9
   hose.scale_amount_min=.5
   hose.scale_amount_max=1.3
   hose.mesh=SphereMesh.new()
-  hose.mesh.radius=.11
-  hose.mesh.height=.22
+  hose.mesh.radius=.05
+  hose.mesh.height=.1
   hose.mesh.radial_segments=6
   hose.mesh.rings=3
   hose.mesh.material=events.city.game.smash.paint("bfe6ff",true)

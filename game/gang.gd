@@ -12,6 +12,8 @@ const KINDS={
  "shield":{"hp":6,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
  # Hovers out of reach and takes shots. Alone, he makes a run for it across the rooftops.
  "jet":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
+ # Runs a hideout. Never turns his back while his crew is still standing.
+ "boss":{"hp":20,"size":1.24,"model":"RobberBomber","reach":1.9,"wind":.62,"hurt":16,"clip":"Kick"},
  "nemesis":{"hp":12,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
@@ -323,7 +325,7 @@ func hurt(t,amount,away,launch,lift=4.6):
   if standing().is_empty():events.city.game.moments.finisher(chest(t))
   return
  t.v=away*3.4
- if t.kind=="bruiser" or (t.mode=="wind" and t.t<.32):return # too late to talk him out of it: block, dodge or launch
+ if t.kind in ["bruiser","boss"] or (t.mode=="wind" and t.t<.32):return # too late to talk him out of it: block, dodge or launch
  t.mode="stagger"
  t.t=.42
  play(t,"Hit",1.25,.03)
@@ -468,7 +470,7 @@ func pick():
  var best={}
  var score=INF
  for t in standing():
-  if not t.mode in ["guard","look"]:continue
+  if not t.mode in ["guard","look"] or (t.kind=="boss" and standing().size()>1):continue
   var gap=hero.position-t.n.position
   var flat=Vector2(gap.x,gap.z).length()
   var drop=gap.y>2.0 and gap.y<17 and flat<7.5
@@ -577,7 +579,7 @@ func flames(t):
 func give_up():
  var t=null
  for o in standing():
-  if o.kind=="nemesis" or o==held or o.mode in ["fly","run"]:continue
+  if o.kind in ["nemesis","boss"] or o==held or o.mode in ["fly","run"]:continue
   if t==null or o.hp<t.hp:t=o
  if t==null:return
  t.hp=0
@@ -589,7 +591,8 @@ func give_up():
  if standing().is_empty():events.gang_down()
 
 func bolt_for_it(t):
- if t.kind in ["bruiser","shield","nemesis"] or (t.kind!="jet" and randf()>.4):return false
+ if events.active in ["hideout","blackout","parade"]:return false # nowhere to run to: this is home
+ if t.kind in ["bruiser","shield","nemesis","boss"] or (t.kind!="jet" and randf()>.4):return false
  t.mode="run"
  run_time=0
  run_leg=0
@@ -623,7 +626,7 @@ func flee(t,dt):
   events.gang_down()
 
 func can_grab(t):
- return t.kind not in ["bruiser","jet"] and t.mode in ["circle","close","wind","swing","stagger"] and not shielded(t,hero.position)
+ return t.kind not in ["bruiser","jet","boss"] and t.mode in ["circle","close","wind","swing","stagger"] and not shielded(t,hero.position)
 
 func grab_target():
  if quiet or held or hero.civilian or hero.position.y>2.5:return null

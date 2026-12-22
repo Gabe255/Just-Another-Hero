@@ -17,6 +17,7 @@ var groups={}
 var finishes={}
 var windows=[]
 var night=-1.0
+var power=1.0 # 0 during a blackout
 var lamps=[]
 
 # The global lite pass estimates reach from a whole batch. Cap it by the module size afterwards.
@@ -115,7 +116,7 @@ func lamp(p,tint="ffca86"):
  lamps.append(light)
 
 func lighting(time):
- var v=smoothstep(17.1,20.0,time)+1.0-smoothstep(5.4,7.25,time)
+ var v=(smoothstep(17.1,20.0,time)+1.0-smoothstep(5.4,7.25,time))*power
  if absf(night-v)<.004:return
  night=v
  for light in lamps:

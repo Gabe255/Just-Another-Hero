@@ -1,0 +1,178 @@
+extends SceneTree
+## Weather, big calls, hideouts, selfies, murals and the wanted level.
+var g
+var c
+var h
+var ev
+var failed=0
+
+func _initialize():call_deferred("run")
+func check(ok,name):
+ if ok:print("PASS ",name)
+ else:
+  failed+=1
+  print("FAIL ",name)
+func wait(k):
+ for i in k:await physics_frame
+func put(p):
+ h.position=p
+ h.velocity=Vector3.ZERO
+ h.reset_physics_interpolation()
+# Play until the current call is over.
+func ends(kind,limit=700):
+ for i in limit:
+  h.hp=100
+  if ev.active!=kind:break
+  if ev.gang and not ev.gang.quiet and i%6==0 and not ev.gang.standing().is_empty():ev.gang.hurt(ev.gang.standing()[0],30,Vector3.RIGHT,true)
+  await physics_frame
+ return ev.last_kind==kind and ev.last_result=="success"
+
+func run():
+ g=load("res://patrol.tscn").instantiate()
+ g.profile.path="user://city-life-%d.json"%Time.get_ticks_usec()
+ root.add_child(g)
+ g.start(0)
+ g.tutorial.hide()
+ g.incident.info.merge({"hp":[0,0],"closed":true,"rescued":true,"reported":true},true)
+ await wait(60)
+ if g.page!="":g.menu("")
+ c=g.city
+ h=g.hero
+ ev=c.events
+ ev.cool=9999
+ # Weather.
+ var seen={}
+ for d in range(1,30):
+  for hour in range(0,24,4):seen[g.weather.forecast(d,hour)]=true
+ check(seen.size()==5,"every kind of weather turns up in a month")
+ check(g.weather.forecast(1,18)=="clear" and g.weather.forecast(1,21)=="storm","first evening is clear, first night storms")
+ g.weather.force="storm"
+ g.super_meter=0
+ put(Vector3(0,26,0))
+ h.flying=true
+ for i in 200:
+  h.velocity=Vector3.ZERO
+  h.position=Vector3(0,26,0)
+  await physics_frame
+ check(g.weather.wet>.2 and g.weather.drops.visible,"rain falls outside")
+ check(g.super_meter>5,"a storm charges the powered hero")
+ g.weather.force="snow"
+ await wait(20)
+ check(g.weather.men.size()==6,"snowmen on a snow day")
+ g.weather.force="clear"
+ await wait(2)
+ check(g.weather.men.is_empty(),"snowmen melt")
+ h.flying=false
+ # Neighborhood murals.
+ g.block.districts.zone(Vector3.ZERO)
+ put(Vector3(0,.1,0))
+ for i in 3:g.life.good_deed()
+ check(g.life.walls.has("WESTBROOK"),"three good deeds earn a mural")
+ for z in g.life.WALLS:g.life.paint_wall(z)
+ check(g.life.walls.size()==g.life.WALLS.size(),"every neighborhood has a wall for one")
+ # Selfie.
+ var fan
+ for n in c.crowd:if n.traits=="fan" and not n.has_meta("district_route"):fan=n
+ fan.state="wait"
+ fan.timer=99.0
+ put(fan.position+Vector3(-signf(fan.position.x)*1.3,.05,0))
+ await wait(12)
+ check(g.life.prompt().begins_with("Selfie"),"fans offer a selfie")
+ g.life.use()
+ await wait(40)
+ check(int(c.data.fans)==1 and g.life.card.visible and g.life.prompt()=="","selfie taken once, then a rest")
+ # Big calls, start to finish.
+ put(Vector3(4,.1,24))
+ ev.open("parade")
+ await wait(3)
+ h.flying=true
+ put(ev.job.hook()-Vector3.UP*2.4)
+ check(ev.use_prompt(h)=="Grab the rope","parade: rope in reach")
+ ev.use(h)
+ for i in 300:
+  if ev.job.stage==2:break
+  h.velocity=(ev.job.HOOK-h.position).limit_length(10)+Vector3.DOWN*4
+  await physics_frame
+ check(ev.job.stage==2,"parade: balloon hauled back down")
+ h.flying=false
+ check(await ends("parade"),"parade saved")
+ c.data.clock=1320
+ ev.open("blackout")
+ await wait(3)
+ check(g.block.borough.night<.05,"blackout darkens the windows at night")
+ for p in ev.job.BOXES:
+  put(p+Vector3(-signf(p.x)*1.5,.1,0))
+  await wait(2)
+  if ev.use_prompt(h)=="Reset the breaker":ev.use(h)
+ check(ev.job.lit==3 and g.block.borough.power==1.0,"three breakers bring the lights back")
+ check(await ends("blackout"),"blackout ends when the crew is down")
+ c.data.clock=1050
+ ev.open("standoff")
+ await wait(2)
+ var at=ev.job.AT
+ put(at+Vector3(-3.4,.1,0))
+ await wait(30)
+ check(ev.job.sees() and ev.use_prompt(h).begins_with("Talk"),"standoff: he watches you, you can talk")
+ for pick in [0,0,0]:
+  ev.use(h)
+  await wait(1)
+  g.dialog_cb.call(pick,"")
+  await wait(1)
+ check(await ends("standoff",400),"standoff: talked down")
+ ev.open("standoff")
+ await wait(2)
+ put(at+Vector3(1.6,.1,0))
+ await wait(10)
+ check(ev.use_prompt(h)=="Take the gun from behind","standoff: a blind side exists")
+ ev.use(h)
+ check(await ends("standoff",400),"standoff: disarmed from behind")
+ # Hideouts.
+ for i in g.life.CAMP.CAMPS.size():
+  var camp=g.life.CAMP.CAMPS[i]
+  ev.cool=9999
+  put(camp.at+Vector3(-14,9,14))
+  h.flying=true
+  await wait(3)
+  check(ev.active=="hideout" and ev.gang.quiet and ev.gang.thugs.size()==5,camp.crew+" are home")
+  check(ev.gang.thugs.all(func(t):return absf(t.n.position.y)<.3 and h.ray(t.n.position+Vector3.UP*.4,t.n.position+Vector3.UP*1.7).is_empty()),camp.crew+" stand on open ground")
+  var cash=c.data.money
+  ev.gang.quiet=false
+  put(camp.at+Vector3(0,.1,6))
+  h.flying=false
+  check(await ends("hideout",900) and camp.crew in c.data.hideouts and c.data.money>cash,camp.crew+" cleared and paid")
+ put(g.life.CAMP.CAMPS[0].at)
+ await wait(5)
+ check(ev.active=="" and g.life.cleared(0),"a cleared hideout stays cleared")
+ # Wanted level.
+ put(Vector3(5,.1,0))
+ g.smash.wrecked+=5
+ await wait(2)
+ check(not g.life.wanted and g.life.heat>25,"a few broken benches only raise eyebrows")
+ g.smash.wrecked+=8
+ await wait(2)
+ check(g.life.wanted and ev.help.rig!=null,"wrecking the street brings the police")
+ for i in 900:
+  if ev.help.stage=="scene":break
+  await physics_frame
+ put(ev.help.rig.position+Vector3(3.4,.1,0))
+ await wait(20)
+ check(not g.life.wanted,"paying the fine ends it")
+ # Match night.
+ c.data.day=2
+ c.data.clock=1150
+ put(Vector3(-60,16,16))
+ h.flying=true
+ await wait(40)
+ check(g.life.stands!=null and g.life.teams.size()==8,"match night fills the stadium")
+ # It all survives a save.
+ var kept=JSON.parse_string(JSON.stringify(c.data))
+ check(kept.hideouts.size()==5 and int(kept.zones.WESTBROOK)>=3,"hideouts and murals are saved")
+ # And a new game starts clean.
+ c.load_state({})
+ g.start(1)
+ g.tutorial.hide()
+ if g.page!="":g.menu("")
+ await wait(40)
+ check(c.data.hideouts.is_empty() and g.life.camps.size()==5 and g.life.walls.is_empty() and g.life.stands==null,"a new game starts with every crew back")
+ print("City failures ",failed)
+ quit(1 if failed else 0)

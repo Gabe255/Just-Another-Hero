@@ -27,11 +27,24 @@ func work(_dt):pass
 func win():return "Everyone is safe."
 func marker():return global_position
 func objective():return ""
-func use_prompt(_h):return ""
-func use(_h):pass
+func use_prompt(_h):return muscles.use_prompt() if muscles else ""
+func use(_h):if muscles:muscles.use()
 func hit(_kind):return false
-func busy():return false # both hands taken
-func danger():return []
+func busy():return muscles!=null and muscles.held!=null # both hands taken
+func danger():return [muscles.center,9.0] if muscles and not muscles.quiet and not muscles.standing().is_empty() else []
+
+# Hired muscle: the same crews as the street fights, running inside a bigger job.
+var muscles=null
+func muscle(at,roster,beats=[]):
+ muscles=preload("res://gang.gd").new()
+ events.keep(muscles)
+ events.add_child(muscles)
+ events.stage=0
+ muscles.setup(events,at,roster,beats)
+ events.gang=muscles
+
+func crew_marker():
+ return muscles.targets()[0]+Vector3.UP*1.3 if muscles and not muscles.standing().is_empty() else null
 
 func part(id,parent=self):
  var n=game.block.borough.prop(id)
