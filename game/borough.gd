@@ -53,6 +53,7 @@ func masonry(node,code,style=0):
  m.shader=MASONRY
  m.set_shader_parameter("paint",Color(code))
  m.set_shader_parameter("finish",float(style))
+ if style>=2:m.set_shader_parameter("ink",preload("res://assets/city/ground_ink.png"))
  node.material_override=m
 
 func place(id,p,yaw=0.0,scale_by=Vector3.ONE,reach=86):
@@ -75,6 +76,7 @@ func flush():
   batch.name=group.id
   batch.multimesh=m
   batch.material_override=enamel("2c7196" if group.id=="Wagon" else "ffffff")
+  if group.id=="Wagon":batch.material_override.set_shader_parameter("mixed",1.0)
   limit(batch,group.reach)
   batch.visibility_range_end_margin=5
   if group.reach<=48:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

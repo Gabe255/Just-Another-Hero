@@ -14,6 +14,7 @@ var force="" # story scenes and tests pick their own sky
 var dark=0.0
 var fog=.00215
 var wet=0.0
+var puddles=0.0
 var flakes=0.0
 var white=0.0
 var strike=9.0
@@ -73,6 +74,8 @@ func tick(dt):
  elif kind=="snow":flakes=1.0
  white=move_toward(white,1.0 if kind=="snow" else 0.0,dt*.06)
  RenderingServer.global_shader_parameter_set("snow",white)
+ puddles=move_toward(puddles,wet,dt*(.05 if wet>puddles else .008)) # fill in twenty seconds, dry in two minutes
+ RenderingServer.global_shader_parameter_set("wet",puddles)
  drops.visible=outside and wet>.02
  if drops.visible:
   var mat=drops.material_override

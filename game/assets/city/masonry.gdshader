@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform vec4 paint : source_color;
 uniform float finish=0.0;
+uniform sampler2D ink:filter_linear_mipmap,repeat_enable;
 global uniform float snow;
+global uniform float wet;
 varying vec3 place;
 varying vec3 face;
 void vertex(){
@@ -16,18 +18,29 @@ float grain(vec2 p){
 }
 void fragment(){
  vec3 col=paint.rgb;
+ vec3 shine=vec3(0.);
  vec2 uv=vec2(face.x>.5?place.z:place.x,place.y);
  if(face.y>.7)uv=place.xz;
  if(finish>=2.0){
-  float grime=grain(floor(uv*3.))*.05+grain(floor(uv*42.))*.12;
+  vec4 t=texture(ink,uv/16.);
+  float k=(finish==2.?t.r:t.g)*2.;
   if(finish==2.) {
    float d=abs(uv.x);
-   col*=.75+smoothstep(2.2,5.,d)*.18-smoothstep(6.,8.7,d)*.47+grime;
-   col*=1.-.19*smoothstep(.80,.985,abs(sin(d*1.9)));
+   col*=.82+smoothstep(2.2,5.,d)*.18-smoothstep(6.,8.7,d)*.47;
+   col*=1.-.12*smoothstep(.80,.985,abs(sin(d*1.9)));
+   col*=k*k;
   } else {
-   vec2 seams=abs(fract(uv/1.92)-.5);
-   col*=(.92+grime)*(.77+.23*step(max(seams.x,seams.y),.493));
+   col*=k*k*.97;
    col*=1.-.36*smoothstep(11.4,12.5,abs(uv.x))*(1.-step(14.,abs(uv.x)));
+  }
+  if(wet>.01&&face.y>.7){
+   col*=1.-.3*wet;
+   float puddle=smoothstep(.86-.6*wet,.9-.6*wet,t.a);
+   float streak=step(.8,fract(place.x*.35+place.z*.22+VIEW.x*2.));
+   vec3 sky=vec3(.50,.70,1.)*(.45+.65*pow(1.-clamp(VIEW.y,0.,1.),2.));
+   col=mix(col,sky*(.55+.3*streak),puddle*.85);
+   shine=puddle*(vec3(.03,.05,.10)+vec3(.22,.13,.10)*streak);
+   col*=1.-.35*(smoothstep(.80-.6*wet,.84-.6*wet,t.a)-puddle);
   }
  } else if(face.y<.5) {
   vec2 unit=finish==0.?vec2(.51,.221):vec2(1.36,.65);
@@ -48,5 +61,6 @@ void fragment(){
   col=mix(col,vec3(.84,.89,.98),snow*.9*patchy);
  }
  ALBEDO=col;
+ EMISSION=shine;
  ROUGHNESS=1.;
 }

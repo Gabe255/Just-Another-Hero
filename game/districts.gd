@@ -155,6 +155,9 @@ func build(b):
  srgb=true
  rng.seed=2026
  add_child(body)
+ var earth=ShaderMaterial.new()
+ earth.shader=preload("res://assets/city/ground.gdshader")
+ earth.set_shader_parameter("ink",preload("res://assets/city/ground_ink.png"))
  spawn_traffic()
  for part in ["ground","central","strip","harbor","bayview","park","university","horizon"]:
   glowkit=preload("res://westbrook.gd").new()
@@ -176,6 +179,7 @@ func build(b):
   flatkit.batch(node)
   for i in range(before,node.get_child_count()):
    node.get_child(i).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   node.get_child(i).material_override=earth
   flatkit.free()
  kit.flush()
  set_time(1050.)
@@ -218,6 +222,7 @@ func words(p,yaw,text,color,px=.02,reach=160.0):
 func road(x,z,w,d):
  roads.append(Rect2(x-w*.5,z-d*.5,w,d))
  flatkit.detail(x,-.008,z,w,.01,d,"7282a8")
+ flatkit.pieces[-1][3]=.2
  var along=d>w
  var n=int((d if along else w)/6)
  for k in n:
@@ -225,7 +230,11 @@ func road(x,z,w,d):
   if along:flatkit.detail(x,-.002,z+t,.14,.01,2.4,"fff4cb")
   else:flatkit.detail(x+t,-.002,z,2.4,.01,.14,"fff4cb")
 
-func pave(x,z,w,d,color,y=-.012):flatkit.detail(x,y,z,w,.01,d,color)
+# Wide greens are lawn, other surfaces are slabs, thin strips stay plain paint.
+func pave(x,z,w,d,color,y=-.012):
+ flatkit.detail(x,y,z,w,.01,d,color)
+ var c=Color(color)
+ if minf(w,d)>1:flatkit.pieces[-1][3]=.6 if c.g>c.r*1.2 and c.g>c.b*1.2 else .4
 
 # Nothing gets planted in the middle of a road.
 func on_road(x,z):
@@ -419,8 +428,28 @@ func arcade(center,out,length,gate):
   put.call(-3.3+k*2.2,1.5,.5,1.5,2.9,.1,"8fc3e6")
   put.call(-2.2+k*2.2,.55,1.2,.18,1.1,.9,"ffd24a")
 
+# Rooftops are half the game: slab floor, kerb, machinery, a hatch and lights along the edge.
+func deck(x,y,z,w,d,color):
+ pave(x,z,w-.5,d-.5,Color(color).lightened(.36).to_html(false),y+.012)
+ for e in [-1,1]:
+  detail(x+e*(w*.5+.02),y+.2,z,.36,.4,d+.4,INK)
+  detail(x,y+.2,z+e*(d*.5+.02),w+.4,.4,.36,INK)
+  g(x+e*(w*.5-.2),y+.1,z,.07,.07,d-1.4,"ffd08a")
+ if y>90:return # Kestrel Tower gets its own crown
+ kit.place("Chiller",Vector3(x+w*.24,y,z-d*.28),0.0,Vector3.ONE*1.15,120)
+ kit.place("Vent",Vector3(x-w*.28,y,z-d*.3),.4,Vector3.ONE*1.2,95)
+ kit.place("Vent",Vector3(x-w*.12,y,z-d*.34),1.9,Vector3.ONE,95)
+ if int(y)%2==0:kit.place("Tank",Vector3(x-w*.26,y,z+d*.26),0.0,Vector3.ONE*.95,170)
+ else:
+  detail(x-w*.24,y+1.15,z+d*.24,2.4,2.3,2.2,Color(color).lightened(.18).to_html(false))
+  detail(x-w*.24,y+2.36,z+d*.24,2.7,.16,2.5,INK)
+  detail(x-w*.24+1.22,y+1.0,z+d*.24,.06,1.8,1.0,"b8513a")
+
 func tower(x,z,w,d,h,color,style="glass"):
  solid(x,h*.5,z,w,h,d,color)
+ var top=body.get_child(-1) # stand on the roof trim, not inside it
+ top.shape.size.y=h+.6
+ top.position.y=(h+.6)*.5
  var trim=Color(color).lightened(.3).to_html(false)
  var glass=["7fb4d6","9fc6e2","5e86b8","88a9cf"][rng.randi()%4]
  if style=="glass":
@@ -448,8 +477,8 @@ func tower(x,z,w,d,h,color,style="glass"):
    detail(x,y-.6,z,w+.12,.14,d+.12,trim)
  if style=="glass":podium(x,z,w,d,h<90)
  detail(x,h+.3,z,w+.4,.6,d+.4,trim)
- detail(x+w*.2,h+1,z-d*.2,w*.3,1.4,d*.25,"9aa3b5")
- if h>40:
+ deck(x,h+.6,z,w,d,color)
+ if h>40 and h<96:
   detail(x,h+4,z,.3,8,.3,INK)
   g(x,h+8.1,z,.45,.45,.45,"ff4040","sphere")
 
@@ -506,10 +535,6 @@ func ground():
  road(-40,-1,10,248)
  road(0,37.5,17,5)
  for e in [-1,1]:
-  for i in range(-59,60):
-   pave(i*2,40+e*6.5,.033,2.94,"656b7c",-.004)
-   pave(i*2,-42+e*6.5,.033,2.94,"656b7c",-.004)
-   for sx in [-40,40]:pave(sx+e*6.5,i*2,2.94,.033,"656b7c",-.004)
   for z in [-42,40]:pave(0,z+e*4.83,239,.085,"ffc25d",-.002)
  for e in [-1,1]:
   pave(0,40+e*6.5,240,3,"9da5b6")
@@ -534,6 +559,39 @@ func ground():
  for p in [[14,44,PI/2],[24,44,PI/2],[-24,44,PI/2],[44,10,0.0],[44,-22,0.0],[-44,10,0.0],[-44,-60,0.0],[20,-46,PI/2],[-60,-46,PI/2],[44,-70,0.0],[-44,70,0.0],[36,80,0.0]]:
   kerbside.append(car(p[0],p[1],p[2]))
 
+# The highest place in Westbrook: a lit crown on one side, a helipad terrace with the whole city under it on the other.
+func kestrel(x,y,z):
+ var cx=x-5.4
+ for k in 3:
+  var w=9.6-k*2.6
+  var h=[5.2,4.2,3.4][k]
+  var y0=y+[0.0,5.2,9.4][k]
+  solid(cx,y0+h*.5,z,w,h,w+6-k*2,"42598c")
+  detail(cx,y0+h-.12,z,w+.4,.3,w+6.4-k*2,"d9a545")
+  for e in [-1,1]:
+   for i in 5-k:
+    g(cx+e*(w*.5+.03),y0+h*.5,z+(i-(4-k)*.5)*2.5,.06,h-1.5,.85,"ffcf86")
+    if i<4-k:g(cx+(i-(3-k)*.5)*2.2,y0+h*.5,z+e*((w+6-k*2)*.5+.03),.85,h-1.5,.06,"ffcf86")
+ detail(cx,y+17,z,.5,9,.5,INK)
+ g(cx,y+21.8,z,.7,.7,.7,"ff4040","sphere")
+ for i in 4:detail(cx,y+13.6+i*1.7,z,1.7-i*.35,.12,.12,INK)
+ # Helipad
+ var p=Vector3(x+5.6,y+.03,z-3.4)
+ flatkit.detail(p.x,p.y,p.z,8.4,.01,8.4,"f4f1ea","cyl")
+ flatkit.detail(p.x,p.y+.006,p.z,7.7,.01,7.7,"35466e","cyl")
+ for e in [-1,1]:flatkit.detail(p.x+e*1.1,p.y+.012,p.z,.5,.01,3.4,"ffd23c")
+ flatkit.detail(p.x,p.y+.012,p.z,1.8,.01,.5,"ffd23c")
+ for k in 12:g(p.x+cos(k*TAU/12)*4.35,p.y+.06,p.z+sin(k*TAU/12)*4.35,.18,.14,.18,"7fe9ff")
+ kit.place("Chiller",Vector3(x+1.6,y,z+8.9),PI/2,Vector3.ONE*1.2,140)
+ kit.place("Vent",Vector3(x+4.2,y,z+9.4),.3,Vector3.ONE*1.2,140)
+ kit.place("Vent",Vector3(x+5.6,y,z+9.2),1.4,Vector3.ONE,140)
+ for s in [Vector3(x+10.2,y,z+9.8),Vector3(x+10.2,y,z-10.2)]: # floodlights that find you at night
+  detail(s.x,s.y+1.5,s.z,.14,3.0,.14,INK)
+  g(s.x-.1,s.y+3.0,s.z,.6,.42,.5,"fff1c8")
+ detail(cx+4.9,y+2.6,z,.16,1.35,5.6,INK)
+ g(cx+4.95,y+1.98,z,.1,.06,5.4,"d9a545")
+ words(Vector3(cx+5.0,y+2.62,z),PI/2,"KESTREL","ffd98a",.022,120)
+
 func central():
  road(-40,-82,160,10)
  road(0,-83.5,10,73)
@@ -548,9 +606,7 @@ func central():
    pave(cx,cz,31,29,"8e96a6",-.022)
    if bx[0]==5 and bz[0]==-115:
     tower(cx,cz,22,22,96,"35466e")
-    for k in 4:detail(cx,96+1+k*1.4,cz,18-k*4,1.4,18-k*4,"4a5f8c")
-    detail(cx,108,cz,.6,10,.6,INK)
-    g(cx,113,cz,.6,.6,.6,"ff4040","sphere")
+    kestrel(cx,96.6,cz)
     g(cx,96.4,cz+11.3,18,.5,.05,"7fe9ff")
     words(Vector3(cx,30,cz+11.25),0,"KESTREL TOWER","e8f4ff",.04,260)
     continue
