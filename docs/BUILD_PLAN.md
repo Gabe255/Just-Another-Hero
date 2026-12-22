@@ -47,3 +47,14 @@ Missions mix scenes, detective work, tailing, sneaking, races, rescues and choic
 7. Opening Night: playable flashback, the accident was staged; Jordan walks into the theater and out-writes the Director
 8. Number One: the offer. Take the top spot, or pull the plug on The List. Gold Standard is a partner or the last fight, by trust
 Then two endings and New Game+.
+
+## Approved, not started (Gabriel, 2026-12-22: "I approve them all but don't build them yet")
+Fights that use the room is his favorite. Basketball 1-on-1 is not important.
+- Fights that use the room: stools, counters, wall bounces
+- Music that grows with the combo and drops back when you get hit
+- Team-up finishers with a hero friend
+- A different funny comic panel each time you lose
+- Kind or show-off choices unlock different moves
+- Training room: Jordan's simulator, waves, medals
+- The city moves to the beat
+- People bring up what you did for them
