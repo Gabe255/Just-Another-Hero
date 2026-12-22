@@ -28,6 +28,7 @@ var fast_vault=false
 var vault_time=0.0 # traversal pose timers read by avatar.gd
 var mantle_time=0.0
 var climbing=false
+var plunge=0.0
 var wall_run=0.0 # seconds spent on the current wall
 var wall_side=0.0
 var wall_normal=Vector3.ZERO
@@ -400,11 +401,13 @@ func step(dt):
   velocity.z=horizontal.z
  if flying:
   state="Flight"
-  var lift=(float(jump)-float(down))*12
+  # Hold descend and he drops like a stone. Let go to pull up, or keep holding and hit the street hard.
+  plunge=plunge+dt if down else 0.0
+  var lift=float(jump)*12-float(down)*(12+34*smoothstep(.1,.4,plunge))
   var tilt=pivot.rotation.x+.19 # camera pitch relative to the default view
   if boost and stick.y<-.1 and absf(tilt)>.1:lift+=sin(tilt)*speed*-stick.y # boosted flight follows the camera: look down to dive, up to climb
   if lift or assists.get("flight stabilization",true):
-   velocity.y=move_toward(velocity.y,lift,dt*(70 if boost else 34))
+   velocity.y=move_toward(velocity.y,lift,dt*(70 if boost or down else 34))
   if grounded and down: flying=false
  elif jump_buffer>0 and grace>0:
   landing=0
@@ -417,7 +420,7 @@ func step(dt):
   jump_buffer=0
   state="Jump"
  else:
-  velocity.y-=(32 if fast_vault else 26)*dt
+  velocity.y-=((32 if fast_vault else 26)+(44 if down and not civilian else 0))*dt
   state="Ground" if grounded else "Air"
   if not civilian and origin==1 and jump and velocity.y < -2.2:
    velocity.y=-2.2

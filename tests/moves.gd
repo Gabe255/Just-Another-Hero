@@ -131,5 +131,57 @@ func run():
   gone+=t.n.position.distance_to(from)
   if t.n.visual.player.current_animation in ["Walk","Run"]:seen[snappedf(t.n.visual.player.current_animation_position,.05)]=true
  check(gone>.8 and seen.size()>6,"a thug's legs move when he does (%.1f m, %d poses)"%[gone,seen.size()])
+ # Drop out of the sky on them: a held descend is quick, and the landing throws the crew.
+ for m in ev.gang.standing():m.hp=9
+ var at=ev.gang.standing()[0].n.position
+ h.position=at+Vector3(1.5,32,0)
+ h.velocity=Vector3.ZERO
+ h.flying=true
+ h.state="Flight"
+ h.combat.clear()
+ await wait(2)
+ h.flying=true
+ Input.action_press("descend")
+ var took=0
+ while not h.is_on_floor() and took<240:
+  took+=1
+  await physics_frame
+  h.invulnerable=9
+  h.position.x=ev.gang.standing()[0].n.position.x+1.5
+  h.position.z=ev.gang.standing()[0].n.position.z
+ Input.action_release("descend")
+ await wait(2)
+ check(took<85,"straight down thirty metres in about a second (%.1fs)"%(took/60.0))
+ check(ev.gang!=null and ev.gang.thugs.any(func(m):return m.mode=="fly"),"and the landing sends the crew flying (%s, y %.1f, landing %.2f)"%[[] if ev.gang==null else ev.gang.thugs.map(func(m):return [m.mode,m.hp,snappedf(m.n.position.distance_to(h.position),.1)]),h.position.y,h.landing])
+ ev.clear()
+ # Climbing: a planted hand stays on its bit of wall while he goes up past it.
+ var slab=StaticBody3D.new()
+ var shape=CollisionShape3D.new()
+ shape.shape=BoxShape3D.new()
+ shape.shape.size=Vector3(12,40,2)
+ slab.add_child(shape)
+ g.add_child(slab)
+ slab.position=Vector3(0,20,70)
+ h.reset()
+ h.position=Vector3(0,.1,72.2)
+ h.velocity=Vector3.ZERO
+ h.pivot.rotation.y=0
+ Input.action_press("forward")
+ Input.action_press("jump")
+ await wait(40)
+ var kept=0
+ var slid=0.0
+ var last=h.visual.joint("Hand.L")
+ for i in 40:
+  await physics_frame
+  var now=h.visual.joint("Hand.L")
+  if fposmod(h.visual.climb,1)>.08 and fposmod(h.visual.climb,1)<h.visual.HOLD-.04:
+   kept+=1
+   slid=maxf(slid,now.distance_to(last))
+  last=now
+ Input.action_release("forward")
+ Input.action_release("jump")
+ check(h.climbing and kept>8 and slid<.03,"hands hold the wall while he climbs (%d frames, moved %.3f)"%[kept,slid])
+ slab.queue_free()
  print("Move failures ",failed)
  quit(1 if failed else 0)

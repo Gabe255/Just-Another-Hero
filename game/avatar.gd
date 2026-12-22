@@ -300,6 +300,12 @@ func joint(bone: String) -> Vector3:
  return rig.global_transform * rig.get_bone_global_pose(ids[bone]).origin
 
 var air_mix:=0.0
+var climb:=0.0 # where he is in the hand-over-hand
+var climb_mix:=0.0
+var scale_mix:=0.0 # running straight up a wall
+var leap:=0.0 # how much of a running jump this one is
+var lead:=1 # which knee goes up
+var aloft:=false
 var flight_mix:=0.0
 var brace:=0.0
 var sneak_mix:=0.0
@@ -325,11 +331,68 @@ func leg_cycle(t: float,run: float,travel: float,depth: float) -> Vector2:
  var z=travel*(1-2*minf(t/stance,1)+2*smoothstep(0,1,return_t))
  # Quick heel lift on toe-off, then extend before the foot returns to the street.
  var lift=sin(PI*return_t)*lerpf(.11,.37,run)*(1.0+.45*run*cos(PI*return_t))
+ lift+=.07*push_off(t,stance)
  var height=.85-depth-lift
  var reach=clampf(Vector2(z,height).length(),.11,.85)
  var knee=acos(clampf((reach*reach-.38*.38-.47*.47)/(2*.38*.47),-1,1))
  var thigh=-atan2(z,height)-atan2(.47*sin(knee),.38+.47*cos(knee))
  return Vector2(thigh,knee)
+
+# 0..1 as the weight rolls off the heel and out through the toes.
+func push_off(t,stance):return smoothstep(stance*.55,stance,t)*(1-smoothstep(stance,stance+.16,t))
+
+# How far to tip the foot: toes up as the heel lands, heel up as the toes push.
+func foot_roll(t,run):
+ var stance=lerpf(.56,.31,run)
+ return lerpf(.62,.5,run)*push_off(t,stance)-lerpf(.34,.16,run)*(smoothstep(.86,.97,t)+1-smoothstep(0,.09,t))
+
+# Put the end of a limb on a point in the world. pole is the way the elbow or knee should poke out.
+func grip(upper,lower,tip,to:Vector3,pole:Vector3,w:=1.0):
+ var here=rig.global_transform.affine_inverse()
+ to=here*to
+ var a=rig.get_bone_global_pose(ids[upper])
+ var b=rig.get_bone_global_pose(ids[lower])
+ var c=rig.get_bone_global_pose(ids[tip]).origin
+ var la=a.origin.distance_to(b.origin)
+ var lb=b.origin.distance_to(c)
+ var gap=to-a.origin
+ var far=clampf(gap.length(),absf(la-lb)+.02,la+lb-.004)
+ var way=gap.normalized()
+ var along=clampf((la*la+far*far-lb*lb)/(2*la*far),-1,1)
+ var out=(here.basis*pole).slide(way).normalized()
+ var bend_at=a.origin+way*la*along+out*la*sqrt(1-along*along)
+ turn(upper,a,Quaternion((b.origin-a.origin).normalized(),(bend_at-a.origin).normalized()),w)
+ b=rig.get_bone_global_pose(ids[lower])
+ c=rig.get_bone_global_pose(ids[tip]).origin
+ turn(lower,b,Quaternion((c-b.origin).normalized(),(a.origin+way*far-b.origin).normalized()),w)
+
+func turn(bone,now:Transform3D,by:Quaternion,w:float):
+ var above=rig.get_bone_global_pose(rig.get_bone_parent(ids[bone])).basis.get_rotation_quaternion()
+ var goal=above.inverse()*(by*now.basis.get_rotation_quaternion())
+ rig.set_bone_pose_rotation(ids[bone],rig.get_bone_pose_rotation(ids[bone]).slerp(goal,w))
+
+# Hand over hand: each hand and foot keeps hold of the same spot on the wall while the body goes up past it,
+# then swings off and reaches for the next one.
+const HOLD=.56
+const REACH=.76
+func scramble(h,w):
+ var n=h.get_wall_normal() if h.is_on_wall() else visual_back()
+ if absf(n.y)>.4:return
+ var face=h.position-n*.33
+ var across=Vector3.UP.cross(n)
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  for limb in 2:
+   var t=fposmod(climb+(.5 if (s<0)!=(limb==1) else 0.0),1)
+   var swing=smoothstep(0,1,(t-HOLD)/(1-HOLD))
+   var y=(1-t/HOLD if t<HOLD else swing)*REACH
+   var spot=face+n*(.03+.17*sin(PI*swing))
+   if limb==0:
+    grip("UpperArm"+side,"ForeArm"+side,"Hand"+side,spot-across*s*.25+Vector3.UP*(1.2+y),-across*s*.8+n*.5-Vector3.UP*.6,w)
+   else:
+    grip("UpLeg"+side,"Leg"+side,"Foot"+side,spot+n*.07-across*s*.19+Vector3.UP*(.02+y*.85),-across*s*.9-n*.5+Vector3.UP*.3,w)
+
+func visual_back():return global_basis.z.slide(Vector3.UP).normalized()
 
 func animate(h,dt,boost,carrying):
  idle(dt)
@@ -405,6 +468,20 @@ func animate(h,dt,boost,carrying):
  if dash>0:gait="Dodge"
  var hz=clampf(.52+speed*.22,.66,2.15)+turbo*.95
  if speed>.12:phase=fposmod(phase+dt*hz,1.0)
+ # Up a wall at speed: feet on the bricks, body hung out behind them.
+ var scaling=h.climbing and boost and h.velocity.y>6
+ climb_mix=move_toward(climb_mix,float(h.climbing and not scaling),dt*8)
+ scale_mix=move_toward(scale_mix,float(scaling),dt*7)
+ climb=fposmod(climb+maxf(h.velocity.y,1.2)*dt*HOLD/REACH,1.0)
+ if scaling:
+  phase=fposmod(phase+dt*2.5,1.0)
+  stride=move_toward(stride,1.0,dt*16)
+  run=1.0
+  speed=maxf(speed,12.0)
+ if airborne and not aloft and not soar:
+  leap=smoothstep(7.5,15,speed)
+  lead=-1 if phase<.5 else 1
+ aloft=airborne
  var stride_length=minf(.43+.16*turbo,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
  var support=cos(TAU*(phase*2-lerpf(.56,.31,run)))
  var drop=stride*(.041+.025*run+(.015+.044*run)*support)
@@ -439,16 +516,21 @@ func animate(h,dt,boost,carrying):
   gesture.start(["fists","roll"].pick_random())
  flare=lerpf(flare,clampf(-accel/45.0,0,1)*flight_mix*float(speed>1.5),1-exp(-dt*7))
  var curl_in=clampf(h.bank,-.8,.8)*flight_mix
- bend("Hips",0,rock*.48,-.075*swing+whirl)
+ var float_on=sin(h.clock*2.1)*flight_mix
+ bend("Hips",-.05*float_on,rock*1.5,-(.15-.04*run)*swing+whirl)
  var cruise=smoothstep(3,17,speed)*flight_mix
- var lean=flight_mix*(1.12 if glide else lerpf(.08,1.24,smoothstep(0,19,speed)))-.75*flare
+ var rocket=smoothstep(20,32,speed)*flight_mix # flat out: everything in one line
+ var lean=flight_mix*(1.12 if glide else lerpf(.08,.98,smoothstep(0,19,speed))+.28*rocket)-.75*flare
+ # Going up, he points up. The body follows where he's headed.
+ if soar and not glide and h.velocity.y>2:
+  lean=lerpf(lean,clampf(PI/2-.2-asin(h.velocity.y/maxf(h.velocity.length(),.01)),.02,1.4),smoothstep(3,14,h.velocity.y)*flight_mix)
  var dive=smoothstep(6,20,-h.velocity.y)*flight_mix
  lean+=.45*dive
  if comet:
   lean=lerpf(lean,.58 if outfit==ARMORED else .87,maxf(cock,hit)*(1.-.83*hit))
  lean+=.12*takeoff-.2*recoil
  var roll_angle=-TAU*h.roll/.34 if rolling else 0.0
- rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean,damp)
+ rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean+1.2*scale_mix,damp)
  if h.trick_time>0 and h.trick==1:rotation.x=-lean-TAU*smoothstep(0,1,1-h.trick_time/h.TRICK_LENGTH)
  # Lean into ground turns, proportional to how fast the body is turning at speed.
  var turn=wrapf(rotation.y-last_yaw,-PI,PI)/maxf(dt,.001)
@@ -475,10 +557,11 @@ func animate(h,dt,boost,carrying):
  var soft=sin(PI*dip/.2) if dip>0 else 0.0
  # Weight: load back, drive through the target, then recover into the stance.
  var shove=(.24+.12*commit)*hit-.13*cock if h.combat.move!="" and not blast and not pulse and not comet else 0.0
+ shove-=.52*scale_mix
  position.x-=sin(rotation.y)*shove
  position.z=-cos(rotation.y)*shove
  position.y=.9-.015*hit*float(shove>0)+(.01+.007*sin(h.clock*8))*fight_mix*(1-stride)-.11*soft-drop-.42*land-.1*dash-.23*float(rolling)+.053*sin(h.clock*3.4)*flight_mix-.06*fight_mix*(1-stride)+hop-.065*commit*hit*float(not launcher)-.17*cock*float(launcher and not airborne)
- var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.14*turbo*stride-.2*dash-.67*land-.12*brace
+ var trunk=-.3*run*stride*(.55 if outfit==CIVILIAN else 1.0)-.38*turbo*stride-.2*dash-.67*land-.12*brace
  trunk=lerpf(trunk,-.5,lunging)
  trunk+=-.14*cock+(.24*hit if launcher else -.1*hit)+.5*flinch+.24*recoil+.19*takeoff
  if pulse:trunk+=.23*recoil-.15*cock
@@ -492,7 +575,13 @@ func animate(h,dt,boost,carrying):
  trunk+=.3*flare
  trunk-=.42*sneak_mix
  if rolling:trunk=-.43
- if h.climbing:trunk=-.18
+ if h.climbing:trunk=lerpf(-.1,.12,scale_mix)
+ # Jump: open up on the push, fold over the tuck, spread out on a long drop.
+ var push=smoothstep(3.5,9,h.velocity.y)
+ var drop_in=smoothstep(-1.5,-8,h.velocity.y)
+ var plunge=smoothstep(-13,-21,h.velocity.y)
+ var sail=air_mix*(1-flight_mix)*float(not rolling and not h.climbing)
+ trunk+=sail*(lerpf(lerpf(-.3,.14,push),-.2,drop_in)-.2*leap-.28*plunge)
  var mantle=clampf(1-h.mantle_time/.42,0,1) if h.mantle_time>0 else -1.0
  if mantle>=0:trunk=lerpf(-.55,-.1,mantle)
  if g:
@@ -501,8 +590,8 @@ func animate(h,dt,boost,carrying):
   twist=lerpf(twist,g[1][2],gw)
  trunk=-trunk # above, negative reads as "into it"; on this rig a positive spine bend is the forward one
  bend("Spine",trunk*.57,-.3*curl_in)
- bend("Spine1",trunk*.43-.025*breath,-rock*.6,twist+.17*swing)
- bend("Neck",-.11*cruise-.07*takeoff,0,look_yaw*.3)
+ bend("Spine1",trunk*.43-.025*breath,-rock*.6,twist+(.27-.05*run)*swing)
+ bend("Neck",-.11*cruise-.07*takeoff-.22*climb_mix,0,look_yaw*.3)
  bend("Head",clampf(-trunk*.78+rotation.x*.68-.25*flinch,-.83,.5)+(g[1][3]*gw if g else 0.0) if not rolling else .64,0,-twist*.75+look_yaw)
  if outfit==ARMORED:
   wing_time=move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
@@ -515,23 +604,43 @@ func animate(h,dt,boost,carrying):
   var angles=leg_cycle(t,run,stride_length,drop+.085*soft)
   var thigh=angles.x*stride
   var knee=angles.y*stride
-  var shoulder=(.55*cos(TAU*t)*(.52+run)+.27*run)*stride
-  var elbow=-stride*(.32+run*.85)
-  var spread=.015+.06*run*stride
+  # Arms swing from the shoulder: the elbow folds as the hand comes up in front and opens behind him.
+  var pump=cos(TAU*t)
+  var shoulder=(pump*lerpf(.46,.92,run)+.2*run)*stride
+  var elbow=-stride*(lerpf(.36,1.35,run)-pump*lerpf(.2,.42,run))
+  var spread=.03+stride*(.05+.1*run*maxf(0,pump))+(.09 if outfit==ARMORED else 0.0)
   var drift=sin(h.clock*3.4+s)*.09
-  # Jump arc: tuck on the way up, reach the legs down and lift the arms for balance on the way down.
-  var rise=smoothstep(-3.0,3.0,h.velocity.y)
-  var up_leg=lerpf(-.38 if s==1 else -.12,-1.06 if s==1 else .24,rise)
-  var up_arm=lerpf(-1.05+.2*s,-.48 if s==-1 else .46,rise)
-  thigh=lerpf(thigh,lerpf(up_leg,(-.44 if s==1 else .03)*(1-lean*.67)+drift,flight_mix),air_mix)
-  var hover_knee=(.55 if s==-1 else .12)*(1-lean)+sin(h.clock*1.3+s*1.6)*.12 # relaxed hover: one knee bent, slow leg sway
-  knee=lerpf(knee,lerpf(lerpf(.42,1.07,rise),.32+drift-lean*.14+hover_knee,flight_mix),air_mix)
-  shoulder=lerpf(shoulder,lerpf(up_arm,.24+drift if outfit==ARMORED else .39+drift,flight_mix),air_mix)
-  elbow=lerpf(elbow,-.32+drift,air_mix)
-  spread=lerpf(spread,.82 if glide else .27,air_mix)
+  # Jump: one knee drives up while the other leg pushes, tuck over the top, then feet reach for the ground.
+  # At a sprint the legs split into a leap instead. [thigh, knee, shoulder, elbow, spread]
+  var front=s==lead
+  var kick=[-1.4,1.5,.6,-.7,.2] if front else [.42,.1,-2.35,-.75,.12]
+  var tuck_in=[-1.5,1.95,.25,-1.0,.8] if front else [-.55,1.6,-.6,-1.1,.7]
+  if leap>0:
+   var split=[-1.5,.55,.75,-.55,.35] if front else [.85,.55,-1.35,-.7,.25]
+   for k in 5:
+    kick[k]=lerpf(kick[k],split[k],leap)
+    tuck_in[k]=lerpf(tuck_in[k],split[k],leap*.8)
+  var circle=h.clock*6.5+s*1.7
+  var down_to=[-.42 if front else -.08,.5 if front else .28,-.35+.3*sin(circle),-.55,1.0+.25*cos(circle)]
+  var far_down=[-1.0 if front else .1,1.45 if front else .45,.35,-.4,1.2]
+  var jump=[]
+  for k in 5:jump.append(lerpf(lerpf(lerpf(tuck_in[k],kick[k],push),down_to[k],drop_in),far_down[k],plunge))
+  # Floating: one leg hangs, the other rides a little higher. Fast: legs trail and flutter behind the hips.
+  var lag=sin(h.clock*2.1-1.1)
+  var shiver=.02*sin(h.clock*41+s)*smoothstep(25,40,speed)
+  # Loose, with one knee drawn up, until he really goes for it.
+  var ride_leg=lerpf((-.5 if s==1 else .12)+.1*lag+.06*s*sin(h.clock*1.6),.06+.03*lag,rocket)
+  var ride_knee=lerpf((1.05 if s==1 else .28)-.14*lag*s,.1-.05*lag*s,rocket)
+  var float_leg=lerpf(-.42 if s==1 else .02,ride_leg,cruise)+drift*.5*(1-cruise)+shiver
+  var float_knee=lerpf(.62 if s==1 else .2,ride_knee,cruise)+sin(h.clock*1.3+s*1.6)*.08*(1-cruise)
+  thigh=lerpf(thigh,lerpf(jump[0],float_leg,flight_mix),air_mix)
+  knee=lerpf(knee,lerpf(jump[1],float_knee,flight_mix),air_mix)
+  shoulder=lerpf(shoulder,lerpf(jump[2],(.12 if outfit==ARMORED else -.06)+drift+(.42+.09*sin(h.clock*1.9+s*.8))*cruise,flight_mix),air_mix)
+  elbow=lerpf(elbow,lerpf(jump[3],-.42+drift+.2*cruise,flight_mix),air_mix)
+  spread=lerpf(spread,lerpf(jump[4],.82 if glide else lerpf(.42,.52-.34*rocket,cruise)+.07*sin(h.clock*1.7+s),flight_mix),air_mix)
   # Armor streams both arms back by its jets. Powered leads with one fist.
   if soar:
-   var reach=cruise*(1-dive)*(1-flare) if outfit==0 and s==1 else 0.0
+   var reach=rocket*(1-dive)*(1-flare) if outfit==0 and s==1 else 0.0
    shoulder=lerpf(shoulder,-2.93,reach)
    elbow=lerpf(elbow,-.16,reach)
    spread=lerpf(spread,-.18,reach)
@@ -557,12 +666,18 @@ func animate(h,dt,boost,carrying):
    elbow=-1.35
   # Parkour poses: hand-over-hand climb, side vault with one hand planted, push-up-and-step mantle.
   if h.climbing:
-   var c=sin(h.clock*9+(PI if s<0 else 0.0))
-   thigh=-.95+.45*c
-   knee=1.25-.3*c
-   shoulder=-2.55+.45*c
-   elbow=-.35-.25*(1-c)
-   spread=.15
+   if scaling:
+    thigh=angles.x-.28
+    knee=angles.y
+    shoulder=pump*1.0+.1
+    elbow=-1.3+.4*pump
+    spread=.3
+   else:
+    thigh=-1.0
+    knee=1.3
+    shoulder=-2.5
+    elbow=-.5
+    spread=.15
   if vault>0:
    thigh=lerpf(thigh,-1.35,vault)
    knee=lerpf(knee,1.7,vault)
@@ -701,8 +816,15 @@ func animate(h,dt,boost,carrying):
   var narrow=.112*stride+.08*cruise
   bend("UpLeg"+side,pose[0],-s*narrow+.22*curl_in+s*splay)
   bend("Leg"+side,pose[1])
-  var toe_off=smoothstep(.18,.34,t)*(1-smoothstep(.36,.63,t))*stride*run
-  bend("Foot"+side,clampf(-pose[0]-pose[1]+.36*toe_off,-.93,.53)*(1-air_mix)+.52*flight_mix,s*narrow)
-  bend("Toes"+side,-.3*toe_off)
+  var tip_foot=foot_roll(t,run)*stride*(1-sneak_mix*.5)
+  bend("Foot"+side,clampf(-pose[0]-pose[1]+tip_foot,-.93,.8)*(1-air_mix)+lerpf(.62*push+.15*(1-drop_in),.4+.3*cruise,flight_mix)*air_mix,s*narrow)
+  bend("Toes"+side,-.45*push_off(t,lerpf(.56,.31,run))*stride)
   bend("UpperArm"+side,pose[2],pose[4]*s,s*.22*drive if not launcher and not blast else 0.0)
   bend("ForeArm"+side,pose[3])
+ if climb_mix>.01:scramble(h,climb_mix)
+ # Running along a wall, the near hand skims it.
+ if walling:
+  var side=".L" if h.wall_side>0 else ".R"
+  var from=joint("UpperArm"+side)
+  var brick=h.ray(from,from-h.wall_normal*.75+Vector3.UP*.12)
+  if brick:grip("UpperArm"+side,"ForeArm"+side,"Hand"+side,brick.position+h.wall_normal*.03,Vector3.DOWN,.85)

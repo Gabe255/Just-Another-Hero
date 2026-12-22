@@ -60,6 +60,7 @@ var low=[]
 var visual
 var id=""
 var traits=""
+var manner=[1.0,1.0,0.0,1.0]
 var state="walk"
 var target=Vector3.ZERO
 var path=[]
@@ -88,6 +89,8 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  r.seed=seed_id
  traits=TRAITS[r.randi()%TRAITS.size()]
  speed=r.randf_range(1.15,1.6)*(1.25 if traits=="busy" else 1.0)
+ # Nobody walks quite like anybody else: [arm swing, hip sway, slouch, bounce]
+ manner=[r.randf_range(.6,1.35),r.randf_range(.6,1.5),r.randf_range(-.03,.1),r.randf_range(.6,1.5)]
  visual=AVATAR.new()
  add_child(visual)
  if asset_path=="" and look==1:
@@ -337,7 +340,7 @@ func animate(dt,v):
  var still=1.0-stride
  var breath=sin(clock*1.6)*still
  var shift=sin(clock*.45)*still*float(state!="sit") # slow weight shift while standing
- visual.bend("Spine",.12*run*stride+(.2 if state=="flee" else 0.0)) # positive leans forward on the NPC rigs
+ visual.bend("Spine",(.16*run+manner[2])*stride+(.2 if state=="flee" else 0.0)) # positive leans forward on the NPC rigs
  var sitting=state=="sit"
  var chat=visual.voice
  var attention=state in ["talk","react","phone","wait"]
@@ -350,10 +353,10 @@ func animate(dt,v):
  var nod=.065*chat*sin(clock*8.4)
  visual.bend("Neck",.21 if state=="phone" else nod,0,gaze*.3)
  visual.bend("Head",.04*sin(clock*.7)*still+nod+(.25 if state=="phone" else 0.0),.085*chat*sin(clock*3),gaze*.7+.09*sin(clock*.54)*still)
- var bounce=(.041+.025*run+.018*cos(TAU*(phase*2-lerpf(.56,.31,run))))*stride
+ var bounce=(.041+.025*run+.018*manner[3]*cos(TAU*(phase*2-lerpf(.56,.31,run))))*stride
  var beat=sin(phase*TAU)*stride
- visual.bend("Hips",0,.019*beat,-.058*beat)
- visual.bend("Spine1",-.02*breath-.07*chat,shift*.05,.116*beat+.05*chat)
+ visual.bend("Hips",0,.055*manner[1]*beat,-.13*beat)
+ visual.bend("Spine1",-.02*breath-.07*chat,shift*.05-.045*manner[1]*beat,.23*manner[0]*beat+.05*chat)
  sit_mix=move_toward(sit_mix,1.0 if sitting else 0.0,step*4.0)
  for n in low:n.visible=sit_mix<.3
  for s in [-1,1]:
@@ -362,8 +365,9 @@ func animate(dt,v):
   var a=visual.leg_cycle(t,run,length,bounce)
   var thigh=a.x*stride
   var knee=a.y*stride
-  var shoulder=(.5*cos(TAU*t)*(.5+run)+.2*run)*stride
-  var elbow=-stride*(.3+run*.8)
+  var pump=cos(TAU*t)
+  var shoulder=(pump*lerpf(.4*manner[0],.85,run)+.2*run)*stride
+  var elbow=-stride*(lerpf(.32,1.3,run)-pump*lerpf(.18*manner[0],.4,run))
   if sitting:
    thigh=-1.5
    knee=1.5
@@ -411,7 +415,7 @@ func animate(dt,v):
   elbow=goal[3]
   visual.bend("UpLeg"+side,thigh,-.103*s*stride)
   visual.bend("Leg"+side,knee)
-  visual.bend("Foot"+side,clampf(-thigh-knee,-.8,.5) if not sitting else 0.0)
+  visual.bend("Foot"+side,clampf(-thigh-knee+visual.foot_roll(t,run)*stride,-.8,.8) if not sitting else 0.0)
   var gesture=.08*chat*(1+sin(clock*4.6+s))
   visual.bend("UpperArm"+side,shoulder,(.04+gesture)*s)
   visual.bend("Hand"+side,gesture*.7,0,s*gesture)

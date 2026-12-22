@@ -206,7 +206,8 @@ func _ready():
   sfx.play(sound)
   if sound=="slam":
    smash.burst(hero.position,3.2,Vector3.ZERO)
-   hit_cars("slam"))
+   hit_cars("slam")
+   ground_slam())
  tutorial.setup(self)
  cutscene.finished.connect(func():chapter.begin(cutscene.origin) if cutscene.act=="morning" else start(cutscene.origin))
  add_child(chapter)
@@ -1327,6 +1328,13 @@ func car_hit(car,v):
   for i in incident.drones.size():
    if incident.info.hp[i]>0 and incident.drones[i].position.distance_to(at)<2.6:incident.damage(i,4)
  city.events.car_hit(at)
+
+# He comes down like that, everyone standing there goes up.
+func ground_slam():
+ var ev=city.events
+ var got=ev.gang!=null and ev.gang.area(hero.position,5.0,3)
+ if ev.villain and ev.villain.position.distance_to(hero.position)<5 and ev.villain_hit("strike"):got=true
+ if got:landed(hero.position+Vector3.UP*.8,"Slam")
 
 func foes():
  var out=[]
