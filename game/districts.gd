@@ -215,7 +215,7 @@ func words(p,yaw,text,color,px=.02,reach=160.0):
 
 func road(x,z,w,d):
  roads.append(Rect2(x-w*.5,z-d*.5,w,d))
- flatkit.detail(x,-.008,z,w,.01,d,"384561")
+ flatkit.detail(x,-.008,z,w,.01,d,"7282a8")
  var along=d>w
  var n=int((d if along else w)/6)
  for k in n:
@@ -322,6 +322,7 @@ func streetlamp(x,z,dx,dz):
  detail(x,2.6,z,.14,5.2,.14,INK)
  detail(x+dx*.55,5.15,z+dz*.55,.14+absf(dx)*1.1,.12,.14+absf(dz)*1.1,INK)
  g(x+dx*1.1,5.04,z+dz*1.1,.45,.08,.45,"fff2c8")
+ kit.pool(Vector3(x+dx*1.1,0,z+dz*1.1))
 
 func tree(x,z,s=1.0):
  kit.place("Linden",Vector3(x,0,z),x+z,Vector3.ONE*s*.81,85)
@@ -576,7 +577,7 @@ func plaza(cx,cz):
  var hz=cz-8
  solid(cx,7,hz,26,14,10,"d6cdb6")
  for k in 8:detail(cx-10.5+k*3,5,hz+5.6,.9,10,.9,"f4f1ea","cyl")
- for k in 3:solid(cx,.2+k*.3,hz+6.6+k*.6,22-k*.8,.4,1.2,"d8d0bd")
+ for k in 3:solid(cx,.8-k*.3,hz+6.6+k*.6,22-k*.8,.4,1.2,"d8d0bd")
  for k in 3:detail(cx,10.6+k*.5,hz+5.6,24-k*7,.5,1.4,"f4f1ea")
  detail(cx,10.2,hz+5.6,24,.4,1.6,"d8d0bd")
  for i in [-1,0,1]:
@@ -704,7 +705,7 @@ func strip():
  for p in [[76,-60,0.0],[84,-75,PI],[76,-96,0.0],[84,-108,PI]]:kerbside.append(car(p[0],p[1],p[2]))
 
 func harbor():
- pave(82.5,0,75,74,"777c86",-.022)
+ pave(82.5,0,75,74,"a2a9b6",-.022)
  road(82,0,8,74)
  for k in 3:
   var z=-22+k*22
@@ -1126,7 +1127,7 @@ func university():
  for k in 6:detail(-61.1,1.1+k*.0,70+k*2.4,.6,2.2,.06,"efe6d6")
  tower(-82,113,30,10,12,"9c6a4a","brick")
  for k in 8:detail(-92.5+k*3,4.5,107.6,.9,9,.9,"efe6d6","cyl")
- for k in 3:solid(-82,.2+k*.3,106.6-k*.6,24-k,.4,1.2,"d8d0bd")
+ for k in 3:solid(-82,.8-k*.3,106.6-k*.6,24-k,.4,1.2,"d8d0bd")
  detail(-82,10,107.6,28,.6,1.4,"efe6d6")
  detail(-82,14.6,113,8,6,8,"8fb3a0","sphere")
  words(Vector3(-82,10,106.85),PI,"BENNETT LIBRARY","3a3226",.024)

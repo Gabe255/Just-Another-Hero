@@ -23,6 +23,10 @@ void fragment() {
 	EMISSION = emission_color.rgb * emission_energy;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION += rim_color.rgb * rim * rim_strength * (0.25 + base * 2.0);
+	// A clean edge of sky light from above, so dark suits never melt into a dark street.
+	float up = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.6 + 0.5, 0.0, 1.0);
+	float edge = smoothstep(0.60, 0.66, (1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * (0.55 + 0.45 * up));
+	EMISSION += mix(rim_color.rgb, vec3(1.0), 0.35) * edge * (0.10 + base * 0.35);
 }
 
 void light() {

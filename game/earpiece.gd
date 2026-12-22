@@ -10,6 +10,7 @@ const LINES={
   "lost_property":["Okay, not a supervillain. A student lost a bag. It still counts!"],
   "Nocturnal":["That's Nocturnal. If the purple light winds up, block it right back."],
   "TheDirector":["He calls himself The Director. He disappears every time you tag him."],
+  "GoldStandard":["That's Gold Standard. He lunges, then he poses. Hit the pose."],
   "Heavyweight":["Heavyweight only runs in straight lines. Get something solid behind you, then move."],
   "Crashout":["When he jumps, you jump. That shockwave only gets your feet."],
   "stunned":["He's down! Now, now, now!","That's your opening!"],
@@ -65,7 +66,8 @@ func tick(dt):
  var ev=game.city.events
  var cue=ev.villain_name if ev.active=="villain" else ev.active
  if cue!=was_active:
-  if cue!="":say(cue)
+  if cue=="story":pass # those pages bring their own lines
+  elif cue!="":say(cue)
   elif was_active=="deal" and ev.last_result=="success" and ev.last_ghost:say("ghost")
   elif was_active in LINES.Jordan and ev.last_kind=="villain" and ev.last_result=="success":say("won")
   was_active=cue

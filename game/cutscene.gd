@@ -143,6 +143,90 @@ func next_shot():
   for p in s.panels:shapes.append(p[0])
   page.open_panels(shapes)
 
+# ---------- scenes inside missions ----------
+# A filmed shot: {"at": anchor, "len", "cam": [eye, look, eye2, look2] (relative), "cast": [[NAME, where, facing, clip or pose, walk_to]], "say", "cap", "panels", "hour"}
+# "home" films in the apartment, "here" keeps whatever set the mission has built.
+var then=Callable()
+var before={}
+func roll(list,done):
+ act="roll"
+ then=done
+ origin=hero.origin
+ before={"p":hero.position,"turn":hero.visual.rotation.y,"civ":hero.civilian,"bounds":hero.bounds}
+ shots=list.map(film)
+ shot=-1
+ t=0.0
+ armed=0.0
+ playing=true
+ game.page="cutscene"
+ game.panel.hide()
+ game.hud_layer.hide()
+ game.touch_ui.hide()
+ layer.show()
+ cam.make_current()
+ next_shot()
+ set_process(true)
+
+func film(s):
+ if not (s.has("at") or s.has("home")):return s
+ var o=s.duplicate()
+ var A=s.get("at",Vector3.ZERO)
+ if A is Vector2:A=roof(A.x,A.y)
+ if s.has("home"):A=game.city.inside.ORIGIN+Vector3(0,.05,0)
+ if s.has("cam"):
+  var c=s.cam
+  o.cam=[A+c[0],A+c[1],A+(c[2] if c.size()>2 else c[0].lerp(c[1],.1)),A+(c[3] if c.size()>3 else c[1])]
+ if s.has("key"):o.key=[A+s.key[0],s.key[1],s.key[2]]
+ if s.has("panels"):o.panels=s.panels.map(func(p):return [p[0],A+p[1],A+p[2],A+p[1].lerp(p[2],.08),A+p[2],p[3]])
+ o.enter=place_cast.bind(s,A)
+ o.tick=func(dt,tt):act_cast(s,A,dt,tt)
+ return o
+
+func place_cast(s,A):
+ if s.has("home"):apartment()
+ elif not s.has("here"):outdoors()
+ hero.visible=false
+ for c in s.get("cast",[]):
+  if c[0]!="YOU":
+   extra(c[0],A+c[1],A+c[2],c[3])
+   continue
+  hero.visible=true
+  hero.change_outfit(s.get("civ",s.has("home") or before.civ))
+  stand(A+c[1],A+c[2])
+ if s.has("enter"):s.enter.call(self,A)
+
+const LOOKS={"KID":"PedKid","REPORTER":"PedCommuter","WALT":"PedElder","COPYCAT":"RobberTrack","THUG":"RobberBomber","WORKER":"RobberOlive"}
+func extra(who,p,toward,clip):
+ var file=who.capitalize().replace(" ","")
+ if ResourceLoader.exists("res://assets/supporting/%s.glb"%file):
+  var v=guest(file,p,toward,clip)
+  cast.erase(file)
+  cast[who]=v
+  return
+ var n=preload("res://npc.gd").new()
+ stage.add_child(n)
+ if who=="JORDAN":n.setup(7,"Jordan",0)
+ else:n.setup(posmod(who.hash(),900),who,-1,"res://assets/street_npcs/%s.glb"%LOOKS[who] if LOOKS.has(who) else n.crowd_asset(posmod(who.hash(),40)))
+ if who=="COPYCAT":preload("res://copycat.gd").dress(n.visual,game)
+ n.position=p
+ n.rotation.y=atan2(p.x-toward.x,p.z-toward.z)
+ cast[who]=n.visual
+ if n.visual.player and n.visual.player.has_animation(clip):n.visual.player.play(clip)
+
+func act_cast(s,A,dt,tt):
+ if s.has("here") and game.campaign.hall:game.campaign.hall.tick(dt)
+ elif not s.has("home"):game.block.tick(dt,false)
+ for c in s.get("cast",[]):
+  var v=voice_of(c[0])
+  if v==null:continue
+  if POSES.has(c[3]):pose(v,c[3],dt)
+  if c.size()>4:
+   var body_node=hero if c[0]=="YOU" else (v if v.get_parent()==stage else v.get_parent())
+   var lift=Vector3.UP*(.9 if body_node==v else 0.0)
+   body_node.position=(A+c[1]).lerp(A+c[4],clampf(tt/s.len,0,1))+lift
+   if c[0]=="YOU" and c[3]=="walk":run_cycle(v,tt*1.5,.25)
+ if s.has("tick"):s.tick.call(self,dt,tt)
+
 func stop():
  playing=false
  set_process(false)
@@ -158,6 +242,21 @@ func stop():
  hero.visual.rotation=Vector3(0,hero.visual.rotation.y,0)
  game.block.daylight(game.city.data.clock)
  bolts.lines.clear_surfaces()
+ if then.is_valid():
+  var next=then
+  then=Callable()
+  if game.city.inside.place!="":outdoors()
+  hero.change_outfit(before.civ)
+  hero.visible=true
+  hero.position=before.p
+  hero.visual.rotation=Vector3(0,before.turn,0)
+  hero.bounds=before.bounds
+  hero.velocity=Vector3.ZERO
+  hero.reset_physics_interpolation()
+  hero.camera.make_current()
+  game.menu("")
+  next.call()
+  return
  outdoors()
  if set_root:
   set_root.queue_free()
@@ -207,9 +306,9 @@ func _process(dt):
  bolts.lines.clear_surfaces()
  bolts.active=false
  bolts.eye=cam.global_position if page.panels.is_empty() else page.panels[0].cam.global_position
+ for v in cast.values():v.idle(dt) # first, so a held pose wins over the idle
  if s.has("tick"):s.tick.call(dt,t)
  if bolts.active:bolts.lines.surface_end()
- for v in cast.values():v.idle(dt)
  var v=voice_of(speaker)
  page.keep_below=caption_box.get_rect().end.y if caption_box.visible else 0.0
  page.tail=null
@@ -227,6 +326,7 @@ func aim(c,path,k):
 
 func voice_of(who):
  if who=="YOU":return hero.visual
+ if cast.has(who):return cast[who]
  if who=="JORDAN":
   for n in game.city.inside.people:
    if n.id=="Jordan":return n.visual
@@ -541,6 +641,17 @@ func build_lab():
   set_root.get_child(i).multimesh.mesh.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
  kit.free()
  glows.free()
+
+# Collision for walking around the lab set, without touching the authored meshes.
+func lab_walls():
+ for spec in [[Vector3(0,-.25,0),Vector3(16,.5,14)],[Vector3(-8,1.9,0),Vector3(.3,4,14)],[Vector3(8,1.9,0),Vector3(.3,4,14)],[Vector3(0,1.9,-6.6),Vector3(16,4,.3)],[Vector3(0,1.9,7),Vector3(16,4,.3)]]:
+  var solid=StaticBody3D.new()
+  set_root.add_child(solid)
+  solid.position=spec[0]
+  var shape=CollisionShape3D.new()
+  shape.shape=BoxShape3D.new()
+  shape.shape.size=spec[1]
+  solid.add_child(shape)
 
 func blink(tt):
  for l in leds:l[0].material_override.albedo_color=Color(l[2]) if fmod(tt*1.7+l[1],3.0)>.6 else Color("1b2a22")

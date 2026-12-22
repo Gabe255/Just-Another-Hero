@@ -31,3 +31,19 @@ Kids can never be hurt; attacks never hit civilians. No impact words. No swingin
 
 ## 5. Web build, then before release
 - Update the web build. Near release: in-phone video app under an original name (hero drama, reactions, gaming channels)
+
+## Story spine (Gabriel, 2026-12-22): climbing The List
+The city ranks its heroes. The news calls you "just another hero", the name sticks, and you go on The List at 20 out of 20.
+You want number one, the spot Daybreak holds. Mission grades (comic condition: Mint, Near Mint, Fine...) win fans and move you up.
+The Director writes The List: he stages villains and disasters to decide who gets famous.
+Missions mix scenes, detective work, tailing, sneaking, races, rescues and choices. A fight is one piece, never the whole mission.
+
+1. Just a Regular Tuesday: origin, first night, on The List at 20
+2. Twenty Out of Twenty: Gold Standard's press day, the race, stop to help or win it; Daybreak on the roof
+3. The Theater Guy: someone is feeding Crashout his lines; clues at the stadium, a tail, the arena
+4. Lights Out: blackout, stranded people, sneaking in the dark, Nocturnal
+5. Bad Copy: a terrible knockoff outranks you; expose or coach
+6. Dead Weight: harbor rescue, Heavyweight, spare or turn in for the points; Rubberband wavers
+7. Opening Night: playable flashback, the accident was staged; Jordan walks into the theater and out-writes the Director
+8. Number One: the offer. Take the top spot, or pull the plug on The List. Gold Standard is a partner or the last fight, by trust
+Then two endings and New Game+.

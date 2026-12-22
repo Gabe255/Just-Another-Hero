@@ -217,16 +217,7 @@ func open_lab():
  var cinematic=game.cutscene
  cinematic.origin=origin
  cinematic.build_lab()
- # Add only collision shapes, without altering the original authored lab meshes.
- var root=cinematic.set_root
- for spec in [[Vector3(0,-.25,0),Vector3(16,.5,14)],[Vector3(-8,1.9,0),Vector3(.3,4,14)],[Vector3(8,1.9,0),Vector3(.3,4,14)],[Vector3(0,1.9,-6.6),Vector3(16,4,.3)],[Vector3(0,1.9,7),Vector3(16,4,.3)]]:
-  var body=StaticBody3D.new()
-  root.add_child(body)
-  body.position=spec[0]
-  var shape=CollisionShape3D.new()
-  shape.shape=BoxShape3D.new()
-  shape.shape.size=spec[1]
-  body.add_child(shape)
+ cinematic.lab_walls()
  game.city.street(false)
  var h=game.hero
  h.position=cinematic.LAB+Vector3(0,.05,3.5)

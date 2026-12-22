@@ -300,7 +300,7 @@ func use():
  card.position=Vector2(game.screen().x-350,700)
  card_time=3.4
  card.show()
- game.city.data.fans=int(game.city.data.fans)+1
+ game.city.data.fans=int(game.city.data.fans)+25
  game.charge(8)
  n.say(["Posting this RIGHT NOW.","My mom is going to lose it.","You blinked. It's fine. It's PERFECT."][randi()%3],3)
 

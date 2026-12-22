@@ -2,11 +2,11 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"hideout":preload("res://camp.gd"),"training":preload("res://training.gd")}
+const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"hideout":preload("res://camp.gd"),"training":preload("res://training.gd"),"story":preload("res://mission.gd")}
 const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train","parade","standoff","blackout"]
 const GANG=preload("res://gang.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
-const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"hideout":JOBS.hideout.TITLE,"training":JOBS.training.TITLE}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"hideout":JOBS.hideout.TITLE,"training":JOBS.training.TITLE,"story":JOBS.story.TITLE}
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
@@ -21,6 +21,10 @@ const VILLAINS={
   "lines":["Is that it?","I have had harder mosquito bites.","Stand still!"],
   "win":"Heavyweight taps out. The street needs new asphalt.","lose":"Heavyweight got bored and walked home."},
  # Leaps in and slams: the ring only catches feet on the ground.
+ # The polished one. Fast lunges, and he hates being ignored.
+ "GoldStandard":{"hp":12,"hover":0.0,"color":"ffe080","bolt":14,"style":"charge","tip":"Sidestep the lunge, then hit back",
+  "lines":["Do you know what it takes to stay number two?","I did everything RIGHT!","Stop making this look easy!"],
+  "win":"Gold Standard sits down on the stage and takes off the helmet.","lose":"Gold Standard walked away."},
  "Crashout":{"hp":8,"hover":0.0,"color":"ffb13b","bolt":13,"style":"slam","tip":"Jump or fly over the shockwave",
   "lines":["You are making me MAD!","I'm calm! I'M CALM!","Everybody relax! Except me!"],
   "win":"Crashout is out cold. Finally, some quiet.","lose":"Crashout stormed off to yell at a mailbox."}}
@@ -40,6 +44,7 @@ var job # the big emergencies run themselves
 var victim
 var reported=false
 var start_hp=100
+var low_hp=100 # the worst it got, so healing up mid-fight still counts
 var report_time=0.0
 var last_kind=""
 var last_result=""
@@ -70,6 +75,9 @@ var villain_cool=240.0
 var villain_mode="ready" # ready, rush, leap, wave, down
 var villain_way=Vector3.ZERO
 var villain_from=Vector3.ZERO
+var arena={} # {at, half}: where a story fight happens; empty = Loop Street
+var untouchable=false
+var villain_full=5
 var ring
 var ring_size=0.0
 var ring_hit=false
@@ -96,6 +104,7 @@ func open(kind):
  time=0.0
  reported=false
  start_hp=city.hero.hp
+ low_hp=start_hp
  report_time=0.0
  aided=false
  freed=false
@@ -123,6 +132,8 @@ func clear():
  carried=null
  gun=null
  villain=null
+ arena={}
+ untouchable=false
  ring=null
  gang=null
  job=null
@@ -156,7 +167,7 @@ func finish(result,line,resolver="player"):
  var rep=city.game.profile.data
  if result=="success" and resolver=="player":
   rep.rep+=1
-  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,job.DONE if job else "CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
+  city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,job.DONE if job else "CRIME STOPPED!"),time,reported,maxi(0,start_hp-low_hp))
   if assistant_name!="":city.hero_network.record_teamup(assistant_name)
   city.game.life.good_deed()
   if job:city.game.moments.print_page(job.PAGE,city.block.districts.zone(city.hero.position)+", "+city.time_text())
@@ -464,6 +475,7 @@ func tick(dt,allowed):
    elif cool<=0:spawn()
   return
  time+=dt
+ low_hp=mini(low_hp,int(city.hero.hp))
  # Event actors are not part of the regular crowd loop.
  for actor in nodes:
   if is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.get_script()==NPC:
@@ -503,6 +515,7 @@ func spawn_villain():
  time=0.0
  reported=false
  start_hp=city.hero.hp
+ low_hp=start_hp
  report_time=0.0
  aided=false
  freed=false
@@ -510,10 +523,27 @@ func spawn_villain():
 
 func start_villain():
  var night=city.hour()>=20 or city.hour()<5
- villain_name="Nocturnal" if night else DAY_VILLAINS[int(city.data.get("day_villain",0))%DAY_VILLAINS.size()]
+ var free=DAY_VILLAINS.filter(func(n):return n not in city.data.gone) # some of them changed their minds
+ if free.is_empty() and not night:
+  clear()
+  return
+ bring_villain("Nocturnal" if night else free[int(city.data.get("day_villain",0))%free.size()])
+ if villain==null:return
+ city.block.hazard_z=12.0 # no traffic through a boss fight
+ alert("SUPERVILLAIN   /   %s is attacking Westbrook. Civilians, get clear."%display_name())
+ if learned()!="":villain_say("I watched the tapes. Your little "+("light show" if learned()=="blast" else "punches")+" won't work twice.")
+
+# They remember how you beat them last time and come back ready for it.
+var taken={"blast":0,"strike":0}
+func learned():return city.data.learned.get(villain_name,"")
+
+func bring_villain(who,hp=0):
+ villain_name=who
  villain_mode="ready"
+ taken={"blast":0,"strike":0}
  var v=VILLAINS[villain_name]
- villain_hp=v.hp
+ villain_hp=hp if hp>0 else v.hp
+ villain_full=villain_hp
  villain_spot=0
  villain_timer=3.0
  villain=keep(AVATAR.new())
@@ -523,15 +553,13 @@ func start_villain():
   return
  villain.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
  place_villain()
- city.block.hazard_z=12.0 # no traffic through a boss fight
- alert("SUPERVILLAIN   /   %s is attacking Westbrook. Civilians, get clear."%display_name())
 
 func display_name():
- return "The Director" if villain_name=="TheDirector" else villain_name
+ return {"TheDirector":"The Director","GoldStandard":"Gold Standard"}.get(villain_name,villain_name)
 
 func place_villain():
  var v=VILLAINS[villain_name]
- var p=VILLAIN_SPOTS[villain_spot%VILLAIN_SPOTS.size()]
+ var p=VILLAIN_SPOTS[villain_spot%VILLAIN_SPOTS.size()] if arena.is_empty() else arena.at+Vector3([0,-.6,.6,.2,-.3][villain_spot%5]*arena.half.x,0,[-.5,.3,.1,.6,-.2][villain_spot%5]*arena.half.y)
  villain.position=p+Vector3.UP*(0.9+v.hover)
  villain.player.play("Hover" if v.hover>0 and villain.player.has_animation("Hover") else "Idle")
 
@@ -545,7 +573,7 @@ func tick_villain(dt):
  if villain==null:return
  var v=VILLAINS[villain_name]
  var to_hero=city.hero.position-villain.position
- if time>150 and villain_mode in ["ready","down"]:
+ if active=="villain" and time>150 and villain_mode in ["ready","down"]:
   finish("fail",v.lose)
   return
  if v.has("style"):
@@ -618,7 +646,7 @@ func brawl(dt,v,gap):
    var k=clampf(1-villain_timer/.55,0,1)
    villain.position=keep_in(villain_from+villain_way*k)+Vector3.UP*3.4*sin(PI*k)
    if k>=1:
-    villain.position.y=.9
+    villain.position.y=base()+.9
     h.fx.impact(villain.position-Vector3.UP*.8,2.6)
     h.shake=1.0
     city.game.sfx.play("thud",.7)
@@ -641,7 +669,7 @@ func brawl(dt,v,gap):
    ring_size+=11*dt
    ring.scale=Vector3(ring_size,2.2,ring_size)
    var d=Vector2(h.position.x-ring.position.x,h.position.z-ring.position.z).length()
-   if not ring_hit and absf(d-ring_size)<.55 and h.position.y<.75:
+   if not ring_hit and absf(d-ring_size)<.55 and h.position.y<base()+.75:
     ring_hit=true
     if h.guard and h.parry>0:
      villain_hit("counter")
@@ -660,7 +688,10 @@ func brawl(dt,v,gap):
     villain_timer=1.7
     villain.player.play("Idle",.2)
 
+func base():return 0.0 if arena.is_empty() else arena.at.y
+
 func keep_in(p):
+ if not arena.is_empty():return Vector3(clampf(p.x,arena.at.x-arena.half.x,arena.at.x+arena.half.x),p.y,clampf(p.z,arena.at.z-arena.half.y,arena.at.z+arena.half.y))
  return Vector3(clampf(p.x,-7.2,7.2),p.y,clampf(p.z,-30,30))
 
 func villain_down(length):
@@ -683,7 +714,7 @@ func streak(a,b,color):
  tween.tween_callback(trail.queue_free)
 
 func villain_hit(kind):
- if villain==null or not clear_shot():return false
+ if villain==null or untouchable or not clear_shot():return false
  var h=city.hero
  var delta=villain.position-h.position-Vector3.UP
  if kind=="strike" and delta.length()>3.4:return false
@@ -694,6 +725,12 @@ func villain_hit(kind):
   if h.combat.move=="Pulse":h.fx.bolt(h.visual.hand("L"),villain.position,h.origin==0)
  var action="Parry" if kind=="counter" else h.combat.move
  city.game.landed(villain.position+Vector3.UP*.4,action)
+ if taken.has(kind):taken[kind]+=1
+ if kind==learned() and villain_mode!="down" and action not in ["Pulse","Counter"]: # seen it before
+  villain_act("Punch")
+  city.game.sfx.play("clang" if city.game.sfx.sounds.has("clang") else "land",1.2)
+  if randf()<.35:city.game.notify(display_name()+" has learned that move. Mix it up.")
+  return true
  damage_villain((2 if action in ["Pulse","Counter"] or action in h.combat.HEAVY else 1)+int(villain_mode=="down"))
  return true
 
@@ -703,7 +740,14 @@ func damage_villain(amount):
  if villain_hp<=0:
   if villain_name in DAY_VILLAINS:city.data.day_villain=int(city.data.get("day_villain",0))+1
   city.data.villains_beaten=int(city.data.get("villains_beaten",0))+1
+  city.data.learned[villain_name]="blast" if taken.blast>taken.strike else "strike"
   city.game.moments.finisher(villain.position)
+  if active=="story":
+   nodes.erase(villain)
+   villain.queue_free()
+   villain=null
+   job.boss_down()
+   return
   finish("success",v.win)
   return
  villain_say(v.lines[villain_hp%v.lines.size()])
@@ -859,14 +903,14 @@ func use(hero):
 
 func car_hit(at):
  if active=="robbery" and stage==0 and robber.position.distance_to(at)<2.6:robbery_down()
- elif active=="villain" and villain and villain.position.distance_to(at)<3.2:damage_villain(3)
+ elif villain and not untouchable and villain.position.distance_to(at)<3.2:damage_villain(3)
  elif gang:
   gang.noise(at)
   gang.area(at,2.6,4)
 
 func hit(kind):
  if kind=="super":return # the game deals that one out
- if active=="villain" and villain_hit(kind):return
+ if villain and villain_hit(kind):return
  if job and job.hit(kind):return
  if gang and gang.hit(kind):return
  if city.game.incident.info.closed and kind=="blast":

@@ -86,7 +86,7 @@ func run():
  check(g.life.prompt().begins_with("Selfie"),"fans offer a selfie")
  g.life.use()
  await wait(40)
- check(int(c.data.fans)==1 and g.life.card.visible and g.life.prompt()=="","selfie taken once, then a rest")
+ check(int(c.data.fans)>=25 and g.life.card.visible and g.life.prompt()=="","selfie taken once, then a rest")
  # Big calls, start to finish.
  put(Vector3(4,.1,24))
  ev.open("parade")

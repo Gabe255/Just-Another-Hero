@@ -55,17 +55,19 @@ func vehicle(x,z,paint):
 
 var sun:DirectionalLight3D
 var env:Environment
-var sky_mat:ProceduralSkyMaterial
+var sky_mat:ShaderMaterial
+var sky_top:Color
+var sky_low:Color
 # Hour keys: [hour, sun pitch, sun colour, sun energy, sky top, horizon, ambient colour, ambient energy, glow]
 const DAY=[
- [0.0,-35,"8090d0",.22,"070b1d","1b2147","56649e",.52,1.0],
- [5.0,-12,"ff9d6b",.18,"1a2350","d5806b","69608a",.36,.8],
- [7.0,-24,"ffd2a0",.62,"5d9be6","f3c9a3","b7c2e8",.5,.55],
- [12.0,-58,"fffaf0",.88,"3f8ee8","b6dcff","d1ddfa",.6,.45],
- [17.0,-30,"ffd9a8",.8,"4b8ee0","f6d2a8","cfd2ec",.56,.5],
- [19.0,-10,"ff8f5a",.5,"34447f","ff9a6a","a98aa8",.44,.75],
- [20.5,-20,"8c8fd6",.24,"0f1532","5a4a86","5c639e",.5,1.0],
- [24.0,-35,"8090d0",.22,"070b1d","1b2147","56649e",.52,1.0]]
+ [0.0,-35,"8fa2ea",.34,"0a1030","27306a","6474b4",.68,1.0],
+ [5.0,-12,"ff9d6b",.18,"1a2350","d5806b","7d74a4",.5,.8],
+ [7.0,-24,"ffd2a0",.62,"5d9be6","f3c9a3","c2cbee",.66,.55],
+ [12.0,-58,"fffaf0",.88,"3f8ee8","b6dcff","d6e0fb",.74,.45],
+ [17.0,-30,"ffd9a8",.8,"4b8ee0","f6d2a8","d6d6ee",.7,.5],
+ [19.0,-10,"ff8f5a",.5,"34447f","ff9a6a","b494b4",.6,.75],
+ [20.5,-20,"9aa0ec",.34,"141b46","6d56a0","6a72b2",.66,1.0],
+ [24.0,-35,"8fa2ea",.34,"0a1030","27306a","6474b4",.68,1.0]]
 
 func daylight(clock_minutes:float):
  var h=fposmod(clock_minutes/60.0,24.0)
@@ -80,14 +82,22 @@ func daylight(clock_minutes:float):
  sun.rotation_degrees=Vector3(lerpf(a[1],b[1],t),-28+(h-12)*6,0)
  sun.light_color=c.call(2)
  sun.light_energy=lerpf(a[3],b[3],t)
- sky_mat.sky_top_color=c.call(4)
- sky_mat.sky_horizon_color=c.call(5)
- sky_mat.ground_horizon_color=c.call(5)
- sky_mat.ground_bottom_color=c.call(4).darkened(.5)
+ paint_sky(c.call(4),c.call(5),borough.night,.42)
+ sky_mat.set_shader_parameter("drift",clock_minutes*.012)
  env.ambient_light_color=c.call(6)
  env.ambient_light_energy=lerpf(a[7],b[7],t)
  env.fog_light_color=c.call(5).lerp(c.call(6),.5)
  env.glow_intensity=lerpf(a[8],b[8],t)
+
+func paint_sky(top,low,night,cover):
+ sky_top=top
+ sky_low=low
+ sky_mat.set_shader_parameter("sky_top_color",top)
+ sky_mat.set_shader_parameter("sky_horizon_color",low)
+ sky_mat.set_shader_parameter("cloud_lit",low.lerp(Color.WHITE,.62*(1-night)).lerp(top,.35*night)*lerpf(1.75,1,night)) # film curve dims plain white
+ sky_mat.set_shader_parameter("cloud_shade",low.lerp(top,.4).lerp(Color.WHITE,.25*(1-night))*lerpf(1.3,1,night))
+ sky_mat.set_shader_parameter("night",night)
+ sky_mat.set_shader_parameter("cover",cover)
 
 func build():
  add_child(borough)
@@ -104,12 +114,12 @@ func build():
  var sky=WorldEnvironment.new()
  env=Environment.new()
  sky.environment=env
- sky_mat=ProceduralSkyMaterial.new()
- sky_mat.sun_angle_max=12.0
- sky_mat.sky_curve=0.12
+ sky_mat=ShaderMaterial.new()
+ sky_mat.shader=preload("res://assets/art/shaders/comic_sky.gdshader")
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
  env.sky.sky_material=sky_mat
+ env.sky.radiance_size=Sky.RADIANCE_SIZE_32 # repainted as the clock moves, so keep it tiny
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("d1ddfa")
  env.ambient_light_energy=0.58
@@ -131,7 +141,7 @@ func build():
  add_child(sky)
  daylight(1050.0)
  borough.masonry(box(self,Vector3(0,-.52,0),Vector3(72,1,72),"8996ac",true),"b9b9bc",3)
- borough.masonry(box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561"),"43475c",2)
+ borough.masonry(box(self,Vector3(0,-.01,0),Vector3(17,.02,71),"384561"),"545a75",2)
  add_child(district)
  for s in [-1,1]:
   box(self,Vector3(s*8,.01,0),Vector3(.16,.02,70),"ffc55e")
@@ -155,6 +165,7 @@ func build():
  district.finish(self)
  districts.build(self)
  add_child(districts)
+ borough.pour()
 
 # Carry a parked car anywhere, then throw it (Strike) or set it down (Use). Thrown cars only ever hurt foes.
 var thrown=null

@@ -66,20 +66,19 @@ var weather=preload("res://weather.gd").new()
 var life=preload("res://life.gd").new()
 var gear=preload("res://gear.gd").new()
 var photo=preload("res://photo.gd").new()
+var grade=preload("res://grade.gd").new()
 var wardrobe=preload("res://wardrobe.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
 var earpiece=preload("res://earpiece.gd").new()
 var story=preload("res://story_case.gd").new()
+var campaign=preload("res://campaign.gd").new()
 var combo=0
 var combo_time=0.0
 var combo_moves=[]
 var combo_label
-var banner
 var reticle
-var banner_sub
-var banner_time=0.0
 var combo_sub
 var last_hp=100
 var seen_hud=""
@@ -175,14 +174,6 @@ func _ready():
  reticle=label(hud_layer,Vector2.ZERO,44,"ff4d5e")
  reticle.text="◇"
  reticle.hide()
- banner=label(hud_layer,Vector2(0,120),46,"ffe14a")
- banner_sub=label(hud_layer,Vector2(0,178),22,"ffffff")
- for b in [banner,banner_sub]:
-  b.custom_minimum_size.x=1152
-  b.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-  b.add_theme_constant_override("outline_size",12 if b==banner else 6)
-  b.add_theme_color_override("font_outline_color",Color("101018"))
-  b.hide()
  add_child(cutscene)
  cutscene.setup(self)
  add_child(door)
@@ -200,6 +191,8 @@ func _ready():
  chapter.setup(self)
  add_child(story)
  story.setup(self)
+ add_child(campaign)
+ campaign.setup(self)
  hud.add_child(touch_ui)
  hud.add_child(talk)
  talk.setup(self)
@@ -222,6 +215,8 @@ func _ready():
  photo.setup(self)
  hud.add_child(wardrobe)
  wardrobe.setup(self)
+ hud.add_child(grade)
+ grade.setup(self)
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -334,7 +329,7 @@ func on_attack(kind):
    if incident.info.hp[i]>0:list.append([incident.drones[i].position,func():incident.damage(i,4,"Launcher")])
  var ev=city.events
  if ev.active=="robbery" and ev.stage==0 and ev.robber:list.append([ev.robber.position+Vector3.UP,ev.robbery_down])
- if ev.active=="villain" and ev.villain:list.append([ev.villain.position,func():ev.damage_villain(3)])
+ if ev.villain and not ev.untouchable:list.append([ev.villain.position,func():ev.damage_villain(3)])
  if ev.gang:
   var gang=ev.gang
   for t in gang.standing():
@@ -393,35 +388,20 @@ func landed(_at,_move):
   if _move in hero.combat.HEAVY:combo_sub.text="SPIN KICK" if _move=="Spin" else _move.to_upper()
   combo_sub.show()
 
-# Crime-stopped banner: faster means a better grade and more XP; every 300 XP is a new hero rank.
-# Grade: speed tier, +1 for calling CityWatch, -1 for taking heavy damage.
-func reward(headline,seconds,called=false,battered=false):
- var tier=clampi((3 if seconds<60 else (2 if seconds<100 else (1 if seconds<150 else 0)))+int(called)-int(battered),0,3)
- var grade=["C","B","A","S"][tier]
- var xp={"S":200,"A":150,"B":100,"C":60}[grade]
- var rank=1+int(profile.data.get("xp",0))/300
+# Every finished call goes to the grading desk (grade.gd). XP fills your level: every 300 is a power to spend.
+func reward(headline,seconds,called=false,lost=0):
+ grade.call_over(headline,seconds,called,lost)
+ gain_xp(200 if grade.score>=9.9 else (150 if grade.score>=9.2 else (110 if grade.score>=8 else 70)))
+
+func gain_xp(xp):
+ var had=int(profile.data.get("xp",0))/300
  profile.data.xp=int(profile.data.get("xp",0))+xp
- var now=1+int(profile.data.xp)/300
- banner.text=headline
- banner_sub.text="Grade %s%s     +%d XP     %s"%[grade,("  (CityWatch called)" if called else "")+("  (took a beating)" if battered else ""),xp,("RANK UP!  Hero Rank %d" if now>rank else "Hero Rank %d")%now]
- banner.scale=Vector2.ONE*1.3
- banner.pivot_offset=Vector2(banner.custom_minimum_size.x/2,30)
- banner.show()
- banner_sub.show()
- banner_time=3.2
- sfx.play("success")
+ if int(profile.data.xp)/300>had:notify("LEVEL UP!  A new power point is waiting in your hero file.")
 
 func tick_combo(dt):
  sfx.heat=clampf((combo-2)/10.0,0,1) if combo_time>0 else 0.0
  trick_rest-=dt
  if trick_rest<=0:trick_worth=8.0
- banner_time-=dt
- banner.scale=banner.scale.lerp(Vector2.ONE,1-exp(-dt*10))
- banner.modulate.a=clampf(banner_time/.5,0,1)
- banner_sub.modulate.a=banner.modulate.a
- if banner_time<=0 and banner.visible:
-  banner.hide()
-  banner_sub.hide()
  combo_time-=dt
  if hero.hp<last_hp:
   combo_time=0
@@ -589,6 +569,8 @@ func start(origin,resume=false):
  chapter.practice_pending=false
  leave_interior()
  city.events.clear()
+ campaign.load_book()
+ campaign.stage(false)
  city.hero_network.reset_dispatch()
  voice_time=0
  timer=0
@@ -766,7 +748,7 @@ func menu(next):
   "phone":
    title.text="CITYWATCH"
    options=[] if incident.info.closed else ["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
-   if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
+   if city.events.active!="":options.append("Leave the story here" if city.events.active=="story" else "Report filed" if city.events.reported else "Report: "+city.events.alert_short())
    options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Hero file","Westbrook News","HeroLink","Story journal","Back to patrol"]
   "city":
    options=dialog_opts
@@ -840,7 +822,7 @@ func draw_menu():
   rows[8].text="Change suits in the blue booth on the left."
   rows[9].text=profile.error
  if page=="phone":
-  rows[8].text=city.time_text()+"    /    HERO RANK %d    /    %d XP"%[1+int(profile.data.get("xp",0))/300,int(profile.data.get("xp",0))]
+  rows[8].text=city.time_text()+"    /    %s    /    LEVEL %d"%["NO LIST, JUST A HERO" if grade.unplugged() else "#%d ON THE LIST"%grade.place(),1+int(profile.data.get("xp",0))/300]
   rows[9].text=zone_name
  if page=="messages" or page=="city":
   reading.position.y=116+options.size()*40
@@ -900,7 +882,13 @@ func choose():
    elif a=="Westbrook News":city.incident_archive()
    elif a=="Hero file":gear.menu()
    elif a=="HeroLink":city.hero_link()
-   elif a=="Story journal":story.journal()
+   elif a=="Story journal":campaign.journal()
+   elif a=="Leave the story here":
+    city.events.clear()
+    city.events.cool=20.0
+    campaign.stage(false)
+    menu("")
+    notify("Your page is marked. Gold marker when you want it.")
    else:menu("")
   "city":dialog_cb.call(index,a)
   "messages":menu("phone")
@@ -1012,6 +1000,9 @@ func _input(e):
  show_touch()
  if page=="story_scene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
+  return
+ if page=="grade":
+  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):grade.done()
   return
  if page=="wardrobe":
   wardrobe.input(e)
@@ -1151,11 +1142,13 @@ func _physics_process(dt):
  weather.tick(dt)
  life.tick(dt)
  story.tick(dt)
+ campaign.tick(dt)
  tick_combo(dt)
  smash.tick(dt)
  extras.tick(dt)
  earpiece.tick(dt)
  var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
+ if not story_used and campaign.prompt()!="" and Input.is_action_just_pressed("use"):story_used=campaign.begin()
  var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and use_city())
  if page!="":return
  if not city_used and city.prompt=="" and life.prompt()!="" and Input.is_action_just_pressed("use"):
@@ -1167,7 +1160,7 @@ func _physics_process(dt):
  var was=incident.info.closed
  incident.tick(dt)
  if not was and incident.info.closed:
-  menu("done")
+  campaign.first_night()
   return
  timer-=dt
  if timer<=0: message.text=""
@@ -1177,12 +1170,14 @@ func _physics_process(dt):
  if hero.civilian and incident.info.hp.max()>0:goal="Suit up at the booth"
  var car_prompt="" if city_used or city.events.hands_full() else block.lift(hero,not hero.civilian and not block.at_booth(hero) and (incident.info.rescued or hero.position.distance_to(incident.courier.position)>=3))
  if incident.info.closed and city.events.active=="" and story.tracking():goal=story.objective()
+ elif campaign.tracking() and city.events.cool>0:goal=campaign.objective()
  car_prompt=car_prompt.trim_prefix("Use   /   ")
  if block.at_booth(hero) and not hero.carrying:car_prompt="Suit up" if hero.civilian else "Change into streetwear"
  if city.prompt!="":car_prompt=city.prompt
  if not incident.info.rescued and hero.position.distance_to(incident.courier.position)<3:car_prompt="Free the courier"
  if city.events.hands_full() and city.prompt=="":car_prompt=""
  if story.prompt()!="":car_prompt=story.prompt()
+ elif campaign.prompt()!="":car_prompt=campaign.prompt()
  if car_prompt=="":car_prompt=life.prompt()
  var target=incident.courier.global_position+Vector3.UP*2.8
  if incident.info.hp.max()>0 and hero.position.distance_to(target)>15:target=Vector3(0,3,-13)
@@ -1192,6 +1187,9 @@ func _physics_process(dt):
   show_pin=true
  elif incident.info.closed and story.tracking():
   target=story.target()+Vector3.UP
+  show_pin=true
+ elif campaign.tracking():
+  target=campaign.target()+Vector3.UP*3
   show_pin=true
  if city.inside.place!="":show_pin=false
  if incident.info.rescued and incident.info.hp.max()>0:
@@ -1238,8 +1236,6 @@ func fit():
  hints.position.y=618+extra.y
  combo_label.position.x=880+extra.x
  combo_sub.position.x=880+extra.x
- banner.custom_minimum_size.x=screen().x
- banner_sub.custom_minimum_size.x=screen().x
  cutscene.fit(screen())
 
 # A thrown car takes out drones, robbers and villains it reaches. Bystanders are never hurt.
@@ -1257,6 +1253,6 @@ func foes():
    if incident.info.hp[i]>0:out.append(incident.drones[i].position)
  var ev=city.events
  if ev.active=="robbery" and ev.stage==0 and ev.robber:out.append(ev.robber.position)
- if ev.active=="villain" and ev.villain:out.append(ev.villain.position)
+ if ev.villain and not ev.untouchable:out.append(ev.villain.position)
  if ev.gang:out+=ev.gang.targets()
  return out

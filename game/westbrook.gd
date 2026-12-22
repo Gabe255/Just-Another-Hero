@@ -192,6 +192,7 @@ func finish(block):
    detail(s*9,2.46,z,.13,4.92,.13,INK)
    detail(s*8.1,4.94,z,1.94,.14,.17,INK)
    kit.lamp(Vector3(s*8,4.28,z))
+   kit.pool(Vector3(s*7.2,0,z))
    detail(s*7.26,4.83,z,.84,.12,.41,"+fff1c5")
    detail(s*9,3.44,z+.45,.07,1.79,.82,"e64a52" if s<0 else "078996")
    detail(s*9,2.91,z+.45,.09,.18,.84,CREAM)

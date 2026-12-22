@@ -217,7 +217,7 @@ func tick(dt,enabled):
   encounter_cool=5.0
   greet_resident()
  if not enabled or city.events.active=="":return
- if assigned=="" and city.events.time>=24.0 and city.events.reported and offered_serial!=city.events.next_kind:
+ if city.events.active!="story" and assigned=="" and city.events.time>=24.0 and city.events.reported and offered_serial!=city.events.next_kind:
   offered_serial=city.events.next_kind
   if city.events.assistant_name=="":dispatch()
 

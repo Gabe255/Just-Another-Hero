@@ -175,7 +175,7 @@ func patch_up():
 
 # ---------- menus ----------
 func menu():
- game.dialog("HERO FILE",["Hero rank %d     $%d"%[1+int(game.profile.data.get("xp",0))/300,game.city.data.money]],["Powers   /   %d to spend"%points(),"Wardrobe","My comics","Photo mode","Name   /   "+game.called(),"Back to CityWatch"],func(i,_a):
+ game.dialog("HERO FILE",["#%d on The List     %d fans     Level %d     $%d"%[game.grade.place(),int(game.city.data.fans),1+int(game.profile.data.get("xp",0))/300,game.city.data.money]],["Powers   /   %d to spend"%points(),"Wardrobe","My comics","Photo mode","Name   /   "+game.called(),"Back to CityWatch"],func(i,_a):
   [powers,game.wardrobe.open.bind(true,menu),game.moments.open,game.photo.open,game.name_menu.bind(func():game.menu("phone")),game.menu.bind("phone")][i].call())
 
 func powers(branch=-1):
@@ -268,7 +268,7 @@ func help(dt):
  if friend_time>.95 and not friend.get_meta("hit"):
   friend.set_meta("hit",true)
   blast_near(12.0,4)
-  if game.city.events.active=="villain":game.city.events.damage_villain(2)
+  if game.city.events.villain and not game.city.events.untouchable:game.city.events.damage_villain(2)
   hero.fx.impact(friend.position,6.0)
   hero.shake=1.2
   game.sfx.play("boom",1.2)

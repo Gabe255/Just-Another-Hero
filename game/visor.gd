@@ -132,9 +132,9 @@ func update_state(game,objective,point,show_pin,dt):
  if battle==null or battle.info.closed:
   battle=null
   var event=game.city.events
-  if event.active=="villain" and event.villain and game.city.inside.place=="":
+  if event.villain and event.villain.visible and game.city.inside.place=="":
    boss=event.display_name().to_upper()
-   max_pips=event.VILLAINS[event.villain_name].hp
+   max_pips=event.villain_full
    pips=event.villain_hp
    var delta=event.villain.position-h.position
    if delta.length()<16 and event.clear_shot():

@@ -115,6 +115,26 @@ func lamp(p,tint="ffca86"):
  add_child(light)
  lamps.append(light)
 
+# Light on the ground under every street lamp: flat discs, cheap enough for a phone.
+var pools=[]
+var pool_mat
+func pool(p,size=5.4):pools.append(Transform3D(Basis.from_scale(Vector3(size,1,size)),Vector3(p.x,.035,p.z)))
+
+func pour():
+ var m=MultiMesh.new()
+ m.transform_format=MultiMesh.TRANSFORM_3D
+ m.mesh=PlaneMesh.new()
+ m.mesh.size=Vector2(2,2)
+ m.instance_count=pools.size()
+ for i in pools.size():m.set_instance_transform(i,pools[i])
+ var n=MultiMeshInstance3D.new()
+ n.multimesh=m
+ pool_mat=ShaderMaterial.new()
+ pool_mat.shader=preload("res://assets/art/shaders/lamp_pool.gdshader")
+ n.material_override=pool_mat
+ n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(n)
+
 func lighting(time):
  var v=(smoothstep(17.1,20.0,time)+1.0-smoothstep(5.4,7.25,time))*power
  if absf(night-v)<.004:return
@@ -122,6 +142,7 @@ func lighting(time):
  for light in lamps:
   light.visible=v>.01
   light.light_energy=v*1.24
+ if pool_mat:pool_mat.set_shader_parameter("night",night)
  for m in finishes.values():m.set_shader_parameter("night",night)
  for m in windows:m.set_shader_parameter("night",night)
 

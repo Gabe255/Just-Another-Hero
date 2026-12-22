@@ -92,9 +92,7 @@ func tick(dt):
 func light():
  var b=game.block
  var grey=Color("64718a").lerp(Color("1c2338"),b.borough.night) # slate by day, ink by night
- b.sky_mat.sky_top_color=b.sky_mat.sky_top_color.lerp(grey.darkened(.25),dark*1.5)
- b.sky_mat.sky_horizon_color=b.sky_mat.sky_horizon_color.lerp(grey,dark*1.5)
- b.sky_mat.ground_horizon_color=b.sky_mat.sky_horizon_color
+ b.paint_sky(b.sky_top.lerp(grey.darkened(.25),dark*1.5),b.sky_low.lerp(grey,dark*1.5),b.borough.night,lerpf(.42,.95,minf(1,dark*2.2)))
  b.sun.light_energy*=1.0-dark*.8
  b.env.ambient_light_energy=b.env.ambient_light_energy*(1.0-dark*.22)+flash*1.5
  b.env.fog_density=fog
