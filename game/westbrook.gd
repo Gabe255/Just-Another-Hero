@@ -120,6 +120,7 @@ func signboard(at,yaw,caption,scale_px,width=8.55):
  label.double_sided=false
 
 func frontage(s,i,z,height):
+ preload("res://block_art.gd").west(self,s,i,z,height)
  var name_id=i+(7 if s>0 else 0)
  var paint=kit.FACES[name_id]
  var gap=kit.passage(s,z)

@@ -38,6 +38,21 @@ func capture():
  if "street" in args:
   await shot("street",Vector3(3,2.2,19),Vector3(-11,4,7))
   await shot("roofs",Vector3(-5,37,32),Vector3(-16,13,1))
+ if "blocks" in args:
+  var views={
+   "west":[Vector3(3,8,17),Vector3(-12,8,10),920],
+   "service":[Vector3(-33,5.2,-15),Vector3(-25,5,-10),840],
+   "harbor":[Vector3(87,4,-16),Vector3(74,6,-22),845],
+   "evergreen":[Vector3(2.55,1.82,61.4),Vector3(5,1.4,58),880],
+   "central":[Vector3(-75,12,-36),Vector3(-61,20,-54),905],
+   "strip":[Vector3(78,4,-52),Vector3(88,7,-72),1270],
+   "bay":[Vector3(81,2.3,58),Vector3(72,2.8,65),860]}
+  for key in views:
+   if "cart" in args and key!="evergreen":continue
+   if "gable" in args and key!="bay":continue
+   var v=views[key]
+   game.block.daylight(v[2])
+   await shot(key,v[0],v[1],58)
  city.street(false)
  if "lab" in args:
   game.block.daylight(120)

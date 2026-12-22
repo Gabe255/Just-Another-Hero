@@ -182,6 +182,7 @@ func build(b):
   flatkit=preload("res://westbrook.gd").new()
   flatkit.srgb=true
   call(part)
+  preload("res://block_art.gd").district(self,part)
   var node=Node3D.new()
   node.name=part
   add_child(node)
@@ -539,6 +540,7 @@ func deck(x,y,z,w,d,color):
   detail(x-w*.24+1.22,y+1.0,z+d*.24,.06,1.8,1.0,"b8513a")
 
 func tower(x,z,w,d,h,color,style="glass"):
+ if style=="glass":preload("res://block_art.gd").facade(self,x,z,w,d,h)
  solid(x,h*.5,z,w,h,d,color)
  var top=body.get_child(-1) # stand on the roof trim, not inside it
  top.shape.size.y=h+.6
