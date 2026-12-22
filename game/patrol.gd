@@ -73,6 +73,7 @@ var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
 var earpiece=preload("res://earpiece.gd").new()
+var link=preload("res://link.gd").new()
 var story=preload("res://story_case.gd").new()
 var campaign=preload("res://campaign.gd").new()
 var scenes=preload("res://scenes.gd").new()
@@ -185,6 +186,8 @@ func _ready():
  door.setup(self)
  earpiece.game=self
  add_child(earpiece)
+ link.game=self
+ add_child(link)
  add_child(tutorial)
  add_child(sfx)
  hero.cue.connect(func(sound):
@@ -626,6 +629,7 @@ func start(origin,resume=false):
  wallet=int(incident.info.closed)
  menu("")
  earpiece.reset()
+ link.reset()
  if not resume:earpiece.say("drones")
  if not testing and not profile.data.get("tutorial_done",false):tutorial.begin()
  save()
@@ -763,6 +767,7 @@ func menu(next):
    title.text="CITYWATCH"
    options=[] if incident.info.closed else ["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Leave the story here" if city.events.active=="story" else "Report filed" if city.events.reported else "Report: "+city.events.alert_short())
+   if not hero.civilian:options.append("Call Jordan")
    options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Hero file","Westbrook News","HeroLink","Story journal","Back to patrol"]
   "city":
    options=dialog_opts
@@ -888,6 +893,7 @@ func choose():
    elif a.begins_with("Report"):
     city.events.report()
     menu("")
+   elif a=="Call Jordan":link.call_him()
    elif a.begins_with("Messages"):menu("messages")
    elif a.begins_with("Bag"):city.bag_menu()
    elif a=="Westbrook News":city.incident_archive()
@@ -1169,6 +1175,7 @@ func _physics_process(dt):
  smash.tick(dt)
  extras.tick(dt)
  earpiece.tick(dt)
+ link.tick(dt)
  var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
  if not story_used and campaign.prompt()!="" and Input.is_action_just_pressed("use"):story_used=campaign.begin()
  var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and use_city())

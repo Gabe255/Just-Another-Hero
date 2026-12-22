@@ -17,6 +17,9 @@ var goal=""
 var title=""
 var meters=""
 var clock=0.0
+var marks=[] # [screen point, name, is a crook] while Jordan scans
+var caller=Rect2() # where his picture goes while he talks
+var mood=0
 var pin=Vector2.ZERO
 var arrow=Vector2.ZERO
 var opacity=0.0
@@ -114,6 +117,14 @@ func update_state(game,objective,point,show_pin,dt):
  pips=0
  sights.clear()
  tags.clear()
+ marks.clear()
+ caller=Rect2()
+ if game.incident:
+  for m in game.link.marks():
+   if not h.camera.is_position_behind(m[0]):marks.append([h.camera.unproject_position(m[0]),m[1],m[2]])
+  if game.speech.visible and not civil and game.spoken.text.begins_with("JORDAN"):
+   caller=Rect2(game.speech.position+Vector2(-92,-30),Vector2(88,88))
+   mood=2 if hp<35 else int(fmod(clock,.34)<.17)
  power=lerpf(power,game.super_meter,1-exp(-dt*9))
  if power>99:power=100
  var crew=game.city.events.gang if game.incident else null
@@ -179,8 +190,32 @@ func draw_sights():
   if s[2]==2:
    for k in 6:draw_arc(p,25,k*TAU/6,k*TAU/6+.62,8,RED,3,true)
 
+# Jordan's window: his webcam on your visor, tied to the speech bar he is talking in.
+func draw_caller():
+ if caller.size.x<=0:return
+ var p=caller.position
+ slant(p.x-3,p.y-3,94,94,INK,8)
+ slant(p.x,p.y,88,88,ICE,8)
+ slant(p.x+3,p.y+3,82,82,BLUE,8)
+ draw_texture_rect_region(preload("res://link.gd").FACE,Rect2(p.x+6,p.y+5,76,79),Rect2(mood*200,0,200,208))
+ for i in 5: # voice meter
+  var tall=3+9*absf(sin(clock*(9+i*1.7)+i))
+  draw_rect(Rect2(p.x+9+i*5,p.y+80-tall,3,tall),ICE)
+
+func draw_marks():
+ for m in marks:
+  var c=RED if m[2] else GOLD
+  diamond(m[0],11,INK)
+  diamond(m[0],7.5,c)
+  if m[1]=="":continue
+  var w=HEAD.get_string_size(m[1],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+  slant(m[0].x-w*.5-10,m[0].y+14,w+18,22,INK,6)
+  type_line(HEAD,m[0].x-w*.5,m[0].y+30,m[1],14,Color.WHITE,220)
+
 func _draw():
  draw_sights()
+ draw_marks()
+ draw_caller()
  for t in tags:
   var w=HEAD.get_string_size(t[1].to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
   slant(t[0].x-w*.5-12,t[0].y-17,w+20,23,INK,6)

@@ -13,7 +13,7 @@ func piece(mat:String,v:Vector3,masked:bool)->String:
   return ""
  if mat in ["Ink_Suit","Milk_Paint"] and v.y>1.682 and v.y<1.708:return "FaceEyes"
  if mat in ["Lip_Skin","Ink_Suit"] and v.y>1.62 and v.y<1.64:return "FaceMouth"
- if mat=="Hair_Fabric" and v.y>1.71 and v.y<1.735 and absf(v.x)<.077 and v.z>.048:
+ if mat in ["Hair_Fabric","Brow_Fabric"] and v.y>1.71 and v.y<1.735 and absf(v.x)<.077 and v.z>.048:
   return "FaceBrowL" if v.x>0 else "FaceBrowR"
  return ""
 

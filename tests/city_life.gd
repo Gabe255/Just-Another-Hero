@@ -310,5 +310,73 @@ func run():
  if g.page!="":g.menu("")
  await until(func():return g.life.camps.size()==5 and g.life.set_up<=0)
  check(c.data.hideouts.is_empty() and g.life.camps.size()==5 and g.life.walls.is_empty() and g.life.stands==null,"a new game starts with every crew back")
+ await suit_link()
  print("City failures ",failed)
  quit(1 if failed else 0)
+
+# Jordan in the suit: the call menu, a guard lured by his own phone, crooks seen through walls, silence in issue 7.
+func suit_link():
+ ev.clear()
+ h.civilian=false
+ g.link.reset()
+ g.menu("phone")
+ check("Call Jordan" in g.options,"the phone can call Jordan while suited")
+ g.link.call_him()
+ check("Scan the area" in g.options and not "Make some noise" in g.options,"Jordan offers a scan, and no phone trick without a crew")
+ g.menu("")
+ ev.open("deal")
+ put(ev.gang.center+Vector3(0,30,0))
+ h.flying=true
+ g.link.call_him()
+ check("Make some noise" in g.options,"a sneaking hero can ask for a distraction")
+ g.link.pick("Scan the area")
+ check(g.link.marks().size()==ev.gang.standing().size(),"the scan paints the whole crew")
+ g.link.pick("Make some noise")
+ check(ev.gang.quiet and ev.gang.thugs.filter(func(t):return t.mode=="look").size()==1,"one guard walks off to answer his phone")
+ g.link.call_him()
+ check(not "Scan the area" in g.options and not "Make some noise" in g.options,"favors need a moment to recharge")
+ g.menu("")
+ ev.clear()
+ var was=c.data.story.duplicate(true)
+ c.data.story["issue"]=6
+ g.link.call_him()
+ check(g.options==["Hang up"] and not g.earpiece.say("quiet"),"the line is dead while Jordan is missing")
+ c.data.story=was
+ g.menu("")
+ # About to go down in a street fight: he calls real police, and they change the fight.
+ g.link.reset()
+ h.reset()
+ ev.open("ambush")
+ ev.reported=true
+ put(ev.gang.center+Vector3(0,.05,3))
+ await wait(3)
+ h.hp=20
+ await wait(3)
+ check(h.cover and ev.help.rig!=null and g.spoken.text.begins_with("JORDAN"),"nearly beaten: Jordan calls the police and shields the suit")
+ var facing=ev.gang.standing().size()
+ h.invulnerable=0
+ h.hit(10)
+ check(h.hp==16,"his shield takes most of a hit")
+ var came=await until(func():
+  h.invulnerable=1
+  return ev.help.stage=="scene",1200)
+ check(came and h.hp>=50 and (ev.gang==null or ev.gang.standing().size()<facing),"the police arrive, crooks quit, the hero recovers")
+ ev.clear()
+ h.reset()
+ # Same trouble, but this time you have made a friend.
+ g.link.reset()
+ c.data.hero_relationships["Overkill"]={"trust":30,"talks":2,"teamups":0,"last_day":0}
+ ev.open("ambush")
+ put(ev.gang.center+Vector3(0,.05,3))
+ await wait(3)
+ h.hp=20
+ var crowd=ev.gang.standing().size()
+ came=await until(func():
+  h.invulnerable=1
+  return c.hero_network.guest=="Overkill" and c.hero_network.guest_time>6,900)
+ check(came and g.spoken.text!="" and h.hp>=60 and (ev.gang==null or ev.gang.standing().size()<crowd),"a friend drops in and fights beside you")
+ check(ev.gang!=null and not ev.gang.standing().is_empty(),"he leaves the last one to you")
+ ev.clear()
+ came=await until(func():return c.hero_network.guest=="",900)
+ check(came and c.hero_network.partners.Overkill.state=="patrol" and c.hero_network.relationship("Overkill").teamups==1,"he goes back to his patrol and remembers the team-up")
+ h.reset()

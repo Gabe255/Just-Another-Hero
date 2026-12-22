@@ -781,6 +781,12 @@ func jordan_line():
  var idle=c[-1]
  return idle[1+randi()%(idle.size()-1)]
 
+func cover():
+ data.covered=data.day
+ data.suspicion=maxf(0.0,data.suspicion-35)
+ game.save()
+ return "Already on it. I'm posting a pic of 'us' at the arcade right when the hero was downtown. Suspicion down."
+
 func jordan_menu(line=""):
  if line=="":line=jordan_line()
  var opts=["Talk"]
@@ -792,10 +798,7 @@ func jordan_menu(line=""):
  game.dialog("JORDAN",[line,"Bond %d"%data.bond],opts,func(_i,a):
   if a=="Talk":jordan_menu()
   elif a.begins_with("Cover"):
-   data.covered=data.day
-   data.suspicion=maxf(0.0,data.suspicion-35)
-   game.save()
-   jordan_menu("Already on it. I'm posting a pic of 'us' at the arcade right when the hero was downtown. Suspicion down.")
+   jordan_menu(cover())
   elif a.begins_with("Give"):
    var id=""
    for k in ITEMS:if ITEMS[k][0]==a.trim_prefix("Give "):id=k

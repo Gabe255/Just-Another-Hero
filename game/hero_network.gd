@@ -57,6 +57,99 @@ const INVITE_LINES={
  "Overkill":"Neighborhood needs us! Team-up time!"
 }
 
+const SAVES={
+ "Daybreak":"Up you get. I've got the next one.","Echo":"Heard you were losing. Loudly.","Overkill":"HEY! THAT'S MY FRIEND!",
+ "Flashpoint":"Traffic was terrible. I'm kidding, I teleport.","Frostbite":"You owe me a race for this.","Astra":"Breathe. I have the sky, and them.",
+ "Gold Standard":"No cameras. Just thought you could use a hand.","Rubberband":"Stretch break! For me. You rest."}
+const BYES=["You good? Good. See you up there.","All yours. Finish strong.","Next one's on you."]
+var guest="" # the friend who dropped in to save you
+var guest_time=0.0
+var guest_hit=0.0
+
+# The friend who trusts you most, if you have made one and he is not the one you are fighting.
+func friend():
+ var best=""
+ for entry in ROSTER:
+  var who=entry.name
+  if not available(who) or who.replace(" ","")==city.events.villain_name or partners[who].state!="patrol":continue
+  if relationship(who).trust>=5 and (best=="" or relationship(who).trust>relationship(best).trust):best=who
+ return best
+
+func rescue(who):
+ guest=who
+ guest_time=0.0
+ guest_hit=1.4
+ var a=partners[who].actor
+ partners[who].state="saving"
+ partners[who].route=[]
+ a.set_meta("from",city.hero.position+Vector3(randf_range(-7,7),24,randf_range(-7,7)))
+ a.position=a.get_meta("from")
+ a.set_tier(0)
+ a.visual.player.play("FlyForward" if a.visual.player.has_animation("FlyForward") else "Idle",.1)
+ if who=="Flashpoint":portal(city.hero.position+Vector3(1.6,0,0))
+
+func foe():
+ var gang=city.events.gang
+ if gang and not gang.quiet and not gang.standing().is_empty():
+  var up=gang.standing().filter(func(t):return t.mode not in ["fly","held"])
+  if up.is_empty():return null
+  up.sort_custom(func(x,y):return x.n.position.distance_to(city.hero.position)<y.n.position.distance_to(city.hero.position))
+  return up[0]
+ return null
+
+# Drop in, clear the circle, trade punches for a while, leave the last one to you.
+func fight_beside(dt):
+ var a=partners[guest].actor
+ var h=city.hero
+ var was=guest_time
+ guest_time+=dt
+ a.visual.idle(dt)
+ if guest_time<.75:
+  a.position=a.get_meta("from").lerp(h.position+Vector3(1.6,0,0),pow(guest_time/.75,2))
+  a.face(h.position,dt)
+  return
+ if was<.75:
+  a.position=Vector3(h.position.x+1.6,maxf(0,h.position.y) if h.is_on_floor() else 0.0,h.position.z)
+  h.hp=maxi(h.hp,60)
+  h.shake=.9
+  h.fx.impact(a.position+Vector3.UP*.4,2.4)
+  city.game.sfx.play("boom")
+  if city.events.gang and not city.events.gang.quiet:city.events.gang.area(a.position,6.0,3)
+  if city.events.villain and city.events.villain.visible and city.events.villain_mode!="down":city.events.villain_down(4.0)
+  a.say(SAVES[guest],3.5)
+  a.visual.player.play("Idle",.2)
+ var over=city.events.active=="" or guest_time>16.0
+ if guest_time>2.0 and over:
+  if not a.has_meta("bye"):
+   a.set_meta("bye",guest_time)
+   a.say(BYES[randi()%BYES.size()],3)
+   var clip="FlyForward" if a.visual.player.has_animation("FlyForward") else "Idle"
+   a.visual.player.play(clip,.3)
+  a.position+=Vector3(0,16,-9)*dt*clampf(guest_time-a.get_meta("bye"),0,1)
+  if guest_time-a.get_meta("bye")>2.4:
+   a.remove_meta("bye")
+   var entry=ROSTER.filter(func(e):return e.name==guest)[0]
+   record_teamup(guest)
+   a.position=city.DISTRICT_ROUTES[int(entry.district_route)][2]+Vector3.UP*float(entry.height) if entry.has("district_route") else Vector3(entry.lane,entry.height,entry.start)
+   patrol_route(entry,partners[guest])
+   guest=""
+   city.game.save()
+  return
+ guest_hit-=dt
+ var t=foe()
+ if t==null or city.events.gang.standing().size()<2:return
+ a.face(t.n.position,dt)
+ var gap=t.n.position-a.position
+ gap.y=0
+ if gap.length()>1.5:a.position+=gap.normalized()*minf(7.0*dt,gap.length()-1.4)
+ elif guest_hit<=0:
+  guest_hit=1.5
+  a.visual.player.play("Punch" if a.visual.player.has_animation("Punch") else "Blast",.08)
+  a.visual.player.queue("Idle")
+  h.fx.impact(t.n.position+Vector3.UP,1.0)
+  city.game.sfx.play("hit")
+  city.events.gang.hurt(t,3,gap.normalized() if gap.length()>.05 else Vector3.RIGHT,true)
+
 func setup(c):
  city=c
  for i in ROSTER.size():
@@ -102,6 +195,8 @@ func patrol_route(entry,p):
  p.serial=-1
 
 func reset_dispatch():
+ if guest!="":partners[guest].actor.remove_meta("bye") # patrol_route below sends him home
+ guest=""
  invitation={}
  assigned=""
  assigned_kind=""
@@ -168,9 +263,11 @@ func tick(dt,enabled):
  if not invitation.is_empty() and (city.events.active=="" or city.events.next_kind!=int(invitation.get("serial",-1))):
   invitation={}
  if not visible:return
+ if guest!="":fight_beside(dt)
  if enabled:offer_invitation()
  for entry in ROSTER:
   var p=partners[entry.name]
+  if p.state=="saving":continue
   if p.state=="assisting" and (city.events.active=="" or city.events.next_kind!=p.serial):
    patrol_route(entry,p)
   # While the tutorial/interior gates dispatch, independent patrols remain active outdoors.

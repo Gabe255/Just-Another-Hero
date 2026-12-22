@@ -150,9 +150,10 @@ func reset():
 func ray(a,b):
  return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1,[get_rid()]))
 
+var cover=false # Jordan has rerouted the suit into its shield until the police get here
 func hit(damage):
  if invulnerable>0 or guard or not act.is_empty(): return
- hp-=roundi(damage*hardness)
+ hp-=roundi(damage*hardness*(.4 if cover else 1.0))
  hurt=.34
  controls.vibrate()
  invulnerable=0.55

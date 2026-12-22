@@ -4,9 +4,9 @@ extends Node3D
 const NPC=preload("res://npc.gd")
 const KINDS={
  "brawler":{"hp":6,"size":1.0,"model":"RobberOlive","reach":1.5,"wind":.55,"hurt":11,"clip":"Punch"},
- "kicker":{"hp":6,"size":.97,"model":"RobberTrack","reach":1.7,"wind":.5,"hurt":11,"clip":"Kick"},
+ "kicker":{"hp":6,"size":.97,"model":"RobberPunk","reach":1.7,"wind":.5,"hurt":11,"clip":"Kick"},
  # Too heavy to interrupt with light hits. Finishers, counters and thrown friends still floor him.
- "bruiser":{"hp":11,"size":1.17,"model":"RobberBomber","reach":1.7,"wind":.75,"hurt":14,"clip":"Punch"},
+ "bruiser":{"hp":11,"size":1.12,"model":"RobberHeavy","reach":1.7,"wind":.75,"hurt":14,"clip":"Punch"},
  "shooter":{"hp":4,"size":.98,"model":"RobberTrack","reach":9.0,"wind":.9,"hurt":9,"clip":"Shoot"},
  # Turns away everything from the front until something heavy breaks his guard.
  "shield":{"hp":6,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
@@ -15,12 +15,12 @@ const KINDS={
  "wall":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.1,"hurt":9,"clip":"Shoot"},
  "jet":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
  # Runs a hideout. Never turns his back while his crew is still standing.
- "boss":{"hp":20,"size":1.24,"model":"RobberBomber","reach":1.9,"wind":.62,"hurt":16,"clip":"Kick"},
+ "boss":{"hp":20,"size":1.18,"model":"RobberBoss","reach":1.9,"wind":.62,"hurt":16,"clip":"Kick"},
  "nemesis":{"hp":12,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
 # One colour per crew, one silhouette per job, so you can read a fight from across the street. % is the crew colour.
 const CREWS=["d8434a","9a4fd0","f08a2c","b8cc3a"]
-const GEAR={"brawler":"Beanie:% Bandana:%","kicker":"HairCrest:% -Pack -Hood","bruiser":"Sweatband:% Beard:2b1a12 -Pack -Hood","shooter":"CapBack:% Shades -Pack",
- "shield":"HardHat:% VestSafety:%","wall":"Beanie:% Shades -Pack","jet":"Headphones:% Shades","boss":"SunHat:1c1c28 Shades Coat:% Tie:1c1c28 -Pack -Hood -String","nemesis":"HairCrest:% Shades Scarf:% -Pack"}
+const GEAR={"brawler":"Beanie:% Bandana:%","kicker":"HairCrest:%","bruiser":"Shades","shooter":"CapBack:% Shades -Pack",
+ "shield":"HardHat:% VestSafety:%","wall":"Beanie:% Shades -Pack","jet":"Headphones:% Shades","boss":"SunHat:1c1c28 Shades","nemesis":"HairCrest:% Shades Scarf:% -Pack"}
 const JACKET={"RobberOlive":"5d6232","RobberTrack":"1a2751","RobberBomber":"6b1721"}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
@@ -55,7 +55,7 @@ func setup(e,at,roster,beats=[]):
   var n=NPC.new()
   add_child(n)
   n.setup(700+i,"Thug",1,"res://assets/street_npcs/%s.glb"%k.model)
-  n.scale=Vector3(k.size*(1.12 if roster[i]=="bruiser" else 1.0),k.size,k.size*(1.12 if roster[i]=="bruiser" else 1.0))
+  n.scale=Vector3.ONE*k.size
   n.said.connect(events.city.speak)
   n.position=at+Vector3(cos(i*TAU/roster.size()),0,sin(i*TAU/roster.size()))*2.2
   if roster[i] in GUNS:n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
@@ -83,8 +83,10 @@ func setup(e,at,roster,beats=[]):
 # Shield and jetpack are built from the same boxes as the street, so they match it.
 func dress(n,kind):
  var tone=CREWS[posmod(int(center.x/37)+int(center.z/41)*3,CREWS.size())]
- var jacket=tone if kind=="boss" else JACKET[KINDS[kind].model]
- if kind=="boss":n.tint({"Denim_Fabric":tone,"Navy_Fabric":tone})
+ var jacket=JACKET.get(KINDS[kind].model,tone)
+ var dark=Color(tone).darkened(.3).to_html(false)
+ if kind=="boss":n.tint({"Denim_Fabric":tone,"Cloth_Fabric":tone,"Fold_Fabric":dark,"Crew_Fabric":"ffd23c"})
+ if kind in ["kicker","bruiser"]:n.tint({"Navy_Fabric":tone,"Crew_Fabric":tone} if kind=="kicker" else {"Crew_Fabric":tone})
  n.wear(GEAR[kind].replace("%",tone)+(" Back:"+jacket if "-Pack" in GEAR[kind] else ""))
  var b=events.city.block
  if kind=="shield":
@@ -97,8 +99,10 @@ func dress(n,kind):
   b.box(plate,Vector3(0,.42,-.03),Vector3(.5,.2,.03),"9fc6e2")
   for x in [-.4,.4]:b.box(plate,Vector3(x,0,-.02),Vector3(.06,1.28,.07),"14182a")
  if kind=="wall": # glowing soles and a bright pack, or he vanishes against the bricks
-  for q in [[Vector3(.12,.05,-.05),Vector3(.17,.1,.36)],[Vector3(-.12,.05,-.05),Vector3(.17,.1,.36)],[Vector3(0,1.2,.2),Vector3(.36,.42,.16)]]:
-   b.box(n,q[0],q[1],"ff8a3d").material_override=events.city.game.smash.paint("ff8a3d",true)
+  for q in [["BootL",Vector3.ZERO,Vector3(.19,.09,.38)],["BootR",Vector3.ZERO,Vector3(.19,.09,.38)],["Pack",Vector3(0,1.2,.2),Vector3(.36,.42,.16)]]:
+   var lit=b.box(n,q[1],q[2],"ff8a3d")
+   lit.name=q[0]
+   lit.material_override=events.city.game.smash.paint("ff8a3d",true)
  if kind=="jet":
   var pack=Node3D.new()
   n.add_child(pack)
@@ -210,7 +214,6 @@ func tick(dt):
      play(t,"Aim" if t.kind in GUNS else "Idle")
    "wind":
     t.n.face(hero.position,dt*(1.0 if t.t>.15 else 0.0))
-    if not t.kind in GUNS:t.n.visual.bend("Spine",-.22*(1-t.t/t.k.wind)) # visibly loads back
     if t.t<=0:strike(t)
    "swing","stagger":
     slide(t,dt)
@@ -222,7 +225,9 @@ func tick(dt):
      t.n.rotation.x=0
      t.n.position.y=0
      t.mode="circle"
- for t in thugs:if t.kind=="wall" and t.mode!="fly" and t.hp>0:cling(t)
+ for t in thugs:
+  if t.kind=="wall" and t.mode!="fly" and t.hp>0:cling(t)
+  stance(t,hunting,dt)
  # Nobody stands inside anybody else.
  for i in thugs.size():
   for j in i:
@@ -234,6 +239,44 @@ func tick(dt):
    if d.length()<.9 and d.length()>.01:
     a.n.position+=d.normalized()*(.9-d.length())*.5
     b.n.position-=d.normalized()*(.9-d.length())*.5
+
+# How each kind squares up: [arm raise L, R, elbow L, R, elbows out, lean, crouch, bounce]
+const STANCE={
+ "brawler":[-.92,-.5,-1.65,-2.1,-.42,.16,.42,.5],   # boxer
+ "kicker":[-.62,-.15,-1.15,-1.7,-.16,-.04,.3,1.0],      # light on his feet, hands low
+ "bruiser":[-.72,-.72,-.8,-.8,.3,.34,.55,.18],     # wrestler, arms wide
+ "shield":[-.8,-.1,-1.3,-1.5,-.3,.26,.5,.15],      # tucked in behind the plate
+ "boss":[-.12,-.42,-1.5,-1.75,-.2,-.06,.2,.12],       # not worried about you
+ "nemesis":[-1.15,-.62,-1.05,-2.0,-.4,.1,.4,.8]}
+func stance(t,hunting,dt):
+ var pose=STANCE.get(t.kind,[])
+ if pose.is_empty() or not t.n.visual or t.hp<=0:return
+ var on=hunting and t.mode in ["circle","close","wind"]
+ t["up"]=move_toward(t.get("up",0.0),1.0 if on else 0.0,dt*(5.0 if on else 9.0))
+ var w=smoothstep(0,1,t.up)
+ if w<=0:return
+ var v=t.n.visual
+ var still=v.player.current_animation=="Idle"
+ var beat=sin(hero.clock*(5.2 if pose[7]>.3 else 2.4)+t.slot*3)
+ var load=1.0-clampf(t.t/t.k.wind,0,1) if t.mode=="wind" else 0.0 # winding up: the back hand loads
+ var set_bone=func(bone,x,z=0.0,yaw=0.0):
+  var was=v.rig.get_bone_pose_rotation(v.ids[bone])
+  v.bend(bone,x,z,yaw)
+  v.rig.set_bone_pose_rotation(v.ids[bone],was.slerp(v.rig.get_bone_pose_rotation(v.ids[bone]),w))
+ for k in 2:
+  var s=[".L",".R"][k]
+  var side=[1,-1][k]
+  set_bone.call("UpperArm"+s,pose[k]+.07*beat*pose[7]+(1.0*load if k==1 else -.15*load),side*pose[4])
+  set_bone.call("ForeArm"+s,pose[k+2]+.05*beat)
+  if still:
+   var sink=pose[6]*(1+.16*beat*pose[7])
+   set_bone.call("UpLeg"+s,-sink*[1.25,.35][k],side*.12)
+   set_bone.call("Leg"+s,sink*[1.45,1.3][k])
+   set_bone.call("Foot"+s,-sink*[.2,.95][k])
+ set_bone.call("Spine",pose[5]*.6+.2*load,0,-.22*(1+load))
+ set_bone.call("Head",-pose[5]*.5,0,.22*(1+load))
+ var low=t.get_or_add("stand",v.model.position.y)
+ v.model.position.y=lerpf(v.model.position.y,low-(w*(1-cos(pose[6]))*.8 if still else 0.0),1-exp(-dt*14))
 
 func walk(t,goal,pace,dt):
  var d=goal-t.n.position
@@ -441,6 +484,20 @@ func noise(at):
  investigate(best,at)
  best.n.say(["What was that?","Did you hear that?","If that's another raccoon...","Hello? Boss?"][randi()%4],2.4)
 
+# Jordan calls the phone of the guard nearest the hero: he wanders off to answer it, back turned.
+func ring():
+ if not quiet:return
+ var up=standing().filter(func(t):return t.mode in ["guard","look"])
+ if up.is_empty():return
+ up.sort_custom(func(a,b):return a.n.position.distance_to(hero.position)<b.n.position.distance_to(hero.position))
+ var t=up[0]
+ var away=t.n.position-hero.position
+ away.y=0
+ t.eye=0.0
+ investigate(t,t.n.position+(away.normalized() if away.length()>.2 else Vector3.RIGHT)*8)
+ events.city.game.sfx.play("alert",1.9,-2)
+ t.n.say(["Hold on, I gotta take this.","Mom? I'm at WORK.","Who has this number?"][randi()%3],3)
+
 func investigate(t,at):
  t.mode="look"
  t.goal=Vector3(at.x,0,at.z)
@@ -603,6 +660,7 @@ func cling(t):
  to=to.normalized() if to.length()>.3 else Vector3.DOWN
  t.n.position=t.perch.position
  t.n.basis=Basis(to.cross(up),up,-to).scaled(Vector3.ONE*t.k.size)
+ for s in ["L","R"]:t.n.get_node("Boot"+s).position=t.n.to_local(t.n.visual.joint("Foot."+s))*Vector3(1,0,1)+Vector3(0,.03,-.07)
 
 func hover(t,dt):
  var want=clampf(hero.position.y+3.2,4.4,40.0)

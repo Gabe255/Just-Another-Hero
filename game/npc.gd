@@ -7,9 +7,13 @@ const SKIN=["6a4430","8d5a3b","c68a5e","e8b48c","543628","b07450","f0c6a4"]
 const HAIR=["120c0a","2b1a12","5a3a1e","b88a4a","1a1a22","7a2e1e"]
 const TOPS=["c94f4f","e0a33a","3f8f6f","5b6cc9","2c2f3a","d9d3c4","8a4fa8","2f7fa3","ef7b45"]
 const PANTS=["2a2f45","4a4f5a","1f2433","6b5a44","38425e","2b2b2b"]
-const STREET_MODELS=["RobberOlive","RobberBomber","RobberTrack"]
+const STREET_MODELS=["RobberOlive","RobberBomber","RobberTrack","RobberPunk"]
 # Crowd models.
-const PEOPLE=["PedCommuter","PedElder","PedJogger","PedStudent","PedKid","PedStudent"]
+const PEOPLE=["PedSuit","PedStudent","PedDress","PedCommuter","PedKid","PedPuffer","PedSport","PedCrop","PedElder","PedOveralls","PedTourist","PedJogger"]
+# Bodies whose clothes have their own cut (blender/supporting/outfits.py): no backpack to hide, no coat to add on top.
+const TAILORED=["PedSuit","PedDress","PedPuffer","PedSport","PedOveralls","PedCrop","PedTourist"]
+# Named people who dress for themselves.
+const BODY={"Jordan":"PedJordan","Dre":"PedSport","Nico":"PedSport","Juno":"PedCrop","Bex":"PedCrop","Gus":"PedOveralls","Dock worker":"PedOveralls","Rocco":"PedSuit","Walt":"PedTourist","Fan one":"PedDress"}
 static func crowd_asset(seed_id:int)->String:
  var pick=PEOPLE[posmod(seed_id*7+3,PEOPLE.size())]
  return "res://assets/street_npcs/%s.glb"%pick
@@ -32,10 +36,10 @@ const NAMED={
  "Night guard":"CapPolice VestSafety:ffd23c -Pack -Hood",
  "Reporter":"HairBob:7a2e1e Coat:d8434a Tie:22407c -Pack -Hood -String",
  "Mika":"BallCap:ff4f6d HairPony:2b1a12 Apron:f4e4c1 -Pack -Hood -String",
- "Walt":"SunHat:8a6a44 Beard:cfd2da -Pack",
+ "Walt":"SunHat:8a6a44 Beard:cfd2da",
  "Remy":"HairLocs:2b1a12 Shades Scarf:d8434a -Pack -Hood -String",
  "Abel":"SunHat:d9c9a0 Glasses -Pack -Hood -String",
- "Rocco":"HairShort:cfd2da Beard:cfd2da Tie:8c1a34 -Pack -Hood -String",
+ "Rocco":"HairShort:cfd2da Beard:cfd2da",
  "Juno":"HairPuffs:1a1a22 Sweatband:ff4fae -Pack -Hood",
  "Tavi":"CapBack:45e0ff Shades -Pack -Hood",
  "Bex":"HairPony:ff4fae Headphones:ffd23c -Pack -Hood",
@@ -47,7 +51,7 @@ const NAMED={
  "Nico":"HairCrest:2b1a12 -Pack -Hood -String",
  "Big Sal":"BallCap:d8434a Beard:2b1a12 Apron:fbf4e2 -Pack -Hood -String",
  "Yogi":"HairBun:5a3a1e Sweatband:2ba7a5 -Pack -Hood -String",
- "Fan one":"HairPony:b88a4a Skirt:ef7fa8 -Pack","Fan two":"CapBack:3c8fff Glasses -Pack"}
+ "Fan one":"HairPony:b88a4a","Fan two":"CapBack:3c8fff Glasses -Pack"}
 const JOBS={2:"HairBun:2b1a12 MedicBag -Pack -Hood -String",3:"CapPolice VestPolice -Pack -Hood -String",4:"HelmetFire:e0392f VestSafety:c99a3a -Pack -Hood -String"}
 static var parts={}
 static var cloth={}
@@ -89,7 +93,8 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  if asset_path=="" and look==1:
   asset_path="res://assets/street_npcs/%s.glb"%STREET_MODELS[posmod(seed_id,STREET_MODELS.size())]
  var outfit=str(NAMED.get(name_id.capitalize() if name_id==name_id.to_upper() else name_id,JOBS.get(look,"")))
- var own=asset_path=="" and look!=0 # only Jordan borrows your body
+ if BODY.has(name_id):asset_path="res://assets/street_npcs/%s.glb"%BODY[name_id]
+ var own=asset_path==""
  if own:asset_path="res://assets/street_npcs/%s.glb"%("PedStudent" if "Cap" in outfit or "H" in outfit and ("Hat" in outfit or "Helmet" in outfit) or "Beanie" in outfit else "PedCommuter")
  var custom=visual.equip_npc(asset_path)
  if not custom:visual.equip(AVATAR.CIVILIAN)
@@ -103,7 +108,12 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  var skin=Color(SKIN[r.randi()%SKIN.size()])
  colors.merge({"Skin_Skin":skin.to_html(false),"Skin2_Skin":skin.darkened(.18).to_html(false),"Lip_Skin":skin.lerp(Color("8a2f3a"),.35).darkened(.12).to_html(false)})
  if look>=0:colors=look_for(look)
- if look!=1 and "Ped" in asset_path and not child:
+ var cut=asset_path.get_file().get_basename() in TAILORED
+ if id=="Jordan":pass # his fit is his own, never recolored
+ elif cut:
+  if outfit=="":outfit=groom(r,asset_path)
+  tint(tailor(r,asset_path.get_file().get_basename(),colors))
+ elif look!=1 and "Ped" in asset_path and not child:
   if outfit=="" and "/Ped" in asset_path:outfit=pick_outfit(r,asset_path)
   if "Coat:" in outfit: # one garment: sleeves and collar match the skirt of the coat
    colors.Denim_Fabric=outfit.get_slice("Coat:",1).get_slice(" ",0)
@@ -113,10 +123,10 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
   tint(colors)
  elif not custom:tint(colors)
  visual.scale=Vector3.ONE*r.randf_range(.92,1.05)
- if look==-1:visual.scale*=Vector3(r.randf_range(.88,1.03),1,r.randf_range(.9,1.03))
+ if look==-1 and not cut:visual.scale*=Vector3(r.randf_range(.88,1.03),1,r.randf_range(.9,1.03))
  if outfit=="" and child:outfit=pick_outfit(r,asset_path)
  if outfit!="":
-  if "-Pack" in outfit and "Vest" not in outfit and look!=1:outfit+=" Back:"+str(colors.Denim_Fabric)
+  if "-Pack" in outfit and "Vest" not in outfit and look!=1 and not cut:outfit+=" Back:"+str(colors.Denim_Fabric)
   if look>1 or "Coat" in outfit or "Apron" in outfit or r.randf()<.6:outfit+=" -Rip"
   wear(outfit,colors.get("Hair_Fabric","2b1a12"))
  phase=r.randf()
@@ -153,6 +163,46 @@ func pick_outfit(r,asset):
  elif kit<.54:on.append("Scarf:"+tone.call()+" -Pack -Hood")
  elif kit<.64:on.append("Tote:"+tone.call()+" -Pack")
  elif kit<.84:on.append("-Pack"+(" -Hood -String" if r.randf()<.5 else ""))
+ return " ".join(on)
+
+# Clothes that were cut together get colored together: a suit is one cloth, a dress has one trim.
+func tailor(r,body,c):
+ var any=func(list):return list[r.randi()%list.size()]
+ var main=Color(c.Denim_Fabric)
+ var set={"Fold_Fabric":Color(c.Cloth_Fabric).darkened(.24).to_html(false)}
+ match body:
+  "PedSuit":
+   main=Color(any.call(["33415f","2b2d38","6b5a44","5a6470","4a2f3a","2f4a44","b9a88a"]))
+   set={"Cloth_Fabric":main.darkened(.08).to_html(false),"Fold_Fabric":main.darkened(.34).to_html(false),"Navy_Fabric":main.darkened(.22).to_html(false),
+    "Indigo_Fabric":any.call(["f2f0ea","f2f0ea","cfe0f2","f2d9d3"]),"Crew_Fabric":any.call(["c9493f","e0a33a","2f7fa3","3f8f6f","1f2433"]),"Shoe_Fabric":any.call(["3a2219","17141a"])}
+  "PedDress":
+   main=Color(any.call(["e0564c","e0a33a","3f8f6f","5b6cc9","8a4fa8","ef7fa8","2ba7a5","f2e6c8"]))
+   set={"Cloth_Fabric":main.to_html(false),"Indigo_Fabric":main.to_html(false),"Fold_Fabric":main.darkened(.2).to_html(false)}
+   set["Navy_Fabric"]="fbf4e2" if main.get_luminance()<.72 else "c9493f"
+   set["Shoe_Fabric"]=set.Navy_Fabric
+  "PedPuffer":set.merge({"Navy_Fabric":main.darkened(.55).to_html(false),"Shoe_Fabric":any.call(["6b4a2c","2b2b33"])})
+  "PedSport":set.merge({"Navy_Fabric":"ffffff" if main.get_luminance()<.6 else "1f2433","Shoe_Fabric":any.call(["d8434a","f4f4f8","ffd23c"])})
+  "PedOveralls":
+   main=Color(any.call(["e6c04a","c9493f","f2f0ea","3f8f6f","ef7b45"]))
+   var denim=Color(any.call(["3d5a86","3d5a86","2f3f5c","7a5a3c"]))
+   set={"Cloth_Fabric":denim.to_html(false),"Fold_Fabric":denim.darkened(.24).to_html(false),"Navy_Fabric":main.darkened(.18).to_html(false)}
+  "PedCrop":set.merge({"Cloth_Fabric":any.call(["5d7fb0","2f3f5c","e8e4d8","1f2433"]),"Navy_Fabric":"f4e4c1","Indigo_Fabric":any.call(["1c1c22","f2f0ea"])},true)
+  "PedTourist":set.merge({"Cloth_Fabric":any.call(["d9c7a0","e8e4d8","5a6470"]),"Navy_Fabric":"ffd23c","Indigo_Fabric":"fbf4e2"},true)
+ if body in ["PedCrop","PedTourist"]:set["Fold_Fabric"]=Color(set.Cloth_Fabric).darkened(.2).to_html(false)
+ set.merge({"Denim_Fabric":main.to_html(false),"Hair_Fabric":c.Hair_Fabric,"Brow_Fabric":c.Hair_Fabric,"Skin_Skin":c.Skin_Skin,"Skin2_Skin":c.Skin2_Skin,"Lip_Skin":c.Lip_Skin})
+ return set
+
+func groom(r,asset):
+ var any=func(list):return list[r.randi()%list.size()]
+ var on=[]
+ if "Dress" in asset or "Crop" in asset:on.append(any.call(["HairLong","HairBun","HairPony","HairAfro","HairBob","HairLocs","HairBraids","HairPuffs"]))
+ elif "Puffer" in asset and r.randf()<.5:on.append(any.call(["Beanie:","BeaniePom:"])+any.call(TOPS))
+ elif "Tourist" in asset and r.randf()<.5:on.append("SunHat:d9c9a0")
+ elif r.randf()<.75:on.append(any.call(["HairAfro","HairLocs","HairCrest","HairBraids","HairPony"]))
+ if r.randf()<.22:on.append("Glasses")
+ elif "Tourist" in asset or r.randf()<.12:on.append("Shades")
+ if "Dress" not in asset and "Crop" not in asset and r.randf()<.22:on.append("Beard")
+ if "Sport" in asset and r.randf()<.5:on.append("Sweatband:"+any.call(TOPS))
  return " ".join(on)
 
 func wear(list,hair="2b1a12"):

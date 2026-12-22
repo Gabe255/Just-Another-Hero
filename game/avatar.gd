@@ -199,10 +199,12 @@ func update_face(dt):
  var arch=voice*(.55+.45*sin(face_clock*6))
  for key in ["FaceBrowL","FaceBrowR"]:
   var side=1 if key=="FaceBrowL" else -1
+  if not ids.has(key):continue # under a hat, bandana or beard
   var i=ids[key]
   var lift=arch*(.009 if side>0 else .003)+expression*.004
   rig.set_bone_pose_position(i,rig.get_bone_rest(i).origin+Vector3.UP*lift)
   rig.set_bone_pose_rotation(i,Quaternion(Vector3.BACK,-side*(.16*arch+.1*expression)))
+ if not ids.has("FaceMouth"):return
  var mouth=ids.FaceMouth
  rig.set_bone_pose_scale(mouth,Vector3(1.0-.22*syllable,1+1.24*syllable,1))
  rig.set_bone_pose_position(mouth,rig.get_bone_rest(mouth).origin+Vector3.DOWN*.002*syllable)

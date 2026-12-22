@@ -2,7 +2,7 @@ extends Node
 ## The voice in the hero's ear: Jordan, for both heroes. Lines are tied to what is happening, never random filler.
 const LINES={
  "Jordan":{
-  "drones":["Drones are robbing the courier! Get over there and smash them!","More of those drones, right on Loop Street. I have you on three traffic cams."],
+  "drones":["Suit link's live! I see what you see. Right now that's drones robbing a courier. Go smash them!","More of those drones, right on Loop Street. I have you on three traffic cams."],
   "robbery":["Sunrise is getting robbed! That's Mr. Okafor. Go, go!"],
   "ambush":["Gang on Loop Street, all of them on one delivery rider. Keep moving, don't let them circle you.","Another crew. Knock one into the others, trust me."],
   "rescue":["Window washer, hanging off Loop Street by one strap. Please hurry."],
@@ -44,7 +44,7 @@ var was_active=""
 var was_mode="ready"
 
 func say(cue,rank=2):
- if rest.get(cue,0.0)>0:return false
+ if rest.get(cue,0.0)>0 or game.link.dead():return false
  var set=LINES.Jordan[cue]
  var key=cue
  var i=int(turn.get(key,0))

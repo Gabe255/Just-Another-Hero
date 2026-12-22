@@ -2,7 +2,7 @@ extends Node3D
 ## 911 for Westbrook. Someone who can really see the trouble phones it in, then police, medics or the fire
 ## engine drive to the scene, take a little weight off the hero, and leave when it is over.
 const NPC=preload("res://npc.gd")
-const UNIT={"robbery":"Police","ambush":"Police","deal":"Police","villain":"Police","chase":"Police","train":"Police","rescue":"FireTruck","fire":"FireTruck","copter":"Ambulance","parade":"Police","standoff":"Police","blackout":"FireTruck","fine":"Police"}
+const UNIT={"sos":"Police","robbery":"Police","ambush":"Police","deal":"Police","villain":"Police","chase":"Police","train":"Police","rescue":"FireTruck","fire":"FireTruck","copter":"Ambulance","parade":"Police","standoff":"Police","blackout":"FireTruck","fine":"Police"}
 const WHO={"Police":"Police are","FireTruck":"The fire engine is","Ambulance":"An ambulance is"}
 const CALLS={
  "robbery":["Yes, hello, he just robbed the Sunrise store! He's RUNNING!"],
@@ -39,6 +39,7 @@ var lens=[]
 var siren
 var hose
 var shift=0.0
+var sos=false # Jordan called them for the hero, not for the crime
 
 func setup(e):events=e
 
@@ -62,6 +63,7 @@ func clear():
   rig.queue_free()
  rig=null
  stage=""
+ sos=false
 
 func tick(dt):
  watch(dt)
@@ -130,6 +132,24 @@ func route(at):
  var side=Vector3(-d.z,0,d.x)*3.1
  var run=minf(80.0,(spot-r[2]) if d==axis else (r[3]-spot))
  return [best[0]-d*7+side,d,best[0]-d*run+side]
+
+# The hero is going down. Whoever is on the way, or already here, comes for him.
+func backup():
+ if stage=="scene":
+  rally()
+  return
+ dispatch("sos",events.city.hero.position)
+ kind=events.active
+ sos=true
+
+# Two crooks quit, the rest flinch, a villain loses his footing, and the hero gets his breath back.
+func rally():
+ var h=events.city.hero
+ h.hp=maxi(h.hp,50)
+ if events.villain and events.villain_mode!="down" and events.villain.visible:events.villain_down(3.0)
+ if events.gang:
+  for i in 2:if events.gang:events.gang.give_up()
+ if not crew.is_empty():crew[0].say(["Westbrook PD! Get away from the hero!","We got you! Stay behind the car!"][randi()%2],3)
 
 func dispatch(what,at=null):
  if not UNIT.has(what):return
@@ -233,6 +253,9 @@ func arrive():
   n.focus=at if at!=null else rig.position+way*20
   crew.append(n)
  crew[0].say(ARRIVE[unit][randi()%ARRIVE[unit].size()],3)
+ if sos:
+  rally()
+  return
  match kind:
   "ambush","deal","parade":if events.gang:events.gang.give_up()
   "robbery":

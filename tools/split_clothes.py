@@ -71,14 +71,19 @@ def weld(j, b):
     j["bufferViews"] = views; j["accessors"] = accs
     return nb, table
 
+# Tailored bodies (blender/supporting/outfits.py, robber_heavy.py) have no backpack or hood to look for.
+OLD = ("PedCommuter", "PedElder", "PedJogger", "PedKid", "PedStudent", "RobberBomber", "RobberOlive", "RobberTrack")
+TABLE = "game/assets/street_npcs/people.gd"
 people = {}
+for line in open(TABLE).read().splitlines(): # people welded on an earlier run keep their row
+    if line.startswith(' "'): people[line.split('"')[1]] = json.loads(line.split(":", 1)[1].rstrip(",}"))
 for f in sorted(glob.glob("game/assets/street_npcs/Ped*.glb") + glob.glob("game/assets/street_npcs/Robber*.glb")):
     d = open(f, "rb").read()
     n = struct.unpack("<I", d[12:16])[0]
     j = json.loads(d[20:20 + n]); b = bytearray(d[28 + n:])
     names = [m["name"] for m in j["materials"]]
     if names == ["Welded_NoInk"]: print(f, "already welded"); continue
-    assert "Pack_Fabric" in names or len(j["meshes"]) == 1
+    assert f.split("/")[-1][:-4] not in OLD or "Pack_Fabric" in names or len(j["meshes"]) == 1
     skin = [p for m in j["meshes"] for p in m["primitives"] if names[p["material"]] == "Skin_Skin"]
     k = 1.82 / max(read(j, b, p["attributes"]["POSITION"])[:, 1].max() for p in skin)
     got = {}
@@ -90,7 +95,7 @@ for f in sorted(glob.glob("game/assets/street_npcs/Ped*.glb") + glob.glob("game/
             for c in np.unique(part):
                 q = pos[tri[part == c].ravel()] * k
                 g = garment(name, q.min(0), q.max(0))
-                if g: out.setdefault(g, []).append(part == c); keep &= part != c
+                if g and f.split("/")[-1][:-4] in OLD: out.setdefault(g, []).append(part == c); keep &= part != c
             def put(faces):
                 while len(b) % 4: b.append(0)
                 data = tri[faces].astype(raw.dtype).tobytes()
@@ -111,6 +116,5 @@ for f in sorted(glob.glob("game/assets/street_npcs/Ped*.glb") + glob.glob("game/
     open(f, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(s) + len(b)) + struct.pack("<I4s", len(s), b"JSON") + s + struct.pack("<I4s", len(b), b"BIN\0") + b)
     print(f.split("/")[-1], round(k, 3), got)
 
-if people:
-    rows = ",\n".join(' "%s":%s' % (k, json.dumps(v, separators=(",", ":"))) for k, v in people.items())
-    open("game/assets/street_npcs/people.gd", "w").write("extends RefCounted\n# Written by tools/split_clothes.py: garment, colour, finish (.6 metal, .8 skin and paint, 1 cloth), in palette order.\nconst TABLE={\n" + rows + "}\n")
+rows = ",\n".join(' "%s":%s' % (k, json.dumps(v, separators=(",", ":"))) for k, v in people.items())
+open(TABLE, "w").write("extends RefCounted\n# Written by tools/split_clothes.py: garment, colour, finish (.6 metal, .8 skin and paint, 1 cloth), in palette order.\nconst TABLE={\n" + rows + "}\n")
