@@ -61,6 +61,11 @@ func _post_import(scene):
   var bones:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
   var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
   var stride=bones.size()/xyz.size()
+  # Welded street bodies: one surface, UV.x tells which garment (tools/split_clothes.py).
+  var garments=preload("res://assets/street_npcs/people.gd").TABLE.get(get_source_file().get_file().get_basename(),[]) if original.get_surface_count()==1 else []
+  var uv=arrays[Mesh.ARRAY_TEX_UV]
+  var places=[]
+  for j in xyz.size():places.append(Vector4(xyz[j].x,xyz[j].y,xyz[j].z,int(uv[j].x*32) if garments else 0))
   var features=[]
   features.resize(xyz.size())
   features.fill("")
@@ -68,9 +73,9 @@ func _post_import(scene):
    if bones[j*stride]!=head_slot or weights[j*stride]<.999:continue
    var v=xyz[j]
    v.y/=height_scale
-   features[j]=piece(material.resource_name,v,masked)
+   features[j]=piece(garments[int(uv[j].x*32)][0] if garments else material.resource_name,v,masked)
   if features.count("")!=features.size():
-   complete_features(features,xyz,arrays[Mesh.ARRAY_INDEX])
+   complete_features(features,places,arrays[Mesh.ARRAY_INDEX])
   for j in xyz.size():
    var key=features[j]
    if key=="":continue

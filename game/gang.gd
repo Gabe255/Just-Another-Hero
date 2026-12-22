@@ -120,7 +120,12 @@ func rim(t,tint):
   rims[tint].shader=OUTLINE
   rims[tint].set_shader_parameter("ink",Color(tint))
   rims[tint].set_shader_parameter("width_px",5.0)
- for m in t.n.visual.model.find_children("*","MeshInstance3D",true,false):m.material_overlay=rims[tint] if tint!="" else null
+ for m in t.n.visual.model.find_children("*","MeshInstance3D",true,false):
+  m.material_overlay=rims[tint] if tint!="" else null
+  if tint=="" or m.get_parent() is BoneAttachment3D or t.n.visual.worn.is_empty():continue
+  m.material_overlay=rims[tint].duplicate() # the body's own palette tells the rim which clothes are off
+  m.material_overlay.shader=preload("res://assets/art/shaders/people_rim.gdshader")
+  m.material_overlay.set_shader_parameter("palette",t.n.visual.palette)
 
 func standing():return thugs.filter(func(t):return t.hp>0)
 

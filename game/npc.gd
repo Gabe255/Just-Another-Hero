@@ -3,16 +3,16 @@ extends Node3D
 ## States: walk, wait (crossing / bus / browsing), sit, phone, talk, react, flee, inside (hidden in a shop).
 const AVATAR=preload("res://avatar.gd")
 const TRAITS=["fan","nervous","skeptic","brave","busy","chatty"]
-const SKIN=["5a3a2a","8d5a3b","c68a5e","e8b48c","3f2a20","b07450"]
+const SKIN=["6a4430","8d5a3b","c68a5e","e8b48c","543628","b07450","f0c6a4"]
 const HAIR=["120c0a","2b1a12","5a3a1e","b88a4a","1a1a22","7a2e1e"]
 const TOPS=["c94f4f","e0a33a","3f8f6f","5b6cc9","2c2f3a","d9d3c4","8a4fa8","2f7fa3","ef7b45"]
 const PANTS=["2a2f45","4a4f5a","1f2433","6b5a44","38425e","2b2b2b"]
 const STREET_MODELS=["RobberOlive","RobberBomber","RobberTrack"]
-# Crowd models; "" keeps a tinted Civilian rig for extra variety.
-const PEOPLE=["PedCommuter","PedElder","PedJogger","PedStudent","PedKid",""]
+# Crowd models.
+const PEOPLE=["PedCommuter","PedElder","PedJogger","PedStudent","PedKid","PedStudent"]
 static func crowd_asset(seed_id:int)->String:
  var pick=PEOPLE[posmod(seed_id*7+3,PEOPLE.size())]
- return "" if pick=="" else "res://assets/street_npcs/%s.glb"%pick
+ return "res://assets/street_npcs/%s.glb"%pick
 const WEAR=preload("res://assets/city/Wear.glb") # hats, hair, vests, coats: blender/environment/wear_kit.py
 const FACE=["Glasses","Shades","Beard","Bandana","Headset","Headphones","Sweatband"] # sits on top of the hair they already have
 const LOW=["Coat","Skirt","Apron"] # swing free of the legs, so they come off while somebody sits
@@ -86,8 +86,8 @@ func setup(seed_id:int, name_id:String, look:=-1, asset_path:String=""):
  # Navy = yoke and hood, Denim = jacket, Indigo = shirt, Cloth = trousers
  var colors={"Navy_Fabric":TOPS[r.randi()%TOPS.size()],"Cloth_Fabric":PANTS[r.randi()%PANTS.size()],
   "Denim_Fabric":TOPS[r.randi()%TOPS.size()],"Indigo_Fabric":(TOPS+["f4f0e4","f4f0e4","2b2b33"])[r.randi()%(TOPS.size()+3)],"Hair_Fabric":HAIR[r.randi()%HAIR.size()]}
- var skin=SKIN[r.randi()%SKIN.size()]
- for k in ["Skin_Skin","Skin2_Skin","Lip_Skin"]:colors[k]=skin
+ var skin=Color(SKIN[r.randi()%SKIN.size()])
+ colors.merge({"Skin_Skin":skin.to_html(false),"Skin2_Skin":skin.darkened(.18).to_html(false),"Lip_Skin":skin.lerp(Color("8a2f3a"),.35).darkened(.12).to_html(false)})
  if look>=0:colors=look_for(look)
  if look!=1 and "Ped" in asset_path and not child:
   if outfit=="" and "/Ped" in asset_path:outfit=pick_outfit(r,asset_path)
@@ -170,6 +170,9 @@ func wear(list,hair="2b1a12"):
   if id=="Headset":n.scale=Vector3(1.16,1.24,1.12)
   socket.add_child(n)
   if id in LOW:low.append(n)
+ if visual.worn:
+  visual.paint({},off)
+  return
  for mi in visual.model.find_children("*","MeshInstance3D",true,false):
   if mi.mesh==null or mi.get_parent() is BoneAttachment3D:continue
   for i in mi.mesh.get_surface_count():
@@ -190,6 +193,9 @@ static func dye(tone,ink=true):
 
 static var _tints={}
 func tint(colors):
+ if visual.worn:
+  visual.paint(colors)
+  return
  for mi in visual.model.find_children("*","MeshInstance3D",true,false):
   for i in mi.mesh.get_surface_count():
    var name=str(mi.mesh.surface_get_material(i).resource_name)

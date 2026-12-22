@@ -49,7 +49,31 @@ func equip_npc(path: String) -> bool:
    candidate.free()
    return false
  _mount(candidate,NPC_OUTFIT)
+ var garments=PEOPLE.get(path.get_file().get_basename(),[])
+ if garments.is_empty():return true
+ palette.resize(32)
+ for i in garments.size():
+  palette[i]=Color(Color(garments[i][1]),garments[i][2])
+  worn.append(garments[i][0])
+ cloth=ShaderMaterial.new()
+ cloth.shader=preload("res://assets/art/shaders/people_toon.gdshader")
+ cloth.next_pass=ShaderMaterial.new()
+ cloth.next_pass.shader=preload("res://assets/art/shaders/people_outline.gdshader")
+ cloth.next_pass.set_shader_parameter("width_px",.8)
+ model.find_children("*","MeshInstance3D",true,false)[0].set_surface_override_material(0,cloth)
+ paint({})
  return true
+
+# Welded street people: recolour garments by name, take the ones in `off` away.
+const PEOPLE=preload("res://assets/street_npcs/people.gd").TABLE
+var palette=PackedColorArray()
+var worn=[]
+var cloth
+func paint(colors,off=[]):
+ for i in worn.size():
+  if colors.has(worn[i]):palette[i]=Color(Color(colors[worn[i]]),palette[i].a)
+  if worn[i] in off:palette[i].a=0
+ for m in [cloth,cloth.next_pass]:m.set_shader_parameter("palette",palette)
 
 # Props ride a bone (e.g. Pistol on GunHand / GunHolster). Returns the attachment; set bone_name to move it.
 func attach(path: String, bone: String) -> BoneAttachment3D:
@@ -67,6 +91,8 @@ func _mount(next_model: Node3D, which: int):
   remove_child(model)
   model.queue_free()
  outfit = which
+ palette.clear()
+ worn.clear()
  model = next_model
  model.position.y = -0.9
  model.rotation.y = PI
