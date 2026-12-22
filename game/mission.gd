@@ -1,6 +1,8 @@
 extends "res://job.gd"
 ## Plays one story issue: a list of steps, each a different kind of work. See issues.gd for the stories.
-## scene, go, clues, tail, race, crew, carry, choice, boss, call. Every step is a checkpoint.
+## scene, go, visit, clues, fix, tail, chase, race, crew, carry, choice, derby, boss, call. Every step is a checkpoint.
+const KIT=preload("res://assets/city/Story.glb") # evidence and stage props, blender/environment/story_kit.py
+static var lib={}
 const TITLE="Story issue"
 const ALERT="STORY   /   Turn the page."
 const SHORT="story mission"
@@ -13,7 +15,8 @@ var i=-1
 var step={}
 var props=[]
 var spots=[]
-var talk=[] # radio lines waiting: [delay, who, text]
+var talk=[] # radio lines waiting: [when, who, text]
+var quiet_at=0.0
 var home_at=Vector3.ZERO
 var actor
 var leg=0
@@ -37,7 +40,32 @@ func begin():
  info=campaign.current()
  events.reported=true
  i=int(campaign.book.get("step",0))-1
+ for d in info.get("dress",[]):put(d[0],ground(d[1]),d[2] if d.size()>2 else 0.0,d[3] if d.size()>3 else "ffffff")
  advance()
+
+# A prop from the story kit. Anything waist high or taller is solid.
+func put(id,p,yaw=0.0,tint="ffffff",parent=self):
+ if lib.is_empty():
+  var pack=KIT.instantiate()
+  for n in pack.get_children():lib[str(n.name)]=n.mesh
+  pack.free()
+ var n=MeshInstance3D.new()
+ parent.add_child(n)
+ n.mesh=lib[id]
+ n.material_override=game.city.inside.paint(tint)
+ n.position=p
+ n.rotation.y=yaw
+ n.visibility_range_end=110
+ var bb=n.mesh.get_aabb()
+ if bb.size.y>.85 and not id.begins_with("Clue"):
+  var body=StaticBody3D.new()
+  var shape=CollisionShape3D.new()
+  shape.shape=BoxShape3D.new()
+  shape.shape.size=bb.size*Vector3(.9,1,.7)
+  shape.position=bb.get_center()
+  body.add_child(shape)
+  n.add_child(body)
+ return n
 
 func stat(k,by=1):campaign.book[k]=int(campaign.book.get(k,0))+by
 func flag(k,v=null):
@@ -45,10 +73,10 @@ func flag(k,v=null):
  return campaign.flags.get(k)
 
 func radio(lines):
- var wait=0.0
  for l in lines:
-  talk.append([clock+wait+.25,l[0],l[1]])
-  wait+=clampf(l[1].length()*.062,2.2,5.6)
+  quiet_at=maxf(quiet_at,clock+.25)
+  talk.append([quiet_at,l[0],l[1]])
+  quiet_at+=clampf(l[1].length()*.062,2.2,5.6)
 
 func ground(p):return game.cutscene.roof(p.x,p.y) if p is Vector2 else p
 
@@ -81,7 +109,6 @@ func tidy():
  decoys=[]
  spots=[]
  lamps=[]
- talk=[]
  rival=null
  faller=null
  fallen_by=-1.0
@@ -116,6 +143,11 @@ func advance():
  if step.has("when") and not step.when.call(self):
   advance()
   return
+ if step.get("path") is Callable:
+  step=step.duplicate()
+  step.path=step.path.call(self)
+ for l in talk:l[0]-=clock # somebody was still talking when the step ended
+ quiet_at=maxf(0,quiet_at-clock)
  clock=0.0
  home_at=hero.position
  campaign.checkpoint()
@@ -127,6 +159,8 @@ func advance():
 func retry(why):
  stat("downs")
  i-=1
+ talk=[]
+ quiet_at=0.0
  hero.position=home_at
  hero.velocity=Vector3.ZERO
  hero.hp=100
@@ -143,7 +177,9 @@ func work(dt):
    break
  if ending>0:
   ending-=dt
-  if ending<=0:advance()
+  if ending<=0:
+   if clock<quiet_at and i+1<info.steps.size() and info.steps[i+1].do in ["scene","choice"]:ending=.15 # let them finish before the scene cuts in
+   else:advance()
   return
  if has_method("tick_"+step.do):call("tick_"+step.do,dt)
 
@@ -186,7 +222,7 @@ func tick_choice(_dt): # backed out of the question: it is still a question
  if game.page=="" and clock>.4:do_choice()
 
 # ---------- clues ----------
-# spots: [where, prompt, [[who, line]...], prop color]
+# spots: [where, prompt, [[who, line]...], evidence prop]
 func do_clues():
  if step.get("set","")=="lab":
   lab=true
@@ -199,23 +235,29 @@ func do_clues():
   hero.position=game.cutscene.LAB+Vector3(0,.05,4.4)
   hero.velocity=Vector3.ZERO
   hero.reset_physics_interpolation()
- for s in step.spots:
-  var at=floor_at(s[0])
-  var n=Node3D.new()
-  add_child(n)
-  props.append(n)
-  n.position=at
-  var card=game.block.box(n,Vector3(0,.95,0),Vector3(.34,.44,.03),"fffaf0")
-  card.material_override=game.smash.paint("fffaf0",true)
-  var tag=game.block.box(n,Vector3(0,1.02,.02),Vector3(.22,.12,.02),s[3] if s.size()>3 else COLOR)
-  tag.material_override=game.smash.paint(s[3] if s.size()>3 else COLOR,true)
-  var ring=game.extras.hoop(Vector3(0,.06,0),Vector3(0,1,0),COLOR,.62)
-  ring.reparent(n,false)
-  spots.append({"at":at,"n":n,"prompt":s[1],"lines":s[2],"done":false})
+ for s in step.spots:mark(s)
+
+# One thing to look at: the prop itself, a ring on the floor and a gold gem that says "here".
+func mark(s):
+ var at=floor_at(s[0])
+ var n=Node3D.new()
+ add_child(n)
+ props.append(n)
+ n.position=at
+ var prop=put(s[3],Vector3.ZERO,atan2(-at.x,0.1) if absf(at.x)<20 and at.z>-100 else 0.0,"ffffff",n)
+ var top=prop.mesh.get_aabb().end.y
+ var ring=game.extras.hoop(Vector3(0,.05,0),Vector3(0,1,0),COLOR,maxf(.62,prop.mesh.get_aabb().size.x*.62))
+ ring.reparent(n,false)
+ var gem=game.block.box(n,Vector3(0,top+.42,0),Vector3(.17,.17,.17),COLOR)
+ gem.material_override=game.smash.paint(COLOR,true)
+ gem.rotation=Vector3(.62,0,.78)
+ spots.append({"at":at,"n":n,"prop":prop,"ring":ring,"gem":gem,"top":top,"prompt":s[1],"lines":s[2],"done":false})
 
 func tick_clues(dt):
- for s in spots:if is_instance_valid(s.n) and not s.done:s.n.rotation.y+=dt*1.4
- if spots.all(func(s):return s.done) and talk.is_empty():over(1.6)
+ for s in spots:if not s.done:
+  s.gem.position.y=s.top+.42+sin(clock*3)*.06
+  s.gem.rotate_y(dt*2)
+ if spots.all(func(s):return s.done):over(.5)
 
 func spot_near():
  for s in spots:if not s.done and hero.position.distance_to(s.at)<2.6:return s
@@ -223,9 +265,79 @@ func spot_near():
 
 func read(s):
  s.done=true
- s.n.hide()
+ s.ring.hide()
+ s.gem.hide()
  game.sfx.play("success",1.2,-6)
- radio(s.lines)
+ close_up(s)
+
+# Get down and look at it: one shot of you with it, then the thing itself, close.
+func close_up(s):
+ var way=Vector3.BACK
+ var most=-1.0
+ for k in 8: # shoot from the side with the most room
+  var d=Vector3.BACK.rotated(Vector3.UP,k*TAU/8)
+  var free=0.0
+  for e in [d*2.6,-d*1.3]:
+   var hit=hero.ray(s.at+Vector3.UP*.9,s.at+e+Vector3.UP*.9)
+   free+=(hit.position.distance_to(s.at+Vector3.UP*.9) if hit else e.length())
+  free+=d.dot(s.prop.global_basis.z)*.9
+  if free>most:
+   most=free
+   way=d
+ var side=way.cross(Vector3.UP)
+ var lines=s.lines.map(func(l):return [l[0].to_upper() if l[0]!="You" else "YOU",l[1]])
+ var low=s.top<.75
+ var me=["YOU",-way*.75+side*.35+Vector3.DOWN*(.44 if low else 0.0),way*.4+Vector3.UP,"kneel" if low else "work"]
+ var look=Vector3.UP*clampf(s.top*.62,.2,1.25)
+ var civ={"civ":hero.civilian,"here":true}
+ var shots=[campaign.issues.S(s.at,[way*2.1+side*1.2+Vector3.UP*1.15,look+Vector3.UP*.3-way*.3,way*1.8+side*1.0+Vector3.UP*1.05,look+Vector3.UP*.3-way*.3],[me],lines.slice(0,1),civ.merged({"fov":48}))]
+ if lines.size()>1:shots.append(campaign.issues.S(s.at,[way*1.05-side*.35+Vector3.UP*(look.y+.55),look,way*.85-side*.25+Vector3.UP*(look.y+.45),look],[],lines.slice(1),civ.merged({"cut":true,"fov":40})))
+ var stood=hero.position
+ var crowd=(game.city.crowd+[game.city.jordan]).filter(func(n):return n.visible and n.global_position.distance_to(s.at)<3.4) # out of the way of the lens
+ for n in crowd:n.hide()
+ game.cutscene.roll(shots,func():
+  hero.position=stood
+  for n in crowd:if is_instance_valid(n):n.show())
+
+# ---------- visit: somebody inside knows something ----------
+func do_visit():pass
+func tick_visit(_dt):
+ var inside=game.city.inside
+ if inside.place!=step.place:return
+ inside.leave(hero)
+ game.city.street(true)
+ game.cutscene.roll(step.shots.call(self) if step.shots is Callable else step.shots,advance)
+
+# ---------- derby: she only talks to people who can play ----------
+func do_derby():
+ game.derby.open(func():
+  flag(step.flag,game.derby.score>=step.goal)
+  game.menu("")
+  advance())
+func tick_derby(_dt): # walked away from the machine: that counts as an answer
+ if game.page=="" and clock>.5 and not game.derby.visible:advance()
+
+# ---------- fix: dead power boxes, brought back one by one ----------
+func do_fix():
+ for s in step.spots:
+  mark([s,"Bring it back to life",[],"PowerBox"])
+  spots[-1].n.rotation.y=atan2(-spots[-1].at.x,.1)
+
+func tick_fix(dt):
+ tick_clues(dt)
+ if step.has("time") and clock>step.time and ending<=0:retry("Too slow. Run it again.")
+
+func spark(s):
+ s.done=true
+ s.ring.hide()
+ s.gem.hide()
+ hero.shake=.35
+ hero.fx.bolt(hero.visual.hand("R"),s.at+Vector3.UP*1.9,hero.origin==0)
+ hero.fx.impact(s.at+Vector3.UP*1.9,1.6)
+ s.prop.material_override=game.city.inside.paint("63ff9b")
+ game.sfx.play("charge",1.0+.15*spots.filter(func(q):return q.done).size())
+ var lit=float(spots.filter(func(q):return q.done).size())/spots.size()
+ if step.has("each"):step.each.call(lit)
 
 # ---------- tail ----------
 func do_tail():
@@ -490,6 +602,11 @@ func hit(kind):
     power(l)
     return true
  if step.do=="boss" and decoy_hit(kind):return true
+ if step.do=="fix":
+  for s in spots:
+   if not s.done and ((kind=="strike" and hero.position.distance_to(s.at)<3.2) or (kind=="blast" and aimed(s.at+Vector3.UP,20,.93))):
+    spark(s)
+    return true
  if step.do=="tail" and hero.position.distance_to(actor.position)<20:
   heat=100
   return true
@@ -503,7 +620,7 @@ func power(l):
 func use_prompt(_h):
  if hero.civilian and step.get("suit",step.do in ["crew","boss","race","chase"]):return ""
  match step.do:
-  "clues":
+  "clues","fix":
    var s=spot_near()
    return s.prompt if s else ""
   "race":
@@ -524,6 +641,9 @@ func use(_h):
   "clues":
    var s=spot_near()
    if s:read(s)
+  "fix":
+   var s=spot_near()
+   if s:spark(s)
   "race":
    if load_n:
     events.put_down(load_n)
@@ -584,8 +704,9 @@ func busy():return load_n!=null or super()
 
 func marker():
  match step.do:
-  "clues":
-   for s in spots:if not s.done:return s.at+Vector3.UP*1.9
+  "clues","fix":
+   for s in spots:if not s.done:return s.at+Vector3.UP*(s.top+.9)
+  "visit":return game.city.inside.door_point(step.place)+Vector3.UP*2.4
   "tail","chase":return actor.position+Vector3.UP*2.4
   "race":
    if load_n and not step.has("with"):return Vector3(hero.position.x,0,hero.position.z)
@@ -609,7 +730,7 @@ func objective():
  if ending>0:return ""
  var line=step.get("line","")
  match step.do:
-  "clues":return "%s   /   %d of %d"%[line,spots.filter(func(s):return s.done).size(),spots.size()]
+  "clues","fix":return "%s   /   %d of %d"%[line,spots.filter(func(s):return s.done).size(),spots.size()]
   "tail":return line+"   /   "+(["unnoticed","looking around","about to turn"][clampi(int(heat/34),0,2)] if heat>4 or hero.position.distance_to(actor.position)<50 else "too far")
   "race":
    if load_n and not step.has("with"):return "Get her down safe"

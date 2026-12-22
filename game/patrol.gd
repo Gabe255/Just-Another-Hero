@@ -1004,7 +1004,7 @@ func _input(e):
  if page=="story_scene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
   return
- if page=="grade":
+ if page in ["grade","cover"]:
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):grade.done()
   return
  if page=="wardrobe":

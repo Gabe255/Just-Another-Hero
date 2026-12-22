@@ -184,7 +184,7 @@ func film(s):
  return o
 
 func place_cast(s,A):
- if s.has("home"):apartment()
+ if s.has("home"):apartment(s.home)
  elif not s.has("here"):outdoors()
  hero.visible=false
  for c in s.get("cast",[]):
@@ -192,12 +192,21 @@ func place_cast(s,A):
    extra(c[0],A+c[1],A+c[2],c[3])
    continue
   hero.visible=true
-  hero.change_outfit(s.get("civ",s.has("home")))
+  hero.change_outfit(s.get("civ",s.get("home",false) is bool and s.has("home")))
   stand(A+c[1],A+c[2])
  if s.has("enter"):s.enter.call(self,A)
 
 const LOOKS={"KID":"PedKid","REPORTER":"PedCommuter","WALT":"PedElder","COPYCAT":"RobberTrack","THUG":"RobberBomber","WORKER":"RobberOlive"}
 func extra(who,p,toward,clip):
+ for n in game.city.inside.people: # they already work here
+  if n.id.to_upper()==who:
+   n.position=n.get_parent().to_local(p)
+   n.rotation.y=atan2(p.x-toward.x,p.z-toward.z)
+   n.state="wait"
+   n.focus=n.get_parent().to_local(toward)
+   cast[who]=n.visual
+   if n.visual.player and n.visual.player.has_animation(clip):n.visual.player.play(clip)
+   return
  var file=who.capitalize().replace(" ","")
  if ResourceLoader.exists("res://assets/supporting/%s.glb"%file):
   var v=guest(file,p,toward,clip)
@@ -369,6 +378,7 @@ const POSES={
  "fists":{"Spine":[.06],"Spine1":[.06],"Head":[-.1],"UpperArm":[.1,.24],"ForeArm":[-.62],"UpLeg.L":[-.1,.12],"UpLeg.R":[.1,.12],"Leg":[.05]},
  "brace":{"Spine":[-.25],"Head":[.1],"UpperArm":[.35,.55],"ForeArm":[-.35],"UpLeg.L":[-.55,.1],"Leg.L":[.75],"UpLeg.R":[.1,.12],"Leg.R":[.6]},
  "leap":{"Spine":[-.1],"Head":[-.2],"UpperArm.L":[-2.75,.05],"ForeArm.L":[-.1],"UpperArm.R":[.7,.3],"ForeArm.R":[-.4],"UpLeg.L":[-1.15],"Leg.L":[1.5],"UpLeg.R":[.5],"Leg.R":[.55]},
+ "kneel":{"Spine":[-.42],"Spine1":[-.18],"Head":[-.2],"UpperArm.L":[-.35,.1],"ForeArm.L":[-.75],"UpperArm.R":[-1.05,.02],"ForeArm.R":[-.3],"UpLeg.L":[-1.5,.12],"Leg.L":[1.5],"UpLeg.R":[.02,.1],"Leg.R":[1.7]},
  "slump":{"Spine":[-.12],"Head":[-.28],"UpperArm":[.05,.06],"ForeArm":[-.18]}
 }
 const BONES=["Spine","Spine1","Head","UpperArm.L","UpperArm.R","ForeArm.L","ForeArm.R","UpLeg.L","UpLeg.R","Leg.L","Leg.R"]
@@ -657,14 +667,16 @@ func lab_walls():
 func blink(tt):
  for l in leds:l[0].material_override.albedo_color=Color(l[2]) if fmod(tt*1.7+l[1],3.0)>.6 else Color("1b2a22")
 
-func apartment():
+func apartment(where=true):
+ var id=where if where is String else "apartment"
  if set_root:
   set_root.queue_free()
   set_root=null
  var inside=game.city.inside
- if inside.place!="apartment":inside.open("apartment",hero)
- for n in inside.people:n.queue_free()
- inside.people.clear()
+ if inside.place!=id:inside.open(id,hero)
+ if id=="apartment":
+  for n in inside.people:n.queue_free()
+  inside.people.clear()
  game.city.street(false)
  hero.visible=true
  hero.change_outfit(true)

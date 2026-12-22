@@ -90,12 +90,23 @@ func issue_over(info,list,then):
  after=then
  start()
 
+# An issue opens with its cover, the way you would pick it off the rack.
+func cover(info,then):
+ kind="cover"
+ issue=info
+ title=info.title
+ goals=info.goals
+ after=then
+ start()
+ game.sfx.play("page",.9)
+
 func start():
  t=0
  said=0
  show()
 
 func done():
+ if kind=="cover" and t<.5:return
  if kind=="issue" and t<STAMP+1.0:
   t=maxf(t,STAMP+1.0)
   return
@@ -112,6 +123,11 @@ func _process(dt):
   return
  show()
  t+=minf(dt,.05)
+ if kind=="cover":
+  if t-minf(dt,.05)<.34 and t>=.34:game.sfx.play("boom",1.1,-6)
+  if t>4.6:done()
+  queue_redraw()
+  return
  var ticks=goals.size()
  while said<ticks and t>.45+said*.22:
   if goals[said][1]:game.sfx.play("land",1.5+said*.18,-8)
@@ -154,6 +170,47 @@ func tick_box(p,on,shown,size=22.0):
 func _draw():
  if kind=="call":draw_call()
  elif kind=="issue":draw_issue()
+ elif kind=="cover":draw_cover()
+
+func draw_cover():
+ var s=size
+ var c=Color(issue.get("color","3a56c8"))
+ var out=clampf((t-4.25)/.35,0,1)
+ draw_rect(Rect2(Vector2.ZERO,s),INK)
+ # Speed lines behind the book.
+ for k in 26:
+  var a=k*TAU/26+t*.05
+  var far=s.length()
+  poly([s*.5,s*.5+Vector2.from_angle(a)*far,s*.5+Vector2.from_angle(a+.11)*far],Color(c,.34))
+ for y in 10:
+  for x in 46:draw_circle(Vector2(x*28+(y%2)*14,s.y-8-y*20),lerpf(9,1,y/10.0),Color(c.lightened(.35),.28))
+ var slam=clampf(t/.34,0,1)
+ var h=minf(s.y*.9,640.0)
+ var w=h*344.0/470.0
+ var mid=Vector2(s.x*.5-w*.5-30-out*s.x*.6,s.y*.5)
+ var hit=maxf(0,.12-(t-.34)*.3) if t>.34 else 0.0
+ draw_set_transform(mid+Vector2(sin(t*90),cos(t*77))*hit*60,-.05+(1-slam)*.5,Vector2.ONE*lerpf(2.6,1.0,slam*slam))
+ var r=Rect2(-w/2,-h/2,w,h)
+ draw_rect(Rect2(r.position+Vector2(12,14),r.size),Color(INK,.6))
+ draw_rect(r.grow(6),PAPER)
+ if issue.get("cover"):draw_texture_rect(issue.cover,r,false)
+ else:draw_rect(r,c)
+ draw_set_transform(Vector2.ZERO)
+ var k=1.0-pow(1.0-clampf((t-.45)/.35,0,1),3)
+ var o=Vector2(lerpf(s.x+40,s.x*.5+10,k)+out*s.x,s.y*.5-150)
+ poly([o+Vector2(0,-8),o+Vector2(210,-14),o+Vector2(204,30),o+Vector2(4,34)],GOLD)
+ text(o+Vector2(16,22),"ISSUE #%d"%int(issue.number),28,INK,HEAD)
+ var room=s.x-o.x-24
+ var big=54
+ while big>30 and HEAD.get_string_size(title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,big).x>room:big-=2
+ draw_string_outline(HEAD,o+Vector2(0,92),title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,big,12,INK)
+ text(o+Vector2(0,92),title.to_upper(),big,PAPER,HEAD)
+ for i in goals.size():
+  var on=clampf((t-.95-i*.16)/.2,0,1)
+  if on<=0:continue
+  var y=126+i*40
+  tick_box(o+Vector2((1-on)*60,y),false,false,24)
+  text(o+Vector2(38+(1-on)*60,y+20),goals[i][0],21,Color(PAPER,on))
 
 func draw_call():
  var out=clampf((5.2-t)/.35,0,1)

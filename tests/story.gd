@@ -24,12 +24,13 @@ func play(m,frame):
  h.hp=100
  match m.step.do:
   "go":put(m.aim_at()+Vector3(0,.1,0))
-  "clues":
+  "clues","fix":
    for s in m.spots:
     if not s.done:
      put(s.at+Vector3(1,.1,0))
      if frame%20==0:m.use(h)
      break
+  "visit":if frame%10==0:g.city.inside.open(m.step.place,h)
   "tail":put(m.actor.position+Vector3(9,24,14))
   "chase":put(m.actor.position+Vector3(1.5,.1,0))
   "race":
@@ -73,7 +74,9 @@ func issue(n):
  var last=-9
  for frame in 60000:
   if g.page=="grade":break
-  if g.page=="cutscene":
+  if g.page=="cover":g.grade.done()
+  elif g.page=="derby":g.derby.close()
+  elif g.page=="cutscene":
    if frame%4==0:g.cutscene.t=g.cutscene.shots[g.cutscene.shot].len+.1 if g.cutscene.t>.05 else g.cutscene.t
   elif g.page=="city":g.dialog_cb.call(pick if pick<g.options.size() else 0,g.options[pick if pick<g.options.size() else 0])
   elif ev.active=="story" and ev.job:
@@ -143,6 +146,8 @@ func run():
   check(int(kept.story.issue)==8 and kept.grades.size()==8,"progress survives a save")
  if not failed:
   g.campaign.replay(3)
+  await wait(40)
+  g.grade.done()
   await wait(10)
   check(ev.active=="story" and g.campaign.current().number==3,"an old issue can be replayed")
   ev.clear()

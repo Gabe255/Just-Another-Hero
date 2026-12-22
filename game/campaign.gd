@@ -54,8 +54,26 @@ func prompt():
 
 func begin():
  if prompt()=="":return false
- game.city.events.open("story")
+ cover(func():
+  game.menu("")
+  game.city.events.open("story"))
  return true
+
+func with_cover(info):
+ var shown=info.duplicate()
+ var file="res://assets/ui/covers/%d_%d.jpg"%[info.number,game.hero.origin]
+ if ResourceLoader.exists(file):shown.cover=load(file)
+ return shown
+
+# Fresh issues show their cover first; coming back to a checkpoint goes straight in.
+func cover(then):
+ if int(book.get("step",0))>0:
+  then.call()
+  return
+ game.menu("cover")
+ game.panel.hide()
+ game.hud_layer.hide()
+ game.grade.cover(with_cover(current()),then)
 
 func checkpoint():
  var step=current().steps[int(book.step)]
@@ -115,9 +133,7 @@ func complete():
   game.save())
 
 func page(info,goals,then):
- var shown=info.duplicate()
- var file="res://assets/ui/covers/%d_%d.jpg"%[info.number,game.hero.origin]
- if ResourceLoader.exists(file):shown.cover=load(file)
+ var shown=with_cover(info)
  game.menu("grade")
  game.panel.hide()
  game.hud_layer.hide()
@@ -171,7 +187,9 @@ func replay(n):
  book.clear()
  book["replay"]=real
  game.menu("")
- game.city.events.open("story")
+ cover(func():
+  game.menu("")
+  game.city.events.open("story"))
 
 # Keep the powers, suits, money and comics. The city forgets, the villains don't.
 func new_game_plus():

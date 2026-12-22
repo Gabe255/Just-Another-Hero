@@ -62,6 +62,8 @@ func issue_2():
  var crowd=[["REPORTER",Vector3(-1.6,0,.2),Vector3(0,0,-3),"Phone"],["FAN ONE",Vector3(1.4,0,.1),Vector3(0,0,-3),"Cheer"],["FAN TWO",Vector3(2.5,0,-.7),Vector3(0,0,-3),"Cheer"],["KID",Vector3(-.4,0,.3),Vector3(0,0,-3),"Cheer"],["WALT",Vector3(-3.1,0,-.2),Vector3(0,0,-3),"Idle"]]
  var path=[Vector3(-20,16,-44),Vector3(-40,24,-44),Vector3(-40,26,-10),Vector3(-40,24,28),Vector3(-18,22,40),Vector3(12,22,40),Vector3(40,24,40),Vector3(40,26,10),Vector3(40,26,-24),Vector3(56,24,-42),Vector3(80,22,-44),Vector3(82,20,-16),Vector3(84,16,4)]
  return {"number":2,"title":"Twenty Out of Twenty","color":"d9a520","at":Vector3(-11,.05,-51),"hook":"Gold Standard is holding a press day at City Hall",
+  "dress":[["Podium",P+Vector3(-1.15,1.0,-1.95),0.0,"26365a"],["Rope",P+Vector3(-1.7,0,-1.2),0.0,"c2263c"],["Rope",P+Vector3(.8,0,-1.2),0.0,"c2263c"],["TVCamera",P+Vector3(-2.9,0,1.5),2.5,"ff8a3d"],["TVCamera",P+Vector3(2.0,0,1.9),-2.7,"3c8fff"],["StageLight",P+Vector3(-4.4,0,.4),2.2],["Flood",P+Vector3(6.6,0,-1.8),-2.0],
+   ["TVCamera",Vector3(83.4,0,6.4),-2.4,"ff8a3d"],["Rope",Vector3(88.6,0,.6),1.57,"c2263c"],["StageLight",Vector3(88.9,0,5.4),-2.2]],
   "tease":"You're moving up. Also, somebody keeps shouting at mailboxes on Loop Street. Next marker's gold.",
   "steps":[
    {"do":"scene","shots":[
@@ -87,8 +89,21 @@ func issue_2():
    {"do":"scene","shots":[
     S(Vector2(-19,22),[Vector3(.4,1.3,4.0),Vector3(0,1.35,0),Vector3(.3,1.5,3.1),Vector3(0,1.4,0)],[["DAYBREAK",Vector3(-.9,0,0),Vector3(3,0,4),"Idle"],["YOU",Vector3(1.0,0,.4),Vector3(-1,0,0),"slump"]],[["CAP","NUMBER ONE ON THE LIST. ELEVEN YEARS RUNNING."],["DAYBREAK","So you're twenty."],["YOU","Everyone keeps saying it like that."]],{"hour":18.8}),
     S(Vector2(-19,22),[Vector3(.7,1.7,1.3),Vector3(-.9,1.65,0),Vector3(.4,1.7,1.0),Vector3(-.9,1.65,0)],[["DAYBREAK",Vector3(-.9,0,0),Vector3(1.4,0,.8),"Talk"],["YOU",Vector3(1.0,0,.4),Vector3(-1,0,0),"slump"]],[["DAYBREAK","Know what number one means? You're the first name they yell."],["DAYBREAK","And the first one they blame."]],{"cut":true,"fov":42,"hour":18.8}),
-    S(Vector2(-19,22),[Vector3(-.6,1.7,1.5),Vector3(1.0,1.6,.4),Vector3(-.3,1.7,1.3),Vector3(1.0,1.6,.4)],[["DAYBREAK",Vector3(-.9,0,0),Vector3(1.4,0,.8),"Talk"],["YOU",Vector3(1.0,0,.4),Vector3(-1,0,0),"fists"]],[["YOU","I'm still going to get there."],["DAYBREAK","Good. Then don't chase the number. Catch the people."],["DAYBREAK","Also, you fly like a shopping cart."]],{"cut":true,"fov":44,"hour":18.8})]}],
+    S(Vector2(-19,22),[Vector3(-.6,1.7,1.5),Vector3(1.0,1.6,.4),Vector3(-.3,1.7,1.3),Vector3(1.0,1.6,.4)],[["DAYBREAK",Vector3(-.9,0,0),Vector3(1.4,0,.8),"Talk"],["YOU",Vector3(1.0,0,.4),Vector3(-1,0,0),"fists"]],[["YOU","I'm still going to get there."],["DAYBREAK","Good. Then don't chase the number. Catch the people."],["DAYBREAK","Also, you fly like a shopping cart. Keep up."]],{"cut":true,"fov":44,"hour":18.8})]},
+   {"do":"race","rival":"Daybreak","speed":14.0,"color":"ffe9a0","line":"Flying lesson. Stay with Daybreak","path":func(_m):
+     var top=game.cutscene.roof(29.8,-101)
+     return [Vector3(-12,25,14),Vector3(0,25,2),Vector3(0,25,-24),Vector3(6,26,-44),Vector3(32,28,-44),Vector3(40,32,-58),Vector3(41,maxf(36,top.y*.7),-76),Vector3(38,top.y*.9+4,-90),top+Vector3(0,4.5,2)],
+    "radio":[["Daybreak","Elbows in. You're flying, not swimming."],["Daybreak","Look where you want to go. Not where you're scared of going."],["Daybreak","Better. Now stop thinking and lean."],["Jordan","She's TEACHING you. I'm going to cry. I'm crying."]]},
+   {"do":"scene","leave":Vector3(20,.1,-86),"shots":[
+    S(Vector2(29.8,-101),[Vector3(1.0,1.5,-3.6),Vector3(0,1.5,.6),Vector3(.7,1.5,-2.9),Vector3(0,1.45,.8)],[["DAYBREAK",Vector3(-.7,0,.7),Vector3(-.5,0,6),"Idle"],["YOU",Vector3(.8,0,.8),Vector3(.6,0,6),"slump"]],[["DAYBREAK","See the guy down there with the hot dog cart? What number is he?"],["YOU","He doesn't have a number."]],{"hour":19.2}),
+    S(Vector2(29.8,-101),[Vector3(-.2,1.65,2.5),Vector3(-.5,1.6,.7),Vector3(-.3,1.65,2.1),Vector3(-.5,1.6,.7)],[["DAYBREAK",Vector3(-.7,0,.7),Vector3(-.4,0,6),"Idle"],["YOU",Vector3(.8,0,.8),Vector3(-.6,0,.8),"slump"]],[["DAYBREAK","Huh. And he's having a great night."]],{"cut":true,"fov":44,"hour":19.2})]}],
   "goals":[["Went back for Nadine",func(c):return c.flags.get("caught")==true],["Kept it kind for the cameras",func(c):return int(c.flags.get("trust",0))>0],["No second takes",clean]]}
+
+# What the Director leaves lying around on his own stage.
+func theater():return [
+ ["Flat",HALL+Vector3(-9.4,1.2,-21.8),.2,"3c6fd0"],["Flat",HALL+Vector3(9.4,1.2,-21.8),-.2,"f4b63a"],["Flat",HALL+Vector3(-13.6,1.2,-19.4),.5,"ee7b3c"],["Flat",HALL+Vector3(13.6,1.2,-19.4),-.5,"2ba7a5"],
+ ["StageLight",HALL+Vector3(-13.4,1.2,-11.4),2.3],["StageLight",HALL+Vector3(13.4,1.2,-11.4),-2.3],["StageLight",HALL+Vector3(-11.4,1.2,-22.6),.5],["StageLight",HALL+Vector3(11.4,1.2,-22.6),-.5],
+ ["DirectorChair",HALL+Vector3(6.4,1.2,-9.6),2.7],["Clapper",HALL+Vector3(7.5,1.2,-9.4),2.8],["Reel",HALL+Vector3(-14.4,1.2,-14.6),1.1],["Reel",HALL+Vector3(12.4,0,20.4),.4],["CluePage",HALL+Vector3(-3.4,1.2,-10.2),.4],["Rope",HALL+Vector3(-3.4,0,19.6),0.0,"a3203a"],["Rope",HALL+Vector3(3.4,0,19.6),0.0,"a3203a"]]
 
 func clean(c):return int(c.book.get("downs",0))==0
 func unseen(c):return int(c.book.get("seen",0))==0
@@ -98,12 +113,19 @@ func issue_3():
  var C=PITCH
  var mad=["CRASHOUT",V,Vector3(3,0,2),"Talk"]
  return {"number":3,"title":"The Theater Guy","color":"d8642f","at":Vector3(-9.6,.05,26),"hook":"Somebody is shouting at mailboxes on Loop Street",
+  "dress":[["Flat",C+Vector3(-7.4,0,-12.2),.12,"ee7b3c"],["Flat",C+Vector3(-3.0,0,-12.9),.03,"3c6fd0"],["Flat",C+Vector3(1.5,0,-12.9),-.03,"f4b63a"],["Flat",C+Vector3(6.0,0,-12.3),-.14,"2ba7a5"],
+   ["StageLight",C+Vector3(-11.5,0,-11.6),.7],["StageLight",C+Vector3(10.5,0,-11.6),-.7],["DirectorChair",C+Vector3(3.4,0,12.2),3.0],["Clapper",C+Vector3(4.6,0,12.3),3.2],["Reel",C+Vector3(-12.6,0,11.9),.6],["CluePage",C+Vector3(1.0,0,12.0),.5],["TVCamera",C+Vector3(-1.2,0,12.4),3.0,"d8434a"],
+   ["StageLight",Vector3(11.2,.05,5.0),-2.2],["Reel",Vector3(-11.4,.05,15.4),1.2]],
   "tease":"The power's flickering all over town. Mine too. I hate that. Next marker's gold.",
   "steps":[
    {"do":"clues","suit":false,"line":"Look at what Crashout left behind","radio":[["Jordan","Crashout went through here ten minutes ago. Yelling. But, like... rehearsed yelling?"]],"spots":[
-     [Vector3(-9.8,0,17),"Check the flattened mailbox",[["You","Punched flat. There's a page stuck to it."],["You","\"ENTER CRASHOUT, FURIOUS.\" ...Those are stage directions."]]],
-     [Vector3(9.6,0,3),"Look at the chalk mark",[["You","A chalk X. \"STAND HERE. BIGGER ARMS.\""],["Jordan","Somebody BLOCKED this scene? Like a play?"]]],
-     [Vector3(-9.8,0,-12),"Pick up the ringing phone",[["Unknown","Louder in the second act, Mr. Crashout. The back row paid too."],["Jordan","That's not a crime boss. That's a THEATER guy."]]]]},
+     [Vector3(-9.8,0,17),"Check the flattened mailbox",[["You","Punched flat. There's a page stuck to it."],["You","\"ENTER CRASHOUT, FURIOUS.\" ...Those are stage directions."]],"ClueMailbox"],
+     [Vector3(9.6,0,3),"Look at the chalk mark",[["You","A chalk X. \"STAND HERE. BIGGER ARMS.\""],["Jordan","Somebody BLOCKED this scene? Like a play?"]],"ClueMark"],
+     [Vector3(-9.8,0,-12),"Pick up the ringing phone",[["Unknown","Louder in the second act, Mr. Crashout. The back row paid too."],["Jordan","That's not a crime boss. That's a THEATER guy."]],"CluePhone"]]},
+   {"do":"visit","place":"books","line":"Show the page to Ines at Night Owl Books","radio":[["Jordan","Take that page to Ines at Night Owl Books. She's read everything. Twice."]],"shots":[
+     S(V,[Vector3(-1.9,1.6,5.2),Vector3(-4.5,1.35,3.3),Vector3(-2.3,1.55,5.0),Vector3(-4.5,1.35,3.3)],[["INES",Vector3(-4.7,0,2.3),Vector3(-4.4,0,4.4),"Talk"],["YOU",Vector3(-4.2,0,4.4),Vector3(-4.7,0,2.3),"work"]],[["YOU","Somebody's throwing cars around and leaving these."],["INES","That isn't a threat. That's a PLAY."]],{"home":"books","civ":false}),
+     S(V,[Vector3(-3.7,1.6,4.2),Vector3(-4.7,1.5,2.3),Vector3(-3.9,1.58,3.9),Vector3(-4.7,1.5,2.3)],[["INES",Vector3(-4.7,0,2.3),Vector3(-4.2,0,4.4),"Idle"]],[["INES","\"The Nobody.\" Three acts, no author. One man borrows it every single year."],["INES","A nobody falls. He gets up. Everyone claps."]],{"home":"books","civ":false,"cut":true,"fov":42}),
+     S(V,[Vector3(-5.6,1.7,2.0),Vector3(-4.2,1.5,4.4),Vector3(-5.4,1.68,2.3),Vector3(-4.2,1.5,4.4)],[["YOU",Vector3(-4.2,0,4.4),Vector3(-4.7,0,2.3),"slump"]],[["YOU","How does it end?"],["INES","No idea. He tears out the last page."]],{"home":"books","civ":false,"cut":true,"fov":44})]},
    {"do":"tail","name":"Stagehand","path":[Vector3(-9.4,0,-4),Vector3(-9.4,0,33.4),Vector3(-33.6,0,33.4),Vector3(-46.4,0,33.4),Vector3(-46.4,0,6)],"pace":3.6,"line":"Follow the stagehand","radio":[["Jordan","Guy in a headset, your street, carrying an envelope. Follow him. Quietly. Roofs are good."],["Jordan","He keeps checking a clipboard. Who does crime with a CLIPBOARD?"]]},
    {"do":"go","at":PITCH,"r":18.0,"line":"Get to the stadium pitch","radio":[["Jordan","He went into the stadium. And I can hear yelling from HERE."]]},
    {"do":"scene","leave":PITCH+Vector3(7,.1,4),"shots":[
@@ -139,6 +161,7 @@ func power(k):
 func issue_4():
  var N=Vector3(-6,0,-53)
  return {"number":4,"title":"Lights Out","color":"4b3aa8","at":Vector3(9.6,.05,-24),"hook":"The lights are flickering on Loop Street",
+  "dress":[["PowerBox",Vector3(10.6,.05,-19.7),-1.57,"d8434a"],["PowerBox",Vector3(10.6,.05,-18.5),-1.57,"d8434a"],["Reel",Vector3(9.4,.05,-16.8),.5],["Reel",Vector3(9.6,.05,-22.0),-.4],["Flat",Vector3(-7.4,0,-29.5),.5,"8a5bc8"]],
   "tease":"Heads up. Somebody is wearing your logo. Badly. Next marker's gold.",
   "steps":[
    {"do":"scene","shots":[
@@ -148,19 +171,28 @@ func issue_4():
    {"do":"call","run":func(m):
       game.city.data.clock=1330.0
       power(0.0)
-      m.radio([["Jordan","Three people stuck up high with no lights and no stairs. Bring them to Harbor Coffee."]]),"wait":.4},
+      m.radio([["Jordan","Three people stuck up high with no lights and no stairs. Bring them to Harbor Coffee."]]),"wait":.05},
    {"do":"carry","to":Vector3(-9.6,0,7),"r":6.5,"line":"Find the people stuck in the dark","people":[
       [Vector2(16,24),"Night nurse","I'm due at the hospital! The door locked behind me!"],
       [Vector2(-20,-14),"Mr. Bell","I came up for one star. ONE."],
       [Vector2(12.5,-22),"Delivery guy","I have eleven pizzas and no phone battery."]]},
+   {"do":"visit","place":"pharmacy","line":"Nia needs help at Loop St Pharmacy","radio":[["Jordan","Nia at the pharmacy is waving a flashlight at the sky. I think that's for you."]],"shots":[
+      S(V,[Vector3(2.9,1.6,-.2),Vector3(.4,1.35,-2.4),Vector3(2.5,1.55,-.5),Vector3(.4,1.35,-2.4)],[["NIA",Vector3(.2,0,-3.4),Vector3(.5,0,-1.1),"Talk"],["YOU",Vector3(.6,0,-1.1),Vector3(.2,0,-3.4),"slump"]],[["NIA","The fridge died with the lights. Eleven people's insulin is in there."],["YOU","How long have you got?"]],{"home":"pharmacy","civ":false,"hour":22.4,"key":[Vector3(1.0,2.2,-1.6),"9fc4ff",1.5]}),
+      S(V,[Vector3(1.0,1.65,-1.7),Vector3(.2,1.5,-3.4),Vector3(.85,1.6,-1.95),Vector3(.2,1.5,-3.4)],[["NIA",Vector3(.2,0,-3.4),Vector3(.6,0,-1.1),"Idle"]],[["NIA","An hour. I need the breaker, or I need a miracle."],["NIA","The breaker's closer."]],{"home":"pharmacy","civ":false,"cut":true,"fov":42,"hour":22.4,"key":[Vector3(1.0,2.2,-1.6),"9fc4ff",1.5]})]},
    {"do":"crew","at":Vector3(0,0,-19),"line":"Take back the breaker without a sound","roster":["brawler","kicker","shooter","kicker"],"beats":[[Vector3(-6,0,-11),Vector3(-6,0,-26)],[Vector3(6,0,-26),Vector3(6,0,-11)],[Vector3(-3,0,-28),Vector3(4,0,-28)],[Vector3(0,0,-13),Vector3(1.5,0,-22)]],"radio":[["Jordan","Somebody's guarding the main breaker on Loop Street. In the dark. With sunglasses."],["Jordan","They can't see much. Neither can you. Use the ledges."]]},
    {"do":"scene","leave":N+Vector3(5,.1,3),"shots":[
      S(N,[Vector3(5,.8,4),Vector3(0,2.6,0),Vector3(4,1.0,3.4),Vector3(0,2.8,0)],[["NOCTURNAL",Vector3(0,1.7,0),Vector3(4,1.5,3),"Hover"],["YOU",Vector3(3.2,0,1.6),V,"brace"]],[["NOCTURNAL","The dark was here first. You all just kept interrupting it."],["YOU","People are stuck in elevators!"],["NOCTURNAL","I don't pick the night. He rents it from me."]],{"hour":22.5,"key":[Vector3(1,3,2),"9a74ff",2.2]}),
      S(N,[Vector3(1.6,2.6,1.9),Vector3(0,3.2,0),Vector3(1.2,2.7,1.5),Vector3(0,3.25,0)],[["NOCTURNAL",Vector3(0,1.7,0),Vector3(4,1.5,3),"Talk"],["YOU",Vector3(3.2,0,1.6),V,"brace"]],[["YOU","He? He who?"],["NOCTURNAL","The one who writes your little list."]],{"cut":true,"fov":40,"hour":22.5,"key":[Vector3(1,3,2),"9a74ff",2.2]})]},
    {"do":"boss","who":"Nocturnal","at":N,"half":Vector2(8,7),"hp":8,"page":"LIGHT 'EM UP","line":"You can't hit what you can't see.","tip":"Hit while the lamp is lit","lamps":[N+Vector3(-6,0,-5),N+Vector3(6,0,-5),N+Vector3(-6,0,5),N+Vector3(6,0,5)],"radio":[["Jordan","The street lamps! Hit one, it'll run for a few seconds. They can't hide in the light!"]]},
    {"do":"choice","who":"JORDAN","text":"Hospital's generators have about three minutes. But Nocturnal's getting away, and they KNOW who he is. What do we do?","options":[
-      ["Power the hospital first",func(m):m.flag("night","hospital");fans(300);m.radio([["Jordan","Lights on at Westbrook General. You can hear them cheering from here."]])],
-      ["Go after Nocturnal",func(m):m.flag("night","chase");m.radio([["Nocturnal","Fine. He never works anywhere without a curtain. Now let me sleep."],["Jordan","Daybreak got the hospital. She says you owe her one."]])]]},
+      ["Power the hospital first",func(m):m.flag("night","hospital");m.radio([["Jordan","Three relay boxes between here and the hospital. Punch them, zap them, hug them. Just GO!"]])],
+      ["Go after Nocturnal",func(m):m.flag("night","chase");m.radio([["Jordan","Daybreak's taking the hospital. She says you owe her one. Go get him!"]])]]},
+   {"do":"fix","when":func(m):return m.flag("night")=="hospital","time":80.0,"line":"Wake up the relay boxes","spots":[Vector3(10.7,0,-27),Vector3(-10.7,0,5),Vector3(10.7,0,27)],"each":func(k):power(k*.9)},
+   {"do":"call","when":func(m):return m.flag("night")=="hospital","run":func(m):
+      fans(300)
+      m.radio([["Jordan","Lights on at Westbrook General! You can hear them cheering from here."],["Nia","Fridge is humming. You're my favorite stranger."]]),"wait":.5},
+   {"do":"race","when":func(m):return m.flag("night")=="chase","rival":"Nocturnal","speed":19.0,"color":"b08cff","line":"Stay on Nocturnal","path":[Vector3(-20,16,-44),Vector3(-40,24,-30),Vector3(-40,26,8),Vector3(-18,24,40),Vector3(0,24,28),Vector3(0,24,-8),Vector3(0,24,-34),Vector3(-14,20,-46)]},
+   {"do":"call","when":func(m):return m.flag("night")=="chase","run":func(m):m.radio([["Nocturnal","Fine. You're annoying. He never works anywhere without a curtain."],["Nocturnal","Now let me sleep."]]),"wait":.5},
    {"do":"call","run":func(m):
       power(1.0)
       game.sfx.play("charge",1.2),"wait":1.2},
@@ -178,6 +210,7 @@ func issue_5():
  var K=Vector3(-8,0,73)
  var CAT=["COPYCAT",V,Vector3(2,0,3),"Cheer"]
  return {"number":5,"title":"Bad Copy","color":"d2488a","at":Vector3(-9.6,.05,-20),"hook":"Someone in Evergreen Park is dressed as you",
+  "dress":[["Picnic",Vector3(-11.6,.02,79),.2],["Picnic",Vector3(-21.6,.02,64.6),-.4],["Picnic",Vector3(.4,.02,85),.6],["StageLight",Vector3(-11.4,.02,71.4),1.2],["DirectorChair",Vector3(-4.8,.02,77),3.5],["Clapper",Vector3(-3.9,.02,77.4),3.4],["TVCamera",Vector3(-6.6,.02,78.2),2.9,"ef4fa0"],["Reel",Vector3(1.6,.02,66),.8]],
   "tease":"Trucks have been rolling into Iron Harbor all night. Big ones. Next marker's gold.",
   "steps":[
    {"do":"scene","shots":[
@@ -185,9 +218,15 @@ func issue_5():
      S(K,[Vector3(1.4,1.0,3.6),Vector3(0,1.4,0),Vector3(1.0,1.0,2.9),Vector3(0,1.5,0)],[CAT,["WALT",Vector3(-1.9,0,1.0),V,"Idle"]],[["COPYCAT","FEAR NOT! It is I! Just... Another... GUY!"],["COPYCAT","Lightning! Pchoo! Did you feel it? It's invisible."]],{"hour":11,"fov":50}),
      home([Vector3(.0,1.55,2.2),Vector3(-.2,1.5,3.2),Vector3(.05,1.55,2.35),Vector3(-.2,1.5,3.2)],[["YOU",Vector3(-.2,0,3.3),Vector3(.2,0,1),"slump"]],[["YOU","Is that a bath towel?"]],{"cut":true,"fov":50,"hour":11})]},
    {"do":"clues","suit":false,"line":"Look into Copycat's rescues","radio":[["Jordan","Three daring rescues this morning, all in Evergreen Park. Suspicious. Go look."]],"spots":[
-     [Vector3(-14,0,70),"Check the rescued cat",[["You","The cat has a bow on. And a price tag."],["Jordan","He BOUGHT a cat to rescue?!"]]],
-     [Vector3(-.8,0,64),"Check the terrifying smoke",[["You","It's a fog machine. \"Rental. Return by Thursday.\""],["You","It's sparking a little. That can't be good."]]],
-     [Vector3(-26,0,70),"Read the cards in the bush",[["You","Cue cards. \"GASP.\" \"CHEER.\" \"FAINT, OPTIONAL.\""],["Jordan","Same handwriting as Crashout's script. It's the theater guy!"]]]]},
+     [Vector3(-14,0,70),"Check the rescued cat",[["You","The cat has a bow on. And a price tag."],["Jordan","He BOUGHT a cat to rescue?!"]],"ClueCat"],
+     [Vector3(-.8,0,64),"Check the terrifying smoke",[["You","It's a fog machine. \"Property of Pixel Palace Arcade.\""],["You","It's sparking a little. That can't be good."]],"ClueFog"],
+     [Vector3(-26,0,70),"Read the cards in the bush",[["You","Cue cards. \"GASP.\" \"CHEER.\" \"FAINT, OPTIONAL.\""],["Jordan","Same handwriting as Crashout's script. It's the theater guy!"]],"ClueCards"]]},
+   {"do":"visit","place":"arcade","line":"Ask about the fog machine at Pixel Palace","radio":[["Jordan","Pixel Palace is on Loop Street. Dot runs it. She does not hand out favors."]],"shots":[
+     S(V,[Vector3(-2.2,1.6,5.0),Vector3(-5.0,1.35,3.4),Vector3(-2.6,1.55,4.9),Vector3(-5.0,1.35,3.4)],[["DOT",Vector3(-5.2,0,2.5),Vector3(-4.8,0,4.6),"Idle"],["YOU",Vector3(-4.7,0,4.6),Vector3(-5.2,0,2.5),"slump"]],[["YOU","Who rented your fog machine?"],["DOT","Who's asking?"],["YOU","A... concerned citizen."]],{"home":"arcade","civ":false,"key":[Vector3(-3.8,2.4,4.2),"ffd0f0",1.4]}),
+     S(V,[Vector3(-4.1,1.6,4.2),Vector3(-5.2,1.5,2.5),Vector3(-4.3,1.58,3.95),Vector3(-5.2,1.5,2.5)],[["DOT",Vector3(-5.2,0,2.5),Vector3(-4.7,0,4.6),"Talk"]],[["DOT","Get 400 on Rocket Derby and I might remember."]],{"home":"arcade","civ":false,"cut":true,"fov":42,"key":[Vector3(-3.8,2.4,4.2),"ffd0f0",1.4]})]},
+   {"do":"derby","goal":400,"flag":"derby"},
+   {"do":"scene","shots":func(m):return [
+     S(V,[Vector3(-4.1,1.6,4.2),Vector3(-5.2,1.5,2.5),Vector3(-4.4,1.58,3.85),Vector3(-5.2,1.5,2.5)],[["DOT",Vector3(-5.2,0,2.5),Vector3(-4.7,0,4.6),"Talk"],["YOU",Vector3(-4.7,0,4.7),Vector3(-5.2,0,2.5),"fists"]],[["DOT","Okay. OKAY. You can play." if m.flag("derby") else "That hurt to watch. Fine. Out of pity."],["DOT","Skinny guy. Bath towel. Kick scooter. He does a show in the park at noon."],["DOT","It's not good."]],{"home":"arcade","civ":false,"fov":46,"key":[Vector3(-3.8,2.4,4.2),"ffd0f0",1.4]})]},
    {"do":"chase","who":"COPYCAT","path":[Vector3(-8,0,70),Vector3(-30,0,70),Vector3(-33,0,46.4),Vector3(-4,0,46.4),Vector3(33.4,0,46.4),Vector3(46.4,0,46.4),Vector3(46.4,0,74),Vector3(46.4,0,33.6),Vector3(33.4,0,33.6),Vector3(4,0,33.6),Vector3(-33.4,0,33.6)],"pace":10.5,"line":"Catch Copycat","radio":[["Copycat","Oh no. It's the REAL one. SCOOTER!"],["Jordan","He's on a scooter. A kick scooter. Please catch him. Please."]]},
    {"do":"scene","shots":func(m):
      var at=m.home_at
@@ -210,6 +249,7 @@ func issue_6():
  var B=["RUBBERBAND",Vector3(-.7,0,0),Vector3(4,0,1.4),"Idle"]
  var Q=Vector3(117.7,0,22)
  return {"number":6,"title":"Dead Weight","color":"b8433a","at":Vector3(9.6,.05,24),"hook":"Rubberband wants to talk. He brought noodles",
+  "dress":[["ClueBridge",YARD+Vector3(-9.5,0,7.6),2.7],["ClueRain",YARD+Vector3(9.8,0,7.4),-2.6],["Flood",YARD+Vector3(-13.2,0,-6.6),.9],["Flood",YARD+Vector3(13.2,0,6.8),-2.2],["Reel",YARD+Vector3(-3.4,0,7.8),.4],["Flat",YARD+Vector3(2.4,0,-8.4),.05,"3c6fd0"],["StageLight",YARD+Vector3(5.4,0,-7.8),-.4]],
   "tease":"I've got a lead on the theater guy. I'm going to check it out. Don't worry! I'll be careful.",
   "steps":[
    {"do":"scene","shots":[
@@ -221,8 +261,8 @@ func issue_6():
      ["\"What if we answered it together?\"",func(m):m.flag("band","steady");m.radio([["Rubberband","A trap? For HIM? Oh, I'm so in. I'm basically made of trap."]])]]},
    {"do":"crew","at":YARD,"line":"Get past the harbor crew","roster":["brawler","shooter","shield","kicker","kicker"],"beats":[[YARD+Vector3(-9,0,-5),YARD+Vector3(-9,0,4)],[YARD+Vector3(9,0,4),YARD+Vector3(9,0,-5)],[YARD+Vector3(-4,0,5),YARD+Vector3(4,0,5)],[YARD+Vector3(5,0,-5),YARD+Vector3(-5,0,-5)],[YARD+Vector3(0,0,-2),YARD+Vector3(0,0,3)]],"radio":[["Jordan","The theater guy's getting deliveries at Iron Harbor. Heavy ones. Quiet is better."]]},
    {"do":"clues","line":"Open the crates","spots":[
-     [YARD+Vector3(-6,0,3),"Open crate 14",[["You","\"One bridge, collapsing. Some assembly required.\""],["Jordan","He's shipping in DISASTERS?"]]],
-     [YARD+Vector3(6,0,-3),"Open crate 15",[["You","Rain machines. Rubble. A box marked \"SCREAMS, ASSORTED.\""],["You","And a seating chart. For the whole city."]]]]},
+     [YARD+Vector3(-6,0,3),"Open crate 14",[["You","\"One bridge, collapsing. Some assembly required.\""],["Jordan","He's shipping in DISASTERS?"]],"ClueBridge"],
+     [YARD+Vector3(6,0,-3),"Open crate 15",[["You","Rain machines. Rubble. A box marked \"SCREAMS, ASSORTED.\""],["You","And a seating chart. For the whole city."]],"ClueRain"]]},
    {"do":"scene","leave":YARD+Vector3(-6,.1,2),"shots":[
      S(YARD,[Vector3(-5,1.0,3.6),Vector3(2,1.7,0),Vector3(-3.6,1.1,3.0),Vector3(2,1.7,0)],[["HEAVYWEIGHT",Vector3(5,0,0),Vector3(-4,0,0),"Walk",Vector3(2.4,0,0)],["YOU",Vector3(-2,0,.6),Vector3(4,0,0),"brace"]],[["HEAVYWEIGHT","Shift's over, kid."],["YOU","There are people working back here!"],["HEAVYWEIGHT","Nothing personal. He pays by the pound."]],{"hour":17.5}),
      S(YARD,[Vector3(.4,1.2,2.0),Vector3(2.4,1.9,0),Vector3(.9,1.2,1.6),Vector3(2.4,2.0,0)],[["HEAVYWEIGHT",Vector3(2.4,0,0),Vector3(-4,0,0),"Cheer"]],[["HEAVYWEIGHT","HRRRAAAAH!"]],{"cut":true,"fov":54,"tick":quake})]},
@@ -258,6 +298,7 @@ func quake(film,_dt,t):
 func issue_7():
  var H=HALL+Vector3(0,1.2,-14)
  return {"number":7,"title":"Opening Night","color":"8a1f3a","at":Vector3(9.6,.05,-6),"hook":"Jordan isn't answering. Go home",
+  "dress":theater(),
   "tease":"Tomorrow night. Whole city. You and me. ...Can we order food first?",
   "steps":[
    {"do":"scene","shots":[
@@ -265,12 +306,16 @@ func issue_7():
      home([Vector3(.9,1.55,2.6),Vector3(-.3,1.45,2.9),Vector3(.7,1.55,2.7),Vector3(-.3,1.45,2.9)],[["YOU",Vector3(-.4,0,2.9),Vector3(2,0,2.7),"work"]],[["CAP","A SCRIPT ON THE DESK. FANCY PAPER."],["YOU","\"JORDAN, the best friend. Funny. Loyal.\""],["YOU","\"Exits in act two.\""]],{"cut":true,"fov":44,"hour":20}),
      home([Vector3(-.4,1.3,1.6),Vector3(-.4,1.5,2.9),Vector3(-.4,1.4,1.9),Vector3(-.4,1.55,2.9)],[["YOU",Vector3(-.4,0,2.9),Vector3(-.4,0,0),"fists"]],[["YOU","There's more. There's a page about ME."],["YOU","It's dated... the night of the accident."]],{"cut":true,"fov":44,"hour":20})]},
    {"do":"clues","set":"lab","suit":false,"line":"Remember that night","radio":[["You","I've walked through this night a hundred times. I never looked down."]],"spots":[
-     [LAB+Vector3(-3.0,0,2.2),"Read the door log",[["You","My badge. 11:40. Then another one. 2:09 in the morning."],["You","\"GUEST. DRAMA DEPARTMENT.\""]]],
-     [LAB+Vector3(2.2,0,-1.2),"Look at the bolts",[["You","These were loosened. Not worn out. Loosened."],["You","It was never an accident."]]],
-     [LAB+Vector3(3.4,0,2.6),"Pick up the page",[["You","\"INTERIOR. LAB. NIGHT. The nobody falls.\""],["You","\"He gets up.\""]]]]},
+     [LAB+Vector3(-3.0,0,2.2),"Read the door log",[["You","My badge. 11:40. Then another one. 2:09 in the morning."],["You","\"GUEST. DRAMA DEPARTMENT.\""]],"ClueLog"],
+     [LAB+Vector3(2.2,0,-1.2),"Look at the bolts",[["You","These were loosened. Not worn out. Loosened."],["You","It was never an accident."]],"ClueBolts"],
+     [LAB+Vector3(3.4,0,2.6),"Pick up the page",[["You","\"INTERIOR. LAB. NIGHT. The nobody falls.\""],["You","\"He gets up.\""]],"CluePage"]]},
    {"do":"scene","shots":[
      S(ROOF,[Vector3(2.4,.7,2.6),Vector3(0,1.4,0),Vector3(1.8,.8,2.1),Vector3(0,1.5,0)],[["YOU",V,Vector3(3,0,2),"fists"]],[["YOU","He wrote me."],["YOU","Fine. Let's see him write THIS."]],{"hour":21,"civ":false,"key":[Vector3(1.4,2.2,2),"ff6a7a",1.8]})]},
-   {"do":"go","at":Vector3(76.5,0,-78),"r":5.0,"line":"Get to the Starlight Theater on The Strip","radio":[["You","Curtain guy. Nocturnal said he never works without a curtain. There's one theater left in this city."]]},
+   {"do":"visit","place":"police","line":"Report it. Sgt. Park, 4th Precinct","radio":[["You","I can't call Jordan about Jordan. The precinct. Sergeant Park will know something."]],"shots":[
+     S(V,[Vector3(3.0,1.7,2.4),Vector3(.2,1.4,-.4),Vector3(2.6,1.65,2.0),Vector3(.2,1.4,-.5)],[["SGT. PARK",Vector3(0,0,-1.6),Vector3(.5,0,1.3),"Talk"],["YOU",Vector3(.5,0,1.2),Vector3(0,0,-1.6),"alarm"]],[["YOU","My friend's gone. The theater guy took him."],["SGT. PARK","Forty reports tonight, kid. Every one reads like a script."]],{"home":"police","civ":false,"hour":21}),
+     S(V,[Vector3(.9,1.85,.6),Vector3(0,1.65,-1.6),Vector3(.75,1.8,.25),Vector3(0,1.65,-1.6)],[["SGT. PARK",Vector3(0,0,-1.6),Vector3(.5,0,1.3),"Idle"]],[["SGT. PARK","One building pays its power bill in cash. The Starlight. Closed nine years."],["SGT. PARK","I can't get a warrant for a closed theater."]],{"home":"police","civ":false,"cut":true,"fov":42,"hour":21}),
+     S(V,[Vector3(-.7,1.75,-.1),Vector3(.5,1.5,1.2),Vector3(-.55,1.72,.1),Vector3(.5,1.5,1.2)],[["YOU",Vector3(.5,0,1.2),Vector3(0,0,-1.6),"fists"]],[["YOU","I don't need one."],["SGT. PARK","I know. That's why the side door isn't in my report."]],{"home":"police","civ":false,"cut":true,"fov":46,"hour":21})]},
+   {"do":"go","at":Vector3(76.5,0,-78),"r":5.0,"line":"Get to the Starlight Theater on The Strip","radio":[["You","Nocturnal said he never works without a curtain. Hold on, Jordan."]]},
    {"do":"crew","hall":true,"at":HALL+Vector3(0,0,6),"line":"Reach Jordan without being seen","roster":["shooter","kicker","brawler","shield","shooter"],"beats":[[HALL+Vector3(-7,0,18),HALL+Vector3(-7,0,-4)],[HALL+Vector3(7,0,-4),HALL+Vector3(7,0,18)],[HALL+Vector3(-14,0,-4),HALL+Vector3(-14,0,14)],[HALL+Vector3(14,0,14),HALL+Vector3(14,0,-4)],[HALL+Vector3(-3,0,-5),HALL+Vector3(3,0,-5)]],"radio":[["You","Ushers with guns. Classy."],["You","Catwalks up top. Drop on them from there."]]},
    {"do":"scene","hall":true,"leave":HALL+Vector3(0,1.3,-10),"shots":[
      S(H,[Vector3(0,2.2,9),Vector3(0,1.6,-2),Vector3(0,1.9,6.5),Vector3(0,1.7,-2)],[["JORDAN",Vector3(-1.8,0,-2),Vector3(-1.8,0,6),"sit"],["THE DIRECTOR",Vector3(1.6,0,-2.4),Vector3(0,0,8),"Talk"]],[["THE DIRECTOR","And HERE he is! Right on cue. He always gets up."],["JORDAN","Hey, %NAME%. I found the theater guy."]],{"here":true,"enter":chair}),
@@ -283,6 +328,11 @@ func issue_7():
      home([Vector3(-1.8,1.5,1.4),Vector3(.7,1.15,3.6),Vector3(-1.4,1.45,1.8),Vector3(.7,1.2,3.6)],[["JORDAN",Vector3(1.4,0,3.8),Vector3(-1,0,2.6),"slump"],["YOU",Vector3(-.1,0,3.2),Vector3(3,0,4),"slump"]],[["YOU","You could have gotten hurt."],["JORDAN","He offered me a part, you know. The one who betrays you. Big money."],["YOU","What did you say?"],["JORDAN","I said I already have a part."]],{"hour":23}),
      home([Vector3(.2,1.5,2.3),Vector3(1.4,1.35,3.8),Vector3(.4,1.5,2.6),Vector3(1.4,1.35,3.8)],[["JORDAN",Vector3(1.4,0,3.8),Vector3(-1,0,2.6),"alarm"]],[["JORDAN","Uh. He's on every screen in the city."],["THE DIRECTOR","Tomorrow night. One show only. \"NUMBER ONE.\""]],{"cut":true,"fov":44,"hour":23,"key":[Vector3(.7,1.5,2.9),"ff5a6a",1.0]})]}],
   "goals":[["Crossed the theater unseen",unseen],["Got Jordan home first try",clean],["Found out who wrote you",func(_c):return true]]}
+
+# On the couch, not in it.
+func seated(film,A):
+ var j=film.cast.get("JORDAN")
+ if j:j.get_parent().position.y=A.y-.42
 
 func chair(film,A):
  var j=film.cast.get("JORDAN")
@@ -306,7 +356,11 @@ func issue_8():
  var H=HALL+Vector3(0,1.2,-14)
  var D=["THE DIRECTOR",Vector3(1.4,0,-2.4),Vector3(0,0,8),"Talk"]
  return {"number":8,"title":"Number One","color":"d9a520","at":Vector3(20,.05,-86),"hook":"The Director is waiting on top of Kestrel Tower",
+  "dress":theater()+[["Flat",Vector3(-7.2,0,15.5),.6,"d8434a"],["Flat",Vector3(7.2,0,4.5),-.6,"f4b63a"],["StageLight",Vector3(-7.6,0,6),1.2],["DirectorChair",Vector3(10.4,.05,12),-1.6]],
   "steps":[
+   {"do":"scene","shots":[
+     home([Vector3(-1.6,1.45,1.5),Vector3(.7,1.1,3.7),Vector3(-1.2,1.4,1.9),Vector3(.7,1.15,3.7)],[["JORDAN",Vector3(1.4,0,3.9),Vector3(-1,0,2.6),"sit"],["YOU",Vector3(-.85,0,3.55),Vector3(1.4,0,3.9),"slump"]],[["JORDAN","Before you go fight a man in a top hat. Eat."],["YOU","What if I mess it up?"]],{"hour":18.2,"civ":false,"enter":seated}),
+     home([Vector3(.1,1.3,2.5),Vector3(1.4,1.05,3.9),Vector3(.3,1.3,2.75),Vector3(1.4,1.05,3.9)],[["JORDAN",Vector3(1.4,0,3.9),Vector3(-1,0,2.6),"sit"]],[["JORDAN","Then I'm eating your noodles."],["JORDAN","...Come back, okay?"]],{"cut":true,"fov":42,"hour":18.2,"civ":false,"enter":seated})]},
    {"do":"scene","shots":[
      S(T,[Vector3(-1.2,1.5,4.2),Vector3(0,1.4,0),Vector3(-.8,1.5,3.4),Vector3(0,1.45,0)],[["THE DIRECTOR",Vector3(0,0,-1.1),Vector3(0,0,4),"Talk"],["YOU",Vector3(0,0,1.2),Vector3(0,0,-1),"fists"]],[["CAP","THE TOP OF KESTREL TOWER."],["THE DIRECTOR","Three disasters. Tonight. One hero saves them all."],["THE DIRECTOR","By midnight you are number one. They will build the STATUE."]],{"hour":19.0,"key":[Vector3(1.6,3.2,2.4),"ffd0a0",2.4]}),
      S(T,[Vector3(.8,1.6,-.4),Vector3(0,1.55,1.2),Vector3(.6,1.6,-.1),Vector3(0,1.55,1.2)],[["THE DIRECTOR",Vector3(0,0,-1.1),Vector3(0,0,4),"Idle"],["YOU",Vector3(0,0,1.2),Vector3(0,0,-1),"fists"]],[["YOU","And the people in them?"],["THE DIRECTOR","Extras."],["YOU","I've been twenty before. I was fine at twenty."]],{"cut":true,"fov":42,"hour":19.0,"key":[Vector3(1.4,2.6,-.6),"ffd0a0",2.2]}),

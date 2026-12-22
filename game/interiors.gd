@@ -311,9 +311,10 @@ func light():
  var h=block.hour
  var day=smoothstep(5.6,7.6,h)*(1.0-smoothstep(17.6,19.8,h))
  for g in glass:g.material_override.set_shader_parameter("day",day)
- for l in lamps:l[0].light_energy=l[1]*lerpf(2.1,1.05,day)
+ var live=lerpf(.12,1.0,clampf(block.borough.power,0,1)) # the blackout reaches indoors too
+ for l in lamps:l[0].light_energy=l[1]*lerpf(2.1,1.05,day)*live
  block.env.ambient_light_color=Color(mood[9]).lerp(Color(mood[8]),day)
- block.env.ambient_light_energy=lerpf(.5,.66,day)
+ block.env.ambient_light_energy=lerpf(.5*lerpf(.6,1.0,live),.66,day)
  block.env.fog_density=0.0
  block.sun.rotation=Vector3(-.95,.5,0)
  block.sun.light_color=Color(mood[10]).lerp(Color("fff6e4"),day)
