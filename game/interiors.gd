@@ -68,6 +68,7 @@ func open(id,hero):
  mood=LOOK[id]
  room(PLACES[id][3])
  call(id)
+ if id!="campus":preload("res://room_detail.gd").new().dress(self)
  shadows()
  block.sun.shadow_enabled=false
  light()
