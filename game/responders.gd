@@ -81,6 +81,11 @@ func watch(dt):
  if events.active=="" or events.reported or not CALLS.has(events.active):
   hang_up()
   return
+ # Nobody got a call out? The city still notices. Help never waits for the hero to ask.
+ if events.time>14 and UNIT.has(events.active) and not (events.gang and events.gang.quiet):
+  hang_up()
+  events.report(false,"The city")
+  return
  if caller:
   if not is_instance_valid(caller) or caller.state!="phone": # had to run: somebody else will have to call
    hang_up()
@@ -211,7 +216,10 @@ func drive(dt):
  var beat=fmod(clock*(1.25 if events.city.game.controls.cfg.get("effects",true) else .4),1.0)<.5
  lens[0].visible=beat
  lens[1].visible=not beat
- for n in crew:n.tick(dt)
+ for n in crew:
+  if n.tick(dt) and n.state=="walk":
+   n.state="wait"
+   n.timer=1e9
  match stage:
   "drive":
    var left=(goal-rig.position).dot(way)
@@ -259,6 +267,12 @@ func arrive():
   n.timer=1e9
   n.focus=at if at!=null else rig.position+way*20
   crew.append(n)
+  if at==null:continue
+  var off=Vector3(at.x-rig.position.x,0,at.z-rig.position.z).normalized()
+  if unit=="Police": # car between them and the trouble
+   n.position=rig.position-off*1.9+Vector3(-off.z,0,off.x)*(1.1 if i==0 else -1.1)
+  elif at.y<4: # everyone else goes to where it hurts
+   n.go([Vector3(at.x,0,at.z)-off*(2.6+i*.7)+Vector3(-off.z,0,off.x)*(.9 if i==0 else -.9)],2.8)
  crew[0].say(ARRIVE[unit][randi()%ARRIVE[unit].size()],3)
  if sos:
   rally()

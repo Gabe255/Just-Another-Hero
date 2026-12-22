@@ -61,6 +61,7 @@ var worker
 var wreck
 var driver
 var medic_van
+var medics=[]
 var carried=null
 var aided=false
 var freed=false
@@ -418,6 +419,7 @@ func start_accident():
   smoke.mesh.material=StandardMaterial3D.new()
   smoke.mesh.material.albedo_color=Color(.35,.37,.42,.55)
   smoke.mesh.material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ medics=[]
  driver=person(903,"Driver",Vector3(.2,0,CRASH_Z+4.6))
  driver.state="sit"
  driver.timer=1e9
@@ -427,8 +429,10 @@ func start_accident():
  alert("CRASH   /   Two-car collision on the avenue. Passenger trapped.")
 
 func tick_accident(dt):
+ if not reported and time>5.0:report(false,"Another driver") # nobody waits for a hero to call an ambulance
  if is_instance_valid(medic_van):
   medic_van.position.z=minf(medic_van.position.z+dt*9,CRASH_Z-5.5)
+  if medic_van.position.z>=CRASH_Z-5.6:treat()
   if medic_van.position.z>=CRASH_Z-5.6 and freed and aided:
    finish("success","Medics have both of them. Clean work, hero.")
    return
@@ -439,6 +443,21 @@ func tick_accident(dt):
 
  if time>150:
   finish("fail","Firefighters cut the passenger out. Everyone's okay, no thanks to us.")
+
+# The medics get out, go to the driver and get to work. If you haven't checked on them yet, they have now.
+func treat():
+ if medics.is_empty():
+  for i in 2:
+   var m=person(870+i,["Medic Sol","Medic Bea"][i],medic_van.position+Vector3(1.7,0,1.2-i*1.6),2)
+   m.go([driver.position+[Vector3(-1.0,0,-.3),Vector3(.1,0,-1.1)][i]],2.6)
+   medics.append(m)
+  medics[0].say("Medics! We've got the driver. Can you get that car off the other one?" if not freed else "Medics! Okay, let's have a look at you.",3.5)
+ for m in medics:
+  if m.path.is_empty() and m.state!="sit":
+   m.state="sit" # down on one knee beside them
+   m.timer=1e9
+   m.focus=driver.position
+   aided=true
 
 # ---------- neighborhood assistance ----------
 func start_lost_property():
@@ -844,7 +863,6 @@ func objective():
   "rescue":return "Reach the dangling worker   %ds"%max(0,int(70-time)) if stage==0 else "Set him down on solid ground"
   "accident":
    if not aided:return "Check on the driver"
-   if not reported:return "Request medics on CityWatch"
    if not freed:return "Lift the wreck" if not city.hero.civilian else "Suit up to lift the wreck"
    return "Wait for the medics"
   "lost_property":return ["Talk to the student","Find the missing bag near the benches","Return the bag to the student"][stage]
@@ -852,7 +870,7 @@ func objective():
 
 func alert_short():
  if job:return job.SHORT
- return {"villain":"supervillain attack","robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"crash, request medics","lost_property":"missing student bag","ambush":"street ambush","deal":"stolen gear deal at the harbor"}.get(active,"")
+ return {"villain":"supervillain attack","robbery":"robbery at Sunrise","rescue":"dangling worker","accident":"two-car crash","lost_property":"missing student bag","ambush":"street ambush","deal":"stolen gear deal at the harbor"}.get(active,"")
 
 func report(by_player=true,who="A resident"):
  if active=="" or reported:return false
@@ -923,13 +941,13 @@ func use(hero):
     aided=true
     hero.visual.gesture.start("tend")
     driver.say("I'm okay... I think. Help him.",3)
-    city.game.notify("Driver's conscious. Now get the passenger out"+("" if reported else " and request medics on CityWatch."))
+    city.game.notify("Driver's conscious. Now get the passenger out.")
    elif not freed and not hero.civilian and hero.position.distance_to(wreck.global_position)<3.2:
     freed=true
     hero.visual.gesture.start("lift")
     wreck.rotation=Vector3(0,.6,0)
     wreck.position.y=.53
-    city.game.notify("Wreck flipped upright. Passenger's free."+("" if reported else " Call medics on CityWatch."))
+    city.game.notify("Wreck flipped upright. Passenger's free.")
 
   "lost_property":
    match stage:

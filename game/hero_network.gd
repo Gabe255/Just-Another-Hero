@@ -253,8 +253,9 @@ func move_partner(p,dt,speed):
   var v=delta.length()/maxf(dt,.001)
   var clip="Idle" if actor.position.y<=.5 else ("Hover" if v<.5 else ("FlyForward" if v>5.0 else "Fly"))
   var player=actor.visual.player
-  if player.current_animation!=clip and player.has_animation(clip):player.play(clip,.35)
-  if clip=="Idle":actor.animate(dt,v)
+  var show=float(p.get("show",0.0))>0.0 and v<.1
+  if not show and player.current_animation!=clip and player.has_animation(clip):player.play(clip,.35)
+  if clip=="Idle" and not show:actor.animate(dt,v)
   else:actor.visual.idle(dt)
 
 func tick(dt,enabled):
@@ -296,7 +297,11 @@ func tick(dt,enabled):
      ledger[who]=int(ledger.get(who,0))+1
      city.game.save()
     else:patrol_route(entry,p)
-  elif p.state=="patrol" and p.route.is_empty():patrol_route(entry,p)
+  elif p.state=="patrol" and p.route.is_empty():
+   if entry.has("district_route") and entry.height==0.0 and entry.name!="Flashpoint" and float(p.get("show",0.0))<14.0:show_off(p,dt)
+   else:
+    p["show"]=0.0
+    patrol_route(entry,p)
   elif p.state=="assisting" and enabled:
    p.assist_age+=dt
    # Only unclaimed missing-property jobs are independently completed in this pass.
@@ -317,6 +322,18 @@ func tick(dt,enabled):
  if city.events.active!="story" and assigned=="" and city.events.time>=24.0 and city.events.reported and offered_serial!=city.events.next_kind:
   offered_serial=city.events.next_kind
   if city.events.assistant_name=="":dispatch()
+
+# At each end of the walk they stop and give the block a show instead of standing in the road.
+func show_off(p,dt):
+ var was=int(p.get("show",0.0)/1.5)
+ p["show"]=float(p.get("show",0.0))+dt
+ var a=p.actor
+ if a.tier>1:return
+ var player=a.visual.player
+ if int(p.show/1.5)==was and p.show>dt:return
+ var clip=["Cheer","Kick","Punch","Kick","Talk","Cheer","Punch","Punch","Kick","Cheer"][was%10]
+ if player.has_animation(clip):player.play(clip,.15)
+ a.face(city.hero.position if a.position.distance_to(city.hero.position)<14 else a.position+Vector3(cos(was*2.1),0,sin(was*2.1)),.5)
 
 func greet_resident():
  for entry in ROSTER:
