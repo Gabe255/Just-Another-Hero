@@ -32,6 +32,7 @@ func cold_open(which):
  h.position=ev.gang.center+Vector3(0,.05,6)
  h.reset_physics_interpolation()
  game.tutorial.begin()
+ game.bookmark("fight")
 
 func down():return game.city.events.active=="ambush" and game.city.events.stage==1
 
@@ -52,6 +53,7 @@ func rewind():
 
 func back_up():
  cold=false
+ game.bookmark("home")
  game.play_origin(origin,"morning")
 
 func begin(which):
@@ -132,7 +134,7 @@ func phone():
 func pause_menu():
  var skip="Skip to origin cinematic"
  game.skin="pause"
- game.dialog("CHAPTER 1 PAUSED",["The opening is saved when the first patrol begins."],["Resume",skip,"Return to title"],func(_i,a):
+ game.dialog("CHAPTER 1 PAUSED",["Your place is saved. Continue brings you back to this scene."],["Resume",skip,"Return to title"],func(_i,a):
   if a=="Resume":game.menu("")
   elif a=="Skip to origin cinematic":finish()
   else:
@@ -157,6 +159,7 @@ func finish():
 func open_lab():
  game.city.inside.leave(game.hero)
  lab_active=true
+ game.bookmark("lab")
  var cinematic=game.cutscene
  cinematic.origin=origin
  cinematic.build_lab()

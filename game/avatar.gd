@@ -375,8 +375,9 @@ func turn(bone,now:Transform3D,by:Quaternion,w:float):
 # then swings off and reaches for the next one.
 const HOLD=.56
 const REACH=.76
+var crawl_way=Vector2(0,1) # along the wall: x sideways, y up
 func scramble(h,w):
- var n=h.get_wall_normal() if h.is_on_wall() else visual_back()
+ var n=h.cling if h.cling!=Vector3.ZERO else (h.get_wall_normal() if h.is_on_wall() else visual_back())
  if absf(n.y)>.4:return
  var face=h.position-n*.33
  var across=Vector3.UP.cross(n)
@@ -386,7 +387,8 @@ func scramble(h,w):
    var t=fposmod(climb+(.5 if (s<0)!=(limb==1) else 0.0),1)
    var swing=smoothstep(0,1,(t-HOLD)/(1-HOLD))
    var y=(1-t/HOLD if t<HOLD else swing)*REACH
-   var spot=face+n*(.03+.17*sin(PI*swing))
+   var spot=face+n*(.03+.17*sin(PI*swing))+across*(y-REACH*.5)*crawl_way.x
+   y=lerpf(REACH*.5,y,absf(crawl_way.y))
    if limb==0:
     grip("UpperArm"+side,"ForeArm"+side,"Hand"+side,spot-across*s*.25+Vector3.UP*(1.2+y),-across*s*.8+n*.5-Vector3.UP*.6,w)
    else:
@@ -472,7 +474,10 @@ func animate(h,dt,boost,carrying):
  var scaling=h.climbing and boost and h.velocity.y>6
  climb_mix=move_toward(climb_mix,float(h.climbing and not scaling),dt*8)
  scale_mix=move_toward(scale_mix,float(scaling),dt*7)
- climb=fposmod(climb+maxf(h.velocity.y,1.2)*dt*HOLD/REACH,1.0)
+ # Hands move only as far as he does, in whichever direction he's going. Hanging still, they hold still.
+ var along=Vector2(h.velocity.dot(Vector3.UP.cross(h.cling)),h.velocity.y)
+ if h.climbing and along.length()>.4:crawl_way=crawl_way.lerp(Vector2(along.x,absf(along.y))/(absf(along.x)+absf(along.y)),1-exp(-dt*12))
+ climb=fposmod(climb+along.length()*(-1.0 if along.y<-.4 and absf(along.y)>absf(along.x) else 1.0)*dt*HOLD/REACH*float(h.climbing),1.0)
  if scaling:
   phase=fposmod(phase+dt*2.5,1.0)
   stride=move_toward(stride,1.0,dt*16)
@@ -485,8 +490,8 @@ func animate(h,dt,boost,carrying):
  var stride_length=minf(.43+.16*turbo,speed*lerpf(.56,.31,run)/maxf(2*hz,.01))
  var support=cos(TAU*(phase*2-lerpf(.56,.31,run)))
  var drop=stride*(.041+.025*run+(.015+.044*run)*support)
- sneak_mix=move_toward(sneak_mix,float(h.sneak and not airborne and h.combat.move==""),dt*5)
- drop+=.2*sneak_mix
+ sneak_mix=move_toward(sneak_mix,(1.45 if h.crouched else float(h.sneak))*float(not airborne and h.combat.move==""),dt*6)
+ drop+=.87*(1-cos(.69*sneak_mix))
  var swing=sin(TAU*(phase+.07))*stride*(1.0-fight_mix)
  var rock=.038*swing*(1-run)
  position.x=rock
@@ -693,8 +698,8 @@ func animate(h,dt,boost,carrying):
   # Sneaking: hips low (the standing half of the bend; steps get theirs from leg_cycle), hands ready.
   thigh-=.69*sneak_mix*(1-stride)
   knee+=1.38*sneak_mix*(1-stride)
-  shoulder=lerpf(shoulder,-.5+shoulder*.35,sneak_mix)
-  elbow=lerpf(elbow,-1.25,sneak_mix)
+  shoulder=lerpf(shoulder,-.5+shoulder*.35,minf(sneak_mix,1))
+  elbow=lerpf(elbow,-1.25,minf(sneak_mix,1))
   if h.trick_time>0:
    var show=sin(PI*clampf(h.trick_time/h.TRICK_LENGTH,0,1))
    var tuck=h.trick==1
@@ -816,7 +821,7 @@ func animate(h,dt,boost,carrying):
   var narrow=.112*stride+.08*cruise
   bend("UpLeg"+side,pose[0],-s*narrow+.22*curl_in+s*splay)
   bend("Leg"+side,pose[1])
-  var tip_foot=foot_roll(t,run)*stride*(1-sneak_mix*.5)
+  var tip_foot=foot_roll(t,run)*stride*(1-minf(sneak_mix,1)*.5)
   bend("Foot"+side,clampf(-pose[0]-pose[1]+tip_foot,-.93,.8)*(1-air_mix)+lerpf(.62*push+.15*(1-drop_in),.4+.3*cruise,flight_mix)*air_mix,s*narrow)
   bend("Toes"+side,-.45*push_off(t,lerpf(.56,.31,run))*stride)
   bend("UpperArm"+side,pose[2],pose[4]*s,s*.22*drive if not launcher and not blast else 0.0)

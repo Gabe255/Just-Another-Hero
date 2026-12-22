@@ -420,6 +420,7 @@ func comic_scenes():
  shot.ask={"who":"YOU","text":"Left or right?","options":["Left","Right"],"pick":func(k):picked[0]=k}
  g.cutscene.roll([shot],func():got[0]=9)
  await wait(2)
+ g.cutscene.press()
  g.cutscene.press() # tapped ahead before the line was said
  g.back()
  await wait(60)

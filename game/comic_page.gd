@@ -13,6 +13,11 @@ var tail=null # screen point of the speaker's mouth, or null when they are off-p
 var age=0.0
 var keep_below=0.0 # the caption box owns the top-left corner
 var keep_above=0.0 # answer buttons own the bottom right; 0 = none
+var side=0.0 # which side of the speaker this balloon sits on. Picked once: re-deciding every frame made it flicker.
+var rest=null # where the balloon is; it glides there, it never jumps
+var mouth=Vector2.ZERO
+var glide=1.0
+var hold=0.0 # 0..1 while somebody holds to skip
 var wipe=0.0 # 0..1 covers the page, 1..2 uncovers it, 0 = nothing
 
 func _ready():
@@ -23,6 +28,8 @@ func speak(text,shout=false):
  words=text.to_upper()
  loud=shout
  age=0
+ side=0.0
+ rest=null
 
 # specs: list of polygons in 0..1 page space. Each gets its own live camera into the same world.
 func open_panels(polys):
@@ -52,6 +59,7 @@ func close_panels():
 func _process(dt):
  if not is_visible_in_tree():return
  age+=dt
+ glide=1-exp(-dt*9)
  for p in panels:p.age+=dt
  queue_redraw()
 
@@ -93,6 +101,7 @@ func _draw():
    draw_polygon(shape,PackedColorArray([Color.WHITE]),uv,p.port.get_texture())
    ink_line(shape,7)
  if words!="":balloon()
+ if hold>.1:draw_arc(Vector2(s.x-52,s.y-86),17,-PI/2,-PI/2+TAU*minf(hold,1),32,GOLD,7,true)
  if wipe>0:
   var slant=s.y*.34
   var x0=-slant-40.0
@@ -113,13 +122,17 @@ func balloon():
  var half=Vector2(minf(text.x,width)*.5+42,text.y*.5+26)
  var at=Vector2(s.x*.5,s.y-half.y-44)
  if tail!=null:
-  var side=1.0 if tail.x<s.x*.5 else -1.0
-  at=tail+Vector2(side*(half.x+70),-half.y-46)
+  mouth=tail if side==0 else mouth.lerp(tail,glide)
+  if side==0:side=1.0 if tail.x<s.x*.5 else -1.0
+  at=mouth+Vector2(side*(half.x+70),-half.y-46)
+ elif rest!=null and side!=0:at=rest # out of the picture for a moment: stay put
  elif keep_above>0:at=Vector2.ZERO # nobody to point at: top corner, clear of faces and answers
  at.x=clampf(at.x,half.x+34,s.x-half.x-34)
  at.y=clampf(at.y,half.y+34,s.y-half.y-40)
  if at.x-half.x<480:at.y=maxf(at.y,keep_below+half.y+12)
  if keep_above>0:at.y=minf(at.y,keep_above-half.y-16)
+ rest=at if rest==null else rest.lerp(at,glide)
+ at=rest
  var pop=1.0-.35*pow(1.0-clampf(age/.13,0,1),2)
  half*=pop
  var shape=PackedVector2Array()
@@ -130,8 +143,8 @@ func balloon():
   if loud:r=1.18 if i%4==0 else (.98 if i%2==0 else 1.06)
   shape.append(at+Vector2(signf(c.x)*pow(absf(c.x),.72),signf(c.y)*pow(absf(c.y),.72))*half*r)
  var beak=null
- if tail!=null:
-  var d=tail-at
+ if side!=0:
+  var d=mouth-at
   var tip=at+d*(1.0-minf(56.0/maxf(d.length(),1),.5))
   var n=d.normalized().orthogonal()*15
   beak=PackedVector2Array([at+n,tip,at-n])

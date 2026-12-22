@@ -182,6 +182,53 @@ func run():
  Input.action_release("forward")
  Input.action_release("jump")
  check(h.climbing and kept>8 and slid<.03,"hands hold the wall while he climbs (%d frames, moved %.3f)"%[kept,slid])
+ # Nothing held: he hangs there. Then sideways, round the corner, down, and off.
+ var from=h.position
+ await wait(60)
+ check(h.climbing and h.position.distance_to(from)<.1,"let go of everything and he just holds on (%.2f)"%h.position.distance_to(from))
+ h.position.x=2.0
+ await wait(3)
+ from=h.position
+ Input.action_press("right")
+ last=h.visual.joint("Hand.L")
+ kept=0
+ slid=0.0
+ for i in 40:
+  await physics_frame
+  var now=h.visual.joint("Hand.L")
+  if i>25 and fposmod(h.visual.climb,1)>.08 and fposmod(h.visual.climb,1)<h.visual.HOLD-.04:
+   kept+=1
+   slid=maxf(slid,now.distance_to(last))
+  last=now
+ check(h.climbing and h.position.x-from.x>2 and absf(h.position.y-from.y)<.2,"and crawls sideways (%.1f m, dropped %.2f)"%[h.position.x-from.x,from.y-h.position.y])
+ check(kept>3 and slid<.05,"hand over hand (%d frames, moved %.3f)"%[kept,slid])
+ for i in 90:
+  await physics_frame
+  if h.cling.x>.9 and h.corner.is_empty():break
+ Input.action_release("right")
+ await wait(5)
+ check(h.climbing and h.cling.x>.9 and h.position.x>6,"round the corner of the building (%s at %.1f)"%[h.cling,h.position.x])
+ await wait(60)
+ from=h.position
+ Input.action_press("back")
+ await wait(30)
+ Input.action_release("back")
+ check(h.climbing and from.y-h.position.y>1.5,"and back down (%.1f m)"%(from.y-h.position.y))
+ await wait(2)
+ await tap("jump")
+ await wait(15)
+ check(not h.climbing and h.position.x-from.x>1.5,"jump lets fly off the wall (%.1f m out)"%(h.position.x-from.x))
+ # Low behind a car: a guard looking straight at him sees a car.
+ slab.position.y=-60
+ put(Vector3(5,.1,14))
+ await wait(30)
+ await tap("descend")
+ await wait(20)
+ var head=h.visual.joint("Head").y-h.position.y
+ check(h.crouched and head<1.2,"crouch gets him low (head at %.2f)"%head)
+ await tap("jump")
+ await wait(3)
+ check(not h.crouched,"and jumping stands him up")
  slab.queue_free()
  print("Move failures ",failed)
  quit(1 if failed else 0)

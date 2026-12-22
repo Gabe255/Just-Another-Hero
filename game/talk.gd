@@ -46,6 +46,7 @@ func turn():
   line=line.substr(cut+2)
  words.text=line
  words.visible_characters=0
+ words.visible=not bare() # not even for the first frame
  g.sfx.speak(who,line)
 
 # Inside a cutscene the speaker has a balloon already: only the answers show.

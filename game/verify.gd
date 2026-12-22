@@ -1226,6 +1226,15 @@ func cold_open():
  g.choose()
  await frames(2)
  check(g.page=="cutscene" and g.cutscene.act=="morning" and not g.chapter.cold and g.city.data.name!="","then the story backs up to that morning")
+ check(g.city.data.opening=="home" and int(g.profile.data.origin)==1,"quitting here comes back to that morning")
+ # One stray tap changes nothing. Two turn the page. Holding skips.
+ var panel_at=g.cutscene.shot
+ g.cutscene.press()
+ g.cutscene.held=false
+ check(g.cutscene.shot==panel_at,"a stray tap skips nothing")
+ g.cutscene.press()
+ g.cutscene.held=false
+ check(g.cutscene.shot==panel_at+1,"a second tap turns the page")
  g.cutscene.stop()
  g.chapter.cleanup()
  g.city.data.merge(held,true)
@@ -1274,9 +1283,18 @@ func intro_checks():
   press.pressed=true
   g._input(press)
   check(g.page=="cutscene","one press only arms skip")
-  g._input(press)
-  await frames(3)
+  await frames(60) # still holding it
   check(g.page=="" and g.incident and not g.cutscene.layer.visible and g.city.inside.place=="" and g.hero.visible and g.get_viewport().get_camera_3d()==g.hero.camera and g.hero.origin==which,"second press skips into gameplay (origin %d)"%which)
+  # Continue puts you back where you were, not at the start of the street.
+  g.hero.position=Vector3(0,.1,-20)
+  await frames(20)
+  var left=g.hero.position
+  g.save()
+  g.menu("select")
+  await frames(2)
+  g.resume()
+  await frames(3)
+  check(g.page=="" and g.hero.position.distance_to(left)<.5 and g.hero.position.distance_to(g.hero.spawn)>5,"continue puts you back where you were (%.1f off)"%g.hero.position.distance_to(left))
  # Isolated story progression assertions on the test profile.
  g.incident.info.closed=true
  g.city.events.clear()

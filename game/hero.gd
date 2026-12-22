@@ -28,6 +28,10 @@ var fast_vault=false
 var vault_time=0.0 # traversal pose timers read by avatar.gd
 var mantle_time=0.0
 var climbing=false
+var cling=Vector3.ZERO # out of the wall he is holding on to
+var let_go=0.0 # just jumped off: don't grab it straight back
+var corner={} # going round the edge of a building: {"to","n"}
+var crouched=false
 var plunge=0.0
 var wall_run=0.0 # seconds spent on the current wall
 var wall_side=0.0
@@ -121,6 +125,9 @@ func reset():
  lock_time=0
  overhang=0
  climbing=false
+ cling=Vector3.ZERO
+ corner={}
+ crouched=false
  wall_run=0
  visual.reset_pose()
  combat.clear()
@@ -338,7 +345,8 @@ func step(dt):
  pivot.rotation.x=clamp(pivot.rotation.x-look.y,-1.12,0.75)
  track_lock(dt,look)
  if climbing and look.length()<.002: # tilt the camera up the wall so you can see where you're climbing
-  pivot.rotation.x=lerpf(pivot.rotation.x,.32,1-exp(-dt*2.5))
+  pivot.rotation.x=lerpf(pivot.rotation.x,.32 if velocity.y>1 else -.1,1-exp(-dt*2.5))
+  if cling!=Vector3.ZERO:pivot.rotation.y=lerp_angle(pivot.rotation.y,atan2(cling.x,cling.z),1-exp(-dt*(7.0 if let_go<0 else 1.6)))
  bank=lerpf(bank,clampf(-look.x/dt*.16,-.38,.38),1-exp(-7*dt))
  var stick=(Input.get_vector("left","right","forward","back",cfg.deadzone)+controls.touch).limit_length()
  steer=stick.length()
@@ -390,6 +398,10 @@ func step(dt):
   speed=lerpf(12,tuning.speed*swift,smoothstep(4,13,horizontal.length()))
  if guard: speed*=0.48
  if sneak and grounded and not boost:speed=minf(speed,4.6)
+ if grounded and not flying and not civilian and Input.is_action_just_pressed("descend"):crouched=not crouched
+ if not grounded or flying or boost or guard or dash_time>0 or lunge_time>0 or combat.move!="" or carrying:crouched=false
+ if crouched:speed=minf(speed,3.3)
+ pivot.position.y=lerpf(pivot.position.y,1.1 if crouched else 1.55,1-exp(-dt*7))
  if grounded or flying:fast_vault=false
  if dash_time<=0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)
@@ -399,6 +411,8 @@ func step(dt):
   horizontal=horizontal.move_toward(dir*speed,dt*accel)
   velocity.x=horizontal.x
   velocity.z=horizontal.z
+ let_go=move_toward(let_go,0,dt)
+ if flying:cling=Vector3.ZERO
  if flying:
   state="Flight"
   # Hold descend and he drops like a stone. Let go to pull up, or keep holding and hit the street hard.
@@ -409,6 +423,7 @@ func step(dt):
   if lift or assists.get("flight stabilization",true):
    velocity.y=move_toward(velocity.y,lift,dt*(70 if boost or down else 34))
   if grounded and down: flying=false
+ elif cling!=Vector3.ZERO and crawl(dir,boost,jump,down,grounded,tuning,dt):pass
  elif jump_buffer>0 and grace>0:
   landing=0
   roll=0
@@ -472,7 +487,9 @@ func step(dt):
      wall_side=signf(wall.normal.dot(visual.global_basis.x))
      wall_normal=wall.normal
      state="WallRun"
-    elif (jump or (boost and into)) and is_on_wall() and assists.get("auto climb",true):
+    elif (jump or into) and is_on_wall() and let_go<=0 and lunge_time<=0 and (jump or boost or velocity.y<4) and assists.get("auto climb",true):
+     # Touch a wall and he sticks to it. crawl() takes it from the next tick.
+     if absf(get_wall_normal().y)<.35:cling=(get_wall_normal()*Vector3(1,0,1)).normalized()
      velocity.y=tuning.climb*soaring if boost else 5.5
      if is_on_ceiling(): # under an awning or balcony: swing out past its edge, then climb its face and mantle onto it
       overhang=.35
@@ -540,7 +557,8 @@ func step(dt):
   recovered.emit()
  if dash_time>0: state="Dash"
  if roll>0: state="Roll"
- if dir.length()>0.1: visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*16))
+ if cling!=Vector3.ZERO:visual.rotation.y=lerp_angle(visual.rotation.y,atan2(cling.x,cling.z),min(1,dt*16))
+ elif dir.length()>0.1: visual.rotation.y=lerp_angle(visual.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*16))
  var request=""
  if Input.is_action_just_pressed("blast"): request="blast"
  elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
@@ -565,6 +583,8 @@ func step(dt):
  if request=="strike" and state in ["WallRun","Climb"] and not civilian:
   var push=wall_normal if state=="WallRun" else (get_wall_normal() if is_on_wall() else visual.global_basis.z)
   velocity+=push*9+Vector3.UP*3
+  cling=Vector3.ZERO
+  let_go=.5
   state="Jump"
   wall_run=0
   climbing=false
@@ -603,6 +623,66 @@ func step(dt):
  camera.fov=lerpf(camera.fov,(68 if bounds==Vector3.ZERO else 58)+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
  # Indoors the camera sits closer. After a wall squeezes it in, ease back out instead of popping.
  arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace+.35*brawl+haul if bounds==Vector3.ZERO else 3.5,1-exp(-dt*7))
+
+# Holding on to a wall, no button needed: stick towards it is up, away is down, sideways is sideways, nothing is hang there.
+# Jump leaps up the wall if you're pushing up, off it if you're not. Down lets go.
+func crawl(dir,boost,jump,down,grounded,tuning,dt):
+ if not corner.is_empty():
+  velocity=Vector3.ZERO
+  position=position.move_toward(corner.to,dt*7)
+  state="Climb"
+  if position.distance_to(corner.to)<.02:
+   cling=corner.n
+   corner={}
+  return true
+ var up=dir.dot(-cling)
+ var wall={}
+ for y in [.95,1.5,.35]: # a window ledge or a gap between bricks is not the end of the wall
+  if wall.is_empty():wall=ray(position+Vector3.UP*y,position+Vector3.UP*y-cling*1.3)
+ var off=down or guard or dash_time>0 or lunge_time>0 or civilian or (grounded and up<=.25 and not jump)
+ if off or wall.is_empty() or absf(wall.normal.y)>.4:
+  cling=Vector3.ZERO
+  if off:let_go=.4
+  return false
+ cling=(wall.normal*Vector3(1,0,1)).normalized()
+ if jump_buffer>0:
+  jump_buffer=0
+  velocity=Vector3.UP*15 if up>.4 else cling*12+dir*7+Vector3.UP*10.5
+  let_go=.3 if up>.4 else .45
+  cling=Vector3.ZERO
+  state="Jump"
+  cue.emit("dash")
+  return true
+ if jump:up=1.0
+ var across=Vector3.UP.cross(cling)
+ var over=dir.dot(across)
+ if up>.3 and is_on_ceiling(): # under an awning or balcony: swing out past its edge, then climb its face and mantle onto it
+  overhang=.35
+  overhang_out=cling
+  cling=Vector3.ZERO
+  state="Climb"
+  return true
+ if absf(up)<.3:up=0.0 # thumbs are never exactly straight
+ if absf(over)<.3:over=0.0
+ if up>0 and dir.length()>.2 and ray(position+Vector3.UP*1.55,position+Vector3.UP*1.55-cling*1.2).is_empty() and ray(position+Vector3.UP*2.6,position+Vector3.UP*2.6-cling*1.2).is_empty():
+  cling=Vector3.ZERO # the top: the ledge grab below pulls him over it
+  return false
+ if over!=0:
+  var way=across*signf(over)
+  var chest=position+Vector3.UP*.95
+  var inner=ray(chest,chest+way*.8)
+  var beyond=chest+way*.6
+  if inner and absf(inner.normal.y)<.35:cling=(inner.normal*Vector3(1,0,1)).normalized()
+  elif ray(beyond,beyond-cling*1.4).is_empty():
+   # The edge of the building: reach round it, or stop there.
+   var from=chest+way*1.0-cling*1.0
+   var next=ray(from,from-way*1.6)
+   if next and next.normal.dot(way)>.7:corner={"to":next.position+next.normal*.47-Vector3.UP*.95,"n":(next.normal*Vector3(1,0,1)).normalized()}
+   over=0.0
+ var pace=tuning.climb*soaring if boost else 5.5
+ velocity=Vector3.UP*up*pace+across*over*pace*.85-cling*1.5
+ state="Climb"
+ return true
 
 # Pull the torso toward the target in three dimensions. Movement still goes through
 # move_and_slide, with a short braking phase to prevent overshooting during windup.

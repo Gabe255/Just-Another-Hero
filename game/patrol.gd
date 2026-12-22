@@ -477,7 +477,11 @@ func update_hud(goal,prompt,point,show_pin):
   hint_time=10.0
  hints.modulate.a=move_toward(hints.modulate.a,1.0 if hint_time>0 else 0.0,dt*2)
  if touch_buttons.has("descend"):
-  touch_buttons.descend.visible=hero.flying and not hero.civilian
+  touch_buttons.descend.visible=not hero.civilian
+  var low="DOWN" if hero.flying else ("LET GO" if hero.climbing else ("STAND" if hero.crouched else "CROUCH"))
+  if touch_buttons.descend.caption!=low:
+   touch_buttons.descend.caption=low
+   touch_buttons.descend.queue_redraw()
   touch_buttons.use.visible=prompt!=""
   # Only what the moment needs: no guard on a quiet street, no sprint in the middle of a brawl.
   var hero_time=not hero.civilian
@@ -576,9 +580,13 @@ func refresh_touch():
   if item is TouchScreenButton:
    item.visible=item.action=="" or not hero.civilian or item.action in ["use","phone","pause","boost","jump"]
 
+var spot=Vector3.ZERO # last place he stood outdoors: Continue puts him back there
+var autosave=20.0
 func save():
- # Do not overwrite an existing checkpoint during the unsaved civilian prologue.
+ # The opening keeps its own bookmark (chapter_one.gd), so half a prologue never replaces a real checkpoint.
  if chapter.active or chapter.cold:return
+ city.data.opening=""
+ if spot!=Vector3.ZERO:city.data.spot=[spot.x,spot.y,spot.z]
  profile.data.city=city.data
  if incident:
   profile.data.origin=hero.origin
@@ -591,6 +599,34 @@ func save():
     profile.data.rep+=1
     reward("DRONES DOWN!",hero.clock,incident.info.reported)
  if not profile.write(): notify("Checkpoint unavailable. "+profile.error)
+
+# Which scene of the opening to come back to.
+func bookmark(where):
+ city.data.opening=where
+ profile.data.origin=chapter.origin
+ profile.data.city=city.data
+ profile.write()
+
+func resume():
+ var origin=int(profile.data.origin)
+ match str(city.data.opening):
+  "fight":chapter.cold_open(origin)
+  "home":chapter.begin(origin)
+  "lab":
+   chapter.begin(origin)
+   chapter.open_lab()
+  _:start(origin,true)
+
+func keep_place(dt):
+ if hero.is_on_floor() and hero.act.is_empty() and city.inside.place=="" and hero.bounds==Vector3.ZERO:spot=hero.position
+ autosave-=dt
+ if autosave<=0 and profile.error=="":
+  autosave=20.0
+  save()
+
+# Closing the tab or switching apps must not cost anybody their progress.
+func _notification(what):
+ if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_CLOSE_REQUEST] and is_node_ready() and incident and page=="" and profile.error=="":save()
 
 func leave_interior():
  if city.inside.place=="":return
@@ -620,6 +656,13 @@ func start(origin,resume=false):
  hero.origin=origin
  hero.change_outfit(profile.data.get("streetwear",false) if resume else street_start)
  hero.reset()
+ var last=city.data.spot
+ spot=Vector3.ZERO
+ if resume and last.size()==3:
+  var at=Vector3(last[0],last[1],last[2])
+  if not hero.ray(at+Vector3.UP,at+Vector3.DOWN*2).is_empty(): # still solid ground there
+   hero.position=at+Vector3.UP*.05
+   hero.reset_physics_interpolation()
  super_meter=0
  smash.reset()
  moments.clear()
@@ -834,7 +877,7 @@ func draw_menu():
    preview=hero.visual.CIVILIAN
   hero.visual.equip(preview)
   hero.visual.rotation.y=PI-.26
-  rows[5].text=profile.error
+  rows[5].text=profile.error if profile.error!="" or OS.is_userfs_persistent() else "This page can't keep saves after you close it."
   footer.text=footer.text.get_slice("        Esc",0).get_slice("        %s  Back"%("Circle" if controls.ps else "B"),0)
  if page=="phone":
   rows[8].text=city.time_text()+"    /    %s    /    LEVEL %d"%["NO LIST, JUST A HERO" if grade.unplugged() else "#%d ON THE LIST"%grade.place(),1+int(profile.data.get("xp",0))/300]
@@ -852,7 +895,7 @@ func draw_menu():
  elif page=="pause":
   rows[5].text="Guard on blue, release, then Strike."
   rows[6].text="Strike ×3 launches. Strike + Blast pulses."
-  rows[7].text="Fly, then hold Jump to climb."
+  rows[7].text="Jump into a wall to stick. Crawl any way you like."
   rows[8].text=controls.hint("descend")+"   Descend"
   for i in range(5,9):rows[i].modulate=Color("cfe0ff")
  if page=="done":
@@ -872,7 +915,7 @@ func choose():
    elif a=="Starting outfit":
     street_start=not street_start
     draw_menu()
-   elif a=="▶  CONTINUE":start(int(profile.data.origin),true)
+   elif a=="▶  CONTINUE":resume()
    else:intro(int(a.contains("Armored")))
   "pause","done":
    if index==3:
@@ -1021,7 +1064,7 @@ func _input(e):
  controls.detect(e)
  show_touch()
  if page in ["grade","cover"]:
-  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):grade.done()
+  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)) and grade.t>1.2:grade.done()
   return
  if page=="wardrobe":
   wardrobe.input(e)
@@ -1036,7 +1079,9 @@ func _input(e):
   typing.input(e)
   return
  if page=="cutscene":
-  if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):cutscene.press()
+  if e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION):
+   if not e.is_pressed():cutscene.held=false
+   elif not e.is_echo():cutscene.press()
   return
  if page=="select":from_title=true
  if page=="":from_title=false
@@ -1148,6 +1193,7 @@ func _physics_process(dt):
   chapter.tick(dt)
   return
  tutorial.tick(dt)
+ if not chapter.cold:keep_place(dt)
  speed_lines.set_amount(smoothstep(30.0,50.0,Vector2(hero.velocity.x,hero.velocity.z).length()))
  speed_lines.set_pain(maxf(hero.hurt/.34,(1.0-hero.hp/35.0)*(.6+.4*sin(hero.clock*5))) if hero.hp<35 else hero.hurt/.34)
  sfx.set_speed(hero.velocity.length())
@@ -1236,7 +1282,7 @@ func _physics_process(dt):
  if hero.civilian:
   hints.text="%s Jump    %s Sprint    %s Assist / change    %s Phone    %s Pause" % [c.hint("jump"),c.hint("boost"),c.hint("use"),c.hint("phone"),c.hint("pause")]
   return
- hints.text="%s Jump / rise    %s Flight    %s Down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]
+ hints.text="%s Jump / rise    %s Flight    %s Crouch / down    %s Boost    %s Dodge    %s Strike    %s Blast    %s Guard    %s Assist    %s Phone    %s Pause" % [c.hint("jump"),c.hint("fly"),c.hint("descend"),c.hint("boost"),c.hint("dash"),c.hint("strike"),c.hint("blast"),c.hint("guard"),c.hint("use"),c.hint("phone"),c.hint("pause")]
 
 static func lite():return OS.has_feature("web") or "--lite" in OS.get_cmdline_user_args()
 

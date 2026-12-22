@@ -105,16 +105,24 @@ func play(which,scene="origin"):
  next_shot()
  set_process(true)
 
-# A press jumps to the next shot and arms the skip; a second press within 2.5 s skips the rest.
+# One stray tap does nothing but show how it works. Tap again for the next panel, hold to skip the scene.
+const HOLD=.75
+var held=false
+var holding=0.0
 func press():
- if armed>0 and shots[-1].has("ask"): # a question can't be skipped, only the way to it
+ held=true
+ holding=0.0
+ if armed>0:next_shot()
+ armed=2.5
+
+func skip():
+ held=false
+ holding=0.0
+ if shots[-1].has("ask"): # a question can't be skipped, only the way to it
   shot=shots.size()-2
   next_shot()
   t=shots[-1].len
- elif armed>0:stop()
- else:
-  armed=2.5
-  next_shot()
+ else:stop()
 
 # "ask": {who, text, options, pick}: the speaker's balloon and your answers, on the panel itself.
 func ask():
@@ -263,6 +271,8 @@ func act_cast(s,A,dt,tt):
 func stop():
  playing=false
  asking=false
+ held=false
+ page.hold=0.0
  page.keep_above=0.0
  set_process(false)
  layer.hide()
@@ -305,7 +315,12 @@ func _process(dt):
  t+=dt
  game.sfx.set_music(false,dt)
  armed=maxf(0,armed-dt)
- skip_hint.text="TAP AGAIN TO SKIP ALL  ▶▶" if armed>0 else "Tap: next  ▶     Double-tap: skip  ▶▶"
+ holding=holding+dt if held else 0.0
+ if holding>=HOLD:
+  skip()
+  if not playing or asking:return
+ page.hold=holding/HOLD
+ skip_hint.text="Hold to skip  ▶▶" if holding>.15 else "Tap again: next  ▶     Hold: skip  ▶▶"
  var s=shots[shot]
  page.wipe=0.0
  if t<.2 and shot>0 and not s.has("cut"):page.wipe=1.0+t/.2
@@ -336,7 +351,7 @@ func _process(dt):
     var v=voice_of(speaker)
     if v:v.say(clampf(line[2].length()*.05,.58,2.65))
  if asking:speaker=s.ask.who
- skip_hint.visible=not asking
+ skip_hint.visible=not asking and armed>0
  page.keep_above=game.talk.choice(0).position.y if asking else 0.0
  flash.color=Color(1,1,1,clampf(1.0-(t-flash_at)/.28,0,1) if t>=flash_at else 0.0)
  if hero.visible:

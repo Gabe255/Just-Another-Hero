@@ -509,12 +509,12 @@ func facing(t):return -t.n.global_basis.z.normalized()
 
 # People watch the street, not the sky: anything well above eye level goes unseen.
 # Up close you're in the corner of his eye. Further off he has to be looking your way.
-func sees(t,p,reach=15.0):
+func sees(t,p,reach=15.0,mask=1):
  var gap=p-eyes(t)
  var flat=Vector3(gap.x,0,gap.z)
  if flat.length()>reach or gap.y>1.7+flat.length()*.12:return false
  if flat.length()>.9 and flat.normalized().dot(facing(t))<lerpf(.35,.64,smoothstep(3,9,flat.length())):return false
- return hero.ray(eyes(t),p).is_empty()
+ return hero.ray(eyes(t),p,mask).is_empty()
 
 func wake():
  quiet=false
@@ -579,9 +579,10 @@ func watch(dt):
   near=minf(near,d)
   # Hearing: sprinting feet or a low fast flyby makes him turn round. Only seeing you gives you away.
   var loud=flat>11 and d<7 and absf(hero.position.y-t.n.position.y)<3
-  var seen=take.is_empty() and not hero.civilian and sees(t,hero.position+Vector3.UP*1.1)
+  # Crouched, a parked car or a crate really hides you.
+  var seen=take.is_empty() and not hero.civilian and sees(t,hero.position+Vector3.UP*(.6 if hero.crouched else 1.1),12.0 if hero.crouched else 15.0,5 if hero.crouched else 1)
   if seen:
-   t.eye+=dt*(2.2 if d<4 else (.95 if d<9 else .45))*(.55 if flat<4.7 else 1.0)*(1.4 if nervous else 1.0)*[.75,1.0,1.3][level]
+   t.eye+=dt*(2.2 if d<4 else (.95 if d<9 else .45))*(.35 if hero.crouched else (.55 if flat<4.7 else 1.0))*(1.4 if nervous else 1.0)*[.75,1.0,1.3][level]
   elif loud:t.eye=maxf(t.eye,minf(t.eye+dt*.7,.9))
   if seen or loud:
    if t.eye>.35:t.n.face(hero.position,dt)
