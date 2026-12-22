@@ -94,7 +94,7 @@ var city
 var alert_text=""
 var dialog_cb
 var dialog_lines=[]
-const FLAGS=["auto vault","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting"]
+const FLAGS=["auto vault","auto hurdle","auto ledge grab","auto climb","auto landing roll","air steering","flight stabilization","combat targeting","jordan small talk"]
 const SETTINGS=["deadzone","camera","flight","rumble","resolution"]
 const NAMES={"deadzone":"Stick dead zone","camera":"Camera speed","flight":"Flying camera speed","rumble":"Vibration","resolution":"Picture sharpness","Movement + targeting":"Auto moves + aim help",
  "▶  CONTINUE":"CONTINUE","▶  PLAY   Powered Human":"NEW GAME   /   POWERS","▶  PLAY   Armored Hero":"NEW GAME   /   ARMOR"}
@@ -1210,7 +1210,7 @@ func _physics_process(dt):
   show_pin=true
  if city.inside.place!="":goal=""
  if not incident.info.closed and incident.info.hp.max()==0 and incident.info.rescued:show_pin=false
- crime=city.inside.place=="" and (not incident.info.closed or city.events.active not in ["","story"])
+ crime=city.inside.place=="" and (not incident.info.closed or city.events.active not in ["","story"] and not city.events.thanked())
  update_hud(goal,car_prompt,target,show_pin)
  if hero.at_edge and timer<=0:notify("Westbrook city limits. Nothing out there yet.")
  var c=controls

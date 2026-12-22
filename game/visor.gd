@@ -101,6 +101,7 @@ func update_state(game,objective,point,show_pin,dt):
   title="PATROL"
   if game.story.tracking():title="STORY"
   if game.city.events.active!="":title="CRIME ALERT" if game.city.events.active in ["robbery","villain","ambush","deal","chase","parade","standoff","hideout","snatch","streetrace","skyheist","turfwar","rampage","bank"] else ("STORY" if game.city.events.active=="story" else "EMERGENCY")
+  if game.city.events.thanked():title="A FAN"
  crime=game.crime and game.incident!=null
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""

@@ -8,6 +8,7 @@ const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chas
 const ORDER=["robbery","rescue","accident","lost_property","ambush","deal","snatch","bank","fire","countdown","chase","copter","streetrace","train","skyheist","parade","turfwar","standoff","rampage","blackout"]
 const BIG=["skyheist","turfwar","rampage"] # not on your first night
 const GANG=preload("res://gang.gd")
+const CODA=preload("res://coda.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
 const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"snatch":JOBS.snatch.TITLE,"countdown":JOBS.countdown.TITLE,"streetrace":JOBS.streetrace.TITLE,"skyheist":JOBS.skyheist.TITLE,"turfwar":JOBS.turfwar.TITLE,"rampage":JOBS.rampage.TITLE,"bank":JOBS.bank.TITLE,"hideout":JOBS.hideout.TITLE,"training":JOBS.training.TITLE,"story":JOBS.story.TITLE}
 const AVATAR=preload("res://avatar.gd")
@@ -168,6 +169,14 @@ func person(seed_id,name_id,p,look=-1):
 
 func finish(result,line,resolver="player"):
  if active=="":return
+ if result=="success" and resolver=="player" and not job is CODA:
+  var more=CODA.pick(self)
+  if more!="":
+   job=keep(CODA.new())
+   add_child(job)
+   job.setup(self)
+   job.start(more,line)
+   return
  last_kind=active
  last_result=result
  last_ghost=gang!=null and gang.ghost
@@ -272,7 +281,8 @@ func start_ambush():
  if city.data.nemesis:roster[0]="nemesis"
  gang=keep(GANG.new())
  add_child(gang)
- gang.setup(self,at,roster)
+ var crews=GANG.free_crews(city.data.hideouts)
+ gang.setup(self,at,roster,[],[crews[(wins+2)%crews.size()]])
  greet_nemesis()
  alert("AMBUSH   /   Gang has a delivery rider cornered on Loop Street.")
 
@@ -469,6 +479,8 @@ func alert(text):
  if city.game.link.dead():city.game.notify(text.get_slice("   /   ",1))
  else:city.game.sfx.play("alert",1.0,-4)
  city.game.alert_text=text
+
+func thanked():return job is CODA and job.fan!=null # a fan running up is not an emergency
 
 func hands_full():
  if job:return job.busy()

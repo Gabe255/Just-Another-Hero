@@ -47,7 +47,7 @@ func run():
  ev.cool=9999
  await wait(10)
  var only=OS.get_environment("ONLY")
- for t in ["snatch","countdown","streetrace","skyheist","turfwar","rampage","bank"]:
+ for t in ["snatch","countdown","streetrace","skyheist","turfwar","rampage","bank","endings"]:
   if only=="" or t in only.split(","):await call(t)
  print("Crime failures ",failed)
  quit(1 if failed else 0)
@@ -228,3 +228,33 @@ func bank():
  put(j.boss.position+Vector3(1.6,.1,0))
  check(ev.job.hit("strike"),"bank: caught on the pavement")
  check(await until(func():return ev.active!="bank",900) and ev.last_result=="success" and j==j,"bank: no chase needed")
+
+# The second and third time a call comes in, it doesn't end where it used to.
+func endings():
+ put(Vector3(0,.1,14))
+ c.data.done["ambush"]=1
+ ev.open("ambush")
+ await wait(5)
+ var body=ev.gang.thugs[0].n.visual.model.scene_file_path
+ check(not body.contains("RobberOlive"),"street fights bring a real crew")
+ while ev.job==null and ev.active=="ambush":
+  h.hp=100
+  if not ev.gang.standing().is_empty():ev.gang.hurt(ev.gang.standing()[0],30,Vector3.RIGHT,true)
+  await wait(6)
+ check(ev.active=="ambush" and ev.job.muscles.standing().size()==3 and ev.job.objective().begins_with("They brought friends"),"second time: backup turns up")
+ check(await ends("ambush",1500) and int(c.data.done.ambush)==2,"and the call closes once they're down")
+ put(Vector3(0,.1,14))
+ c.data.done["lost_property"]=2
+ ev.open("lost_property")
+ await wait(3)
+ var money=int(c.data.money)
+ h.hp=40
+ ev.finish("success","Bag returned.")
+ check(ev.active=="lost_property" and ev.job.fan!=null,"third time: somebody runs up")
+ check(await until(func():return ev.active=="",900) and int(c.data.money)>=money+20 and h.hp>=80,"with money and a snack")
+ c.data.done["lost_property"]=2
+ ev.open("lost_property")
+ await wait(3)
+ ev.finish("success","Bag returned.")
+ put(Vector3(80,40,0))
+ check(await until(func():return ev.active=="",60),"flying off closes the call too")

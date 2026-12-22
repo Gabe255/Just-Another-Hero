@@ -552,6 +552,7 @@ func city_checks():
  c.events.tick(.1,true)
  check(c.events.active=="accident","accident cannot complete before driver check")
  c.events.aided=true
+ c.data.done.erase("accident") # the plain ending; crimes.gd plays the other two
  c.events.tick(.1,true)
  check(c.events.active=="","repeat accident completes after all objectives")
  # Neighborhood assistance works without combat or powers.
@@ -1053,6 +1054,7 @@ func city_checks():
   c.hero_network.tick(.1,true)
  check(c.events.assistant_name=="Echo","accepted partner physically arrives")
  # Complete through the existing outcome path, not by awarding invitation-specific XP.
+ c.data.done.erase("lost_property")
  c.events.finish("success","Verification: shared neighborhood assistance.")
  check(int(c.hero_network.relationship("Echo").trust)==mini(100,echo_trust+10),"completed shared objective grants normal team-up trust")
  check(c.data.event_history[0].get("invited_teamup",false),"completed invitation recorded in history")

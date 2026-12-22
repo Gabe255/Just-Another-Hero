@@ -33,6 +33,10 @@ const CREW={
  "The Redliners":{"body":"RobberRacer","color":"d8434a","tints":[{},{"Denim_Fabric":"2f6bd8","Cloth_Fabric":"2f6bd8","Fold_Fabric":"234fa0"},{"Denim_Fabric":"2fae5d","Cloth_Fabric":"2fae5d","Fold_Fabric":"218045"}]},
  "The Chrome Hounds":{"body":"RobberHeavy","color":"ff8a3d","tints":[{},{"Crew_Fabric":"ffd23c"},{"Crew_Fabric":"6fe6ff"}]},
  "The Frequent Flyers":{"body":"RobberTrack","color":"6fe6ff","tints":[{}]}}
+# Crews that still have a hideout. Clear them all and they go back to working for whoever pays.
+static func free_crews(cleared):
+ var left=CREW.keys().filter(func(k):return not k in cleared)
+ return left if not left.is_empty() else CREW.keys()
 const JACKET={"RobberOlive":"5d6232","RobberTrack":"1a2751","RobberBomber":"6b1721"}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
@@ -64,7 +68,7 @@ func setup(e,at,roster,beats=[],skins=[]):
  level=int(e.city.game.profile.data.get("difficulty",1))
  for i in roster.size():
   var k=KINDS[roster[i]]
-  var skin=CREW[skins[i%skins.size()]] if not skins.is_empty() and roster[i]!="bruiser" else {}
+  var skin=CREW[skins[i%skins.size()]] if not skins.is_empty() and not roster[i] in ["bruiser","nemesis"] else {}
   if skin:
    k=k.duplicate()
    k.model=skin.get("boss",skin.body) if roster[i]=="boss" else skin.body
