@@ -21,8 +21,9 @@ const LINES={
   "night":["It's late. I've got two energy drinks and nowhere to be."],
   "deal":["Guys at the harbor are selling stolen drone parts. They have NO idea you're coming. Get up high and stay there.","Another gear deal at the containers. Nobody ever looks up. I've checked, on people."],
   "seen":["They saw you! Fight it out, or get out of sight and they'll give up.","Busted! Okay. Plan B is punching."],
+  "super":["Whoa. Your readings are off the chart. Let it OUT!","You're glowing. Is that normal? Use it!"],
   "ghost":["I was watching the whole time and even I missed it."]}}
-const REST={"quiet":95.0,"sky":240.0,"combo":60.0,"hurt":45.0,"stunned":25.0,"night":900.0}
+const REST={"quiet":95.0,"sky":240.0,"combo":60.0,"hurt":45.0,"stunned":25.0,"night":900.0,"super":200.0}
 var game
 var turn={} # next line per cue, so nothing repeats until the set runs out
 var rest={}

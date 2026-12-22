@@ -222,10 +222,13 @@ func start_ambush():
  var roster=["brawler","kicker","brawler"]
  var wins=int(city.data.done.get("ambush",0))
  if wins>=1:roster.append("bruiser")
- if wins>=2:roster.append("shooter")
+ if wins>=2:roster.append("shooter" if wins%2 else "shield")
+ if wins>=3:roster.append("jet")
+ if city.data.has("nemesis"):roster[0]="nemesis"
  gang=keep(GANG.new())
  add_child(gang)
  gang.setup(self,at,roster)
+ greet_nemesis()
  alert("AMBUSH   /   Gang has a delivery rider cornered on Loop Street.")
 
 func tick_ambush(dt):
@@ -251,7 +254,7 @@ func start_deal():
  var wins=int(city.data.done.get("deal",0))
  var roster=["brawler","kicker","brawler","kicker"]
  if wins>=1:roster.append("shooter")
- if wins>=2:roster.append("bruiser")
+ if wins>=2:roster.append("shield")
  for at in [Vector3(96.4,.45,-23.9),Vector3(97.5,.45,-24.1),Vector3(97,1.25,-24)]:
   var crate=keep(city.block.box(self,at,Vector3(.95,.8,.8),"3b4a63"))
   city.block.box(crate,Vector3(0,.02,.41),Vector3(.7,.16,.02),"ff8a3d")
@@ -268,6 +271,32 @@ func tick_deal(dt):
    if gang.ghost:city.data.money+=50
    finish("success","Nobody saw a thing.   +$50 ghost bonus" if gang.ghost else "Loud, but it worked. The parts go back.")
  elif time>300:finish("fail","The deal went through and the trucks are gone.")
+
+# Somebody who got away remembers it, gets a name and comes back with a grudge.
+func runner_escaped(kind):
+ if city.data.has("nemesis"):return
+ var known=int(city.data.get("grudges",0))
+ city.data.grudges=known+1
+ city.data.nemesis={"name":GANG.NAMES[known%GANG.NAMES.size()],"lost":0}
+ city.game.notify("He got away. He'll be back, and he'll remember you.")
+
+func greet_nemesis():
+ if not city.data.has("nemesis"):return
+ var foe=city.data.nemesis
+ var t=gang.thugs[0]
+ t["tag"]=foe.name
+ t.hp+=3*int(foe.lost)
+ t.n.id=foe.name
+ t.n.say("Remember me? You should. I practiced." if int(foe.lost)==0 else "TWO times you embarrassed me. My mom saw the video.",4)
+
+func nemesis_down():
+ if not city.data.has("nemesis"):return
+ var foe=city.data.nemesis
+ foe.lost=int(foe.lost)+1
+ if foe.lost<2:return
+ city.data.erase("nemesis")
+ city.data.money+=60
+ city.game.notify(foe.name+" is done with crime. For real this time.   +$60")
 
 func gang_down():
  if stage==1:return
@@ -374,7 +403,7 @@ func alert(text):
  city.game.alert_text=text
 
 func hands_full():
- return carried!=null or (active=="rescue" and stage==1) or (active=="lost_property" and stage==2)
+ return (gang!=null and gang.held!=null) or carried!=null or (active=="rescue" and stage==1) or (active=="lost_property" and stage==2)
 
 func tick(dt,allowed):
  if active=="":
@@ -702,7 +731,7 @@ func report(by_player=true):
 
 func use_prompt(hero):
  match active:
-  "deal":return gang.use_prompt()
+  "deal","ambush":return gang.use_prompt()
   "robbery":
    if stage==0 and hero.position.distance_to(robber.position)<1.8:return "Tackle the robber" if hero.civilian else "Strike to stop him   /   or Use to grab"
    if stage==1 and carried==null and hero.position.distance_to(bag.position)<1.6:return "Pick up the cash bag"
@@ -722,7 +751,7 @@ func use_prompt(hero):
 func use(hero):
  if use_prompt(hero)=="":return
  match active:
-  "deal":gang.use()
+  "deal","ambush":gang.use()
   "robbery":
    if stage==0:
     city.game.landed(robber.position+Vector3.UP*1.2,"tackle")
@@ -773,6 +802,7 @@ func car_hit(at):
   gang.area(at,2.6,4)
 
 func hit(kind):
+ if kind=="super":return # the game deals that one out
  if active=="villain" and villain_hit(kind):return
  if gang and gang.hit(kind):return
  if city.game.incident.info.closed and kind=="blast":

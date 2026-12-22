@@ -7,7 +7,16 @@ const KINDS={
  "kicker":{"hp":4,"size":.97,"model":"RobberTrack","reach":1.7,"wind":.5,"hurt":8,"clip":"Kick"},
  # Too heavy to interrupt with light hits. Finishers, counters and thrown friends still floor him.
  "bruiser":{"hp":8,"size":1.17,"model":"RobberBomber","reach":1.7,"wind":.75,"hurt":14,"clip":"Punch"},
- "shooter":{"hp":3,"size":.98,"model":"RobberTrack","reach":9.0,"wind":.9,"hurt":9,"clip":"Shoot"}}
+ "shooter":{"hp":3,"size":.98,"model":"RobberTrack","reach":9.0,"wind":.9,"hurt":9,"clip":"Shoot"},
+ # Turns away everything from the front until something heavy breaks his guard.
+ "shield":{"hp":5,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
+ # Hovers out of reach and takes shots. Alone, he makes a run for it across the rooftops.
+ "jet":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
+ "nemesis":{"hp":9,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
+const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
+const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
+const OUTLINE=preload("res://assets/art/shaders/comic_rim.gdshader")
+static var rims={}
 const TAUNTS=["Get him!","That's a costume. He's wearing a COSTUME.","You picked the wrong street!","Everybody at once! Wait, not me!"]
 var events
 var hero
@@ -20,11 +29,17 @@ var ghost=true # nobody has raised the alarm yet
 var nervous=false # they have found a sleeping friend
 var lost=0.0
 var take={} # the silent takedown being performed
+var held=null # the thug in the hero's hands
+var held_time=0.0
+var level=1 # 0 story, 1 normal, 2 hard
+var run_time=0.0
+var run_leg=0
 
 func setup(e,at,roster,beats=[]):
  events=e
  hero=e.city.hero
  center=at
+ level=int(e.city.game.profile.data.get("difficulty",1))
  for i in roster.size():
   var k=KINDS[roster[i]]
   var n=NPC.new()
@@ -33,8 +48,9 @@ func setup(e,at,roster,beats=[]):
   n.scale=Vector3(k.size*(1.12 if roster[i]=="bruiser" else 1.0),k.size,k.size*(1.12 if roster[i]=="bruiser" else 1.0))
   n.said.connect(events.city.speak)
   n.position=at+Vector3(cos(i*TAU/roster.size()),0,sin(i*TAU/roster.size()))*2.2
-  if roster[i]=="shooter":n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
-  thugs.append({"n":n,"kind":roster[i],"k":k,"hp":k.hp,"mode":"circle","t":0.0,"v":Vector3.ZERO,"slot":i*TAU/roster.size(),"spin":0.0,"eye":0.0,"leg":0,"goal":at,"knows":[]})
+  if roster[i] in ["shooter","jet"]:n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
+  dress(n,roster[i])
+  thugs.append({"n":n,"kind":roster[i],"k":k,"hp":maxi(2,k.hp+[-1,0,2][level]),"mode":"circle","t":0.0,"v":Vector3.ZERO,"slot":i*TAU/roster.size(),"spin":0.0,"eye":0.0,"leg":0,"goal":at,"knows":[]})
  posts=beats
  quiet=not posts.is_empty()
  if not quiet:
@@ -44,6 +60,41 @@ func setup(e,at,roster,beats=[]):
   thugs[i].mode="guard"
   thugs[i].n.position=posts[i][0]
   thugs[i].t=i*.7
+
+# Shield and jetpack are built from the same boxes as the street, so they match it.
+func dress(n,kind):
+ var b=events.city.block
+ if kind=="shield":
+  var plate=Node3D.new()
+  n.add_child(plate)
+  plate.name="Shield"
+  plate.position=Vector3(0,1.02,-.52)
+  b.box(plate,Vector3.ZERO,Vector3(.86,1.28,.05),"2b3550")
+  b.box(plate,Vector3(0,.1,-.03),Vector3(.74,.1,.03),"ff8a3d")
+  b.box(plate,Vector3(0,.42,-.03),Vector3(.5,.2,.03),"9fc6e2")
+  for x in [-.4,.4]:b.box(plate,Vector3(x,0,-.02),Vector3(.06,1.28,.07),"14182a")
+ if kind=="jet":
+  var pack=Node3D.new()
+  n.add_child(pack)
+  pack.name="Jet"
+  pack.position=Vector3(0,1.18,.26)
+  b.box(pack,Vector3.ZERO,Vector3(.3,.42,.14),"3a4664")
+  for x in [-.2,.2]:
+   b.box(pack,Vector3(x,-.04,.02),Vector3(.15,.5,.17),"d5562f")
+   var fire=b.box(pack,Vector3(x,-.46,.02),Vector3(.1,.36,.1),"ffd45c")
+   fire.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+   fire.name="Fire%d"%(1+int(x>0))
+
+# One color, one meaning: a red outline means "about to hit you", nothing else on the street uses it.
+func rim(t,tint):
+ if t.get("rim","")==tint:return
+ t["rim"]=tint
+ if tint!="" and not rims.has(tint):
+  rims[tint]=ShaderMaterial.new()
+  rims[tint].shader=OUTLINE
+  rims[tint].set_shader_parameter("ink",Color(tint))
+  rims[tint].set_shader_parameter("width_px",5.0)
+ for m in t.n.visual.model.find_children("*","MeshInstance3D",true,false):m.material_overlay=rims[tint] if tint!="" else null
 
 func standing():return thugs.filter(func(t):return t.hp>0)
 
@@ -82,13 +133,17 @@ func tick(dt):
     t.t=randf()*2
    standing()[0].n.say("Lost him. Back to work. Nobody tell the boss.",3)
    return
- turn-=dt
- var busy=thugs.any(func(t):return t.mode in ["wind","swing"])
+ turn-=dt*[.7,1.0,1.35][level]
+ if held:tick_held(dt)
+ for t in thugs:rim(t,"ff4152" if t.mode=="wind" and t.t<.5 else "")
+ var busy=thugs.any(func(t):return t.mode in ["close","wind","swing"])
  var hunting=hero.position.distance_to(center)<26 and not hero.civilian and hero.position.y<9
  for t in thugs:
   t.t-=dt
   t.slot+=dt*.35
+  if t.kind=="jet" and t.hp>0 and t.mode in ["circle","close","wind","swing","stagger"]:hover(t,dt)
   match t.mode:
+   "run":flee(t,dt)
    "circle":
     var gap=hero.position-t.n.position
     gap.y=0
@@ -98,13 +153,13 @@ func tick(dt):
      continue
     t.n.face(hero.position,dt)
     var near=gap.length()
-    if turn<=0 and not busy and near<(11.0 if t.kind=="shooter" else 5.5):
+    if turn<=0 and not busy and near<{"shooter":11.0,"jet":16.0}.get(t.kind,5.5):
      busy=true
      t.mode="close"
      t.t=1.3
      turn=randf_range(.35,.8)
      continue
-    var ring=7.0 if t.kind=="shooter" else 3.6
+    var ring={"shooter":7.0,"jet":8.5}.get(t.kind,3.6)
     walk(t,hero.position+Vector3(cos(t.slot),0,sin(t.slot))*ring,2.2 if near<7 else 4.6,dt)
    "close": # step in, then commit
     var way=hero.position-t.n.position
@@ -113,11 +168,11 @@ func tick(dt):
     if way.length()>t.k.reach and t.t>0:walk(t,hero.position,4.8,dt)
     else:
      t.mode="wind"
-     t.t=t.k.wind
-     play(t,"Aim" if t.kind=="shooter" else "Idle")
+     t.t=t.k.wind*[1.35,1.0,.8][level]
+     play(t,"Aim" if t.kind in ["shooter","jet"] else "Idle")
    "wind":
     t.n.face(hero.position,dt*(1.0 if t.t>.15 else 0.0))
-    if t.kind!="shooter":t.n.visual.bend("Spine",-.22*(1-t.t/t.k.wind)) # visibly loads back
+    if not t.kind in ["shooter","jet"]:t.n.visual.bend("Spine",-.22*(1-t.t/t.k.wind)) # visibly loads back
     if t.t<=0:strike(t)
    "swing","stagger":
     slide(t,dt)
@@ -145,7 +200,7 @@ func walk(t,goal,pace,dt):
  var d=goal-t.n.position
  d.y=0
  if d.length()<.35:
-  play(t,"Idle",1,.2)
+  if t.kind!="jet":play(t,"Idle",1,.2)
   return
  # Slide around walls, crates and cars instead of jogging in place against them.
  for bend in [0.0,.8,-.8,1.5,-1.5]:
@@ -153,7 +208,7 @@ func walk(t,goal,pace,dt):
   if hero.ray(chest(t),chest(t)+way*.75).is_empty():
    t.n.position+=way*minf(pace*dt,d.length())
    break
- play(t,"Run" if pace>3 else "Walk",1.0 if pace>3 else 1.3,.2)
+ play(t,"Fly" if t.kind=="jet" else ("Run" if pace>3 else "Walk"),1.0 if pace>3 else 1.3,.2)
 
 func slide(t,dt):
  var step=Vector3(t.v.x,0,t.v.z)*dt
@@ -168,8 +223,8 @@ func strike(t):
  way.y=0
  play(t,t.k.clip,1.3,.04)
  var reached=way.length()<t.k.reach+.75 and absf(rise)<1.7
- if t.kind=="shooter":
-  reached=way.length()<14 and hero.ray(chest(t)+Vector3.UP*.35,hero.position+Vector3.UP*1.1).is_empty()
+ if t.kind in ["shooter","jet"]:
+  reached=way.length()<(20.0 if t.kind=="jet" else 14.0) and hero.ray(chest(t)+Vector3.UP*.35,hero.position+Vector3.UP*1.1).is_empty()
   events.streak(chest(t)+Vector3.UP*.35,hero.position+Vector3.UP*1.1 if reached else chest(t)+way.normalized()*9,"ffe08a")
  else:t.v=way.normalized()*3.2
  if not reached:return
@@ -207,13 +262,28 @@ func hit(kind):
  var away=at-hero.position-Vector3.UP
  away.y=0
  away=away.normalized() if away.length()>.05 else front
+ var power=(2 if heavy else 1)+int(heavy and hero.origin==1) # armor hits harder, powered chains further
+ if hero.wall_kick>0:
+  power+=1
+  heavy=true
+  hero.wall_kick=0
+ if shielded(best,hero.position) and not move in ["Launcher","Counter","Pulse"]:
+  clang(best)
+  return true
+ if best.kind=="shield" and best.mode!="fly":
+  best.mode="stagger"
+  best.t=1.7
+  best.n.get_node("Shield").rotation.y=1.2
+  best.n.say("My arm! That was my SHIELD arm!",2)
+ if hero.origin==0 and move in ["Hook","Spin","Counter"]:arc(best,at)
  if move=="Launcher":
-  hurt(best,2,away*.12,true,9.0)
+  hurt(best,power,away*.12,true,9.0)
  elif move=="Spin":
   for t in standing():
    var gap=chest(t)-hero.position-Vector3.UP
-   if gap.length()<2.8:hurt(t,2,Vector3(gap.x,0,gap.z).normalized(),true)
- else:hurt(best,2 if heavy else 1,away,heavy)
+   if gap.length()<2.8:hurt(t,power,Vector3(gap.x,0,gap.z).normalized(),true)
+ # Armor's repulsor knocks people down. Anything knocks a jetpack out of the sky.
+ else:hurt(best,power,away,heavy or best.kind=="jet" or (kind=="blast" and hero.origin==1))
  return true
 
 # Thrown car, slam or flying friend.
@@ -231,6 +301,8 @@ func hurt(t,amount,away,launch,lift=4.6):
  if quiet:
   amount+=2 # nobody expects the first one
   spotted(t)
+ if t==held:held=null
+ if t.mode=="run":t.hp=mini(t.hp,amount) # caught
  t.hp-=amount
  t.v=away
  if launch or t.hp<=0 or t.mode=="fly":
@@ -254,6 +326,11 @@ func fly(t,dt):
  if side.length()>.001 and not hero.ray(chest(t),chest(t)+side.normalized()*(.45+side.length())).is_empty():
   hero.fx.impact(chest(t),.8)
   events.city.game.sfx.play("thud",1.1,-6)
+  if Vector2(t.v.x,t.v.z).length()>6:
+   t.hp-=2 if t.get("thrown",false) else 1
+   var wall=hero.ray(chest(t),chest(t)+side.normalized()*2)
+   if wall:crack(wall.position,wall.normal)
+   events.city.game.charge(5)
   t.v=Vector3(-t.v.x*.25,t.v.y,-t.v.z*.25)
   side=Vector3.ZERO
  t.n.position+=side+Vector3.UP*step.y
@@ -263,16 +340,20 @@ func fly(t,dt):
   for o in standing():
    if o!=t and o.mode!="fly" and chest(o).distance_to(chest(t))<1.15:
     hero.fx.impact(chest(o),.7)
-    hurt(o,1,Vector3(t.v.x,0,t.v.z).normalized()*.65,true)
+    hurt(o,3 if t.get("thrown",false) else 1,Vector3(t.v.x,0,t.v.z).normalized()*.65,true)
+    if t.get("thrown",false):events.city.game.landed(chest(o),"Throw")
  if t.n.position.y<=.12 and t.v.y<0:
   t.n.position.y=.12
   t.v=Vector3.ZERO
+  t["thrown"]=false
   t.n.rotation.x=PI/2
   events.city.game.sfx.play("thud",1.25,-8)
   if t.hp<=0:
    t.mode="out"
    play(t,"Idle",.2)
+   if t.kind=="nemesis":events.nemesis_down()
    if standing().is_empty():events.gang_down()
+   elif standing().size()==1 and bolt_for_it(standing()[0]):pass
    else:standing()[0].n.say(["We are SO not getting paid enough.","He's down! Uh. Your turn.","Okay, new plan!"][randi()%3],2.4)
   else:
    t.mode="rise"
@@ -393,11 +474,21 @@ func pick():
  return best
 
 func use_prompt():
+ if not hero.act.is_empty():return ""
+ if held:return "Slam him down   /   Strike to throw"
+ if not quiet:return "Grab him" if grab_target()!=null else ""
  var p=pick()
  if p.is_empty():return ""
  return ("Drop takedown" if p.drop else "Silent takedown")+("   /   clear" if p.safe else "   /   someone's watching")
 
 func use():
+ if held:
+  slam()
+  return
+ if not quiet:
+  var t=grab_target()
+  if t!=null:grab(t)
+  return
  var p=pick()
  if p.is_empty():return
  take=p
@@ -429,6 +520,7 @@ func tick_take(dt):
  if act.t<act.travel:return
  if t.hp>0:
   t.hp=0
+  events.city.game.charge(14)
   play(t,"Hit",.8,.05)
   # A soft static pop for the powered hero, a puff of sleep foam from the gauntlet for the armored one.
   hero.fx.bolt(hero.visual.hand("R"),chest(t),hero.origin==0)
@@ -437,3 +529,158 @@ func tick_take(dt):
  var down=smoothstep(.12,.95,(act.t-act.travel)/act.hold)
  t.n.rotation.x=PI/2*down
  t.n.position.y=.12*down
+
+# ---------- shields, jets, grabs and runners ----------
+func shielded(t,from):
+ if t.kind!="shield" or not t.mode in ["circle","close","wind","swing"]:return false
+ var gap=from-t.n.position
+ gap.y=0
+ return gap.length()<.05 or gap.normalized().dot(facing(t))>.2
+
+func clang(t):
+ hero.fx.impact(chest(t)+facing(t)*.5,.35)
+ events.city.game.sfx.play("combo",.42,2)
+ if t.get("told",0)<2:
+  t["told"]=t.get("told",0)+1
+  events.city.game.notify("Blocked!   Launch him, get behind him, or parry")
+
+# Powered: heavy hits jump to the next guy over.
+func arc(from,at):
+ for t in standing():
+  if t!=from and t.mode!="fly" and chest(t).distance_to(at)<5.5 and not shielded(t,at) and not hero.ray(at,chest(t)):
+   hero.fx.bolt(at,chest(t),true)
+   hurt(t,1,(chest(t)-at).normalized(),false)
+   return
+
+func hover(t,dt):
+ var want=clampf(hero.position.y+3.2,4.4,40.0)
+ t.n.position.y=lerpf(t.n.position.y,want+sin(hero.clock*2.2+t.slot)*.35,1-exp(-dt*2.4))
+ flames(t)
+
+func flames(t):
+ for k in [1,2]:
+  var fire=t.n.get_node_or_null("Jet/Fire%d"%k)
+  if fire:fire.scale.y=.8+.5*randf()
+
+# The last man standing sometimes decides this is not worth it.
+func bolt_for_it(t):
+ if t.kind in ["bruiser","shield","nemesis"] or (t.kind!="jet" and randf()>.4):return false
+ t.mode="run"
+ run_time=0
+ run_leg=0
+ if t.kind=="jet":
+  for i in RUN.size():
+   if RUN[i].distance_to(t.n.position)<RUN[run_leg].distance_to(t.n.position):run_leg=i
+ else:t.goal=t.n.position+(t.n.position-hero.position).normalized()*200
+ t.n.say(["Nope! Nope nope nope!","I have a DENTIST appointment!","You'll never catch me! Please don't catch me!"][randi()%3],3)
+ events.city.game.notify("He's running!   Chase him down" if t.kind!="jet" else "He's getting away!   Fly after him and hit him")
+ return true
+
+func flee(t,dt):
+ run_time+=dt
+ if t.kind=="jet":
+  var to=RUN[run_leg%RUN.size()]
+  var d=to-t.n.position
+  if d.length()<4:run_leg+=1
+  t.n.position+=d.normalized()*minf(21.0*dt,d.length())
+  t.n.face(to,dt*1.4)
+  play(t,"Fly",1.2,.2)
+  flames(t)
+ else:
+  t.n.face(t.goal,dt)
+  walk(t,t.goal,7.6,dt)
+ var gone=t.n.position.distance_to(hero.position)
+ if run_time>34 or (run_time>6 and gone>75):
+  t.hp=0
+  t.mode="out"
+  t.n.hide()
+  events.runner_escaped(t.kind)
+  events.gang_down()
+
+func can_grab(t):
+ return t.kind not in ["bruiser","jet"] and t.mode in ["circle","close","wind","swing","stagger"] and not shielded(t,hero.position)
+
+func grab_target():
+ if quiet or held or hero.civilian or hero.position.y>2.5:return null
+ var best=null
+ for t in standing():
+  var d=t.n.position.distance_to(hero.position)
+  if d<2.1 and can_grab(t) and (best==null or d<best.n.position.distance_to(hero.position)):best=t
+ return best
+
+func grab(t):
+ held=t
+ held_time=0
+ t.mode="held"
+ play(t,"Cower",1.4,.1)
+ events.city.game.sfx.play("dash",.7,-6)
+ t.n.say(["Put me DOWN!","Whoa whoa whoa!","I'm afraid of heights!","My back! My BACK!"][randi()%4],2)
+
+func tick_held(dt):
+ var t=held
+ held_time+=dt
+ var front=-hero.visual.global_basis.z
+ t.n.rotation=Vector3(PI/2,hero.visual.rotation.y+PI/2+sin(held_time*13)*.12,0)
+ # Held by the middle, not the feet.
+ t.n.position=t.n.position.lerp(hero.position+Vector3.UP*2.12+front*.1-t.n.basis.y.normalized()*.95,1-exp(-dt*22))
+ if hero.toss:
+  throw(t)
+  return
+ if held_time>4.5 or hero.hurt>.3: # wriggles free
+  held=null
+  t.n.rotation=Vector3(0,hero.visual.rotation.y,0)
+  t.n.position=hero.position+front*1.4
+  t.n.position.y=0
+  t.mode="stagger"
+  t.t=.7
+
+# Aim help: a friend of his near the middle of the view is the target.
+func throw(t):
+ held=null
+ var aim=-hero.pivot.global_basis.z
+ var way=(aim+Vector3.UP*.12).normalized()
+ var best=.72
+ for o in standing():
+  if o==t:continue
+  var to=chest(o)-t.n.position
+  var match_up=Vector3(to.x,0,to.z).normalized().dot(Vector3(aim.x,0,aim.z).normalized())
+  if to.length()<17 and match_up>best:
+   best=match_up
+   way=to.normalized()+Vector3.UP*(to.length()*.022)
+ t.hp-=1
+ t["thrown"]=true
+ t.v=way*21
+ t.spin=9.0
+ t.mode="fly"
+ play(t,"Hit",.6,.05)
+ events.city.game.sfx.play("swing",.6)
+ events.city.game.charge(5)
+ hero.shake=.6
+
+# Driven straight down: everyone close loses their feet.
+func slam():
+ var t=held
+ if t==null:return
+ held=null
+ var at=hero.position-hero.visual.global_basis.z*1.1
+ t.n.position=Vector3(at.x,.6,at.z)
+ hurt(t,3,-hero.visual.global_basis.z*.2,true,2.5)
+ events.city.game.landed(at+Vector3.UP*.6,"Slam")
+ area(at,3.0,1)
+ hero.fx.impact(at,2.4)
+ hero.landing=.3
+ crack(Vector3(at.x,.02,at.z),Vector3.UP)
+
+# A star-shaped crack where somebody hit the wall. Fades with the scene.
+func crack(at,normal):
+ var mark=Node3D.new()
+ add_child(mark)
+ mark.global_position=at+normal*.02
+ var up=Vector3.RIGHT if absf(normal.y)>.9 else Vector3.UP
+ mark.look_at(at+normal*2,up)
+ for i in 7:
+  var a=i*TAU/7+randf()*.5
+  var size=randf_range(.35,.85)
+  var line=events.city.block.box(mark,Vector3(cos(a),sin(a),0)*size*.5,Vector3(size,.05,.02),"12141f")
+  line.rotation.z=a
+ get_tree().create_timer(14).timeout.connect(mark.queue_free)

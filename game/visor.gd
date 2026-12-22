@@ -21,6 +21,10 @@ var pin=Vector2.ZERO
 var arrow=Vector2.ZERO
 var opacity=0.0
 var alert_dir=Vector2.ZERO
+var power=0.0
+var civil=false
+var super_key=""
+var tags=[] # [screen point, name]
 var sights=[] # [screen point, how noticed, 0 none / 1 clear / 2 watched]
 var warning=1.0
 var target=Vector2.ZERO
@@ -83,6 +87,8 @@ func update_state(game,objective,point,show_pin,dt):
  clock+=dt
  flash=maxf(0,flash-dt)
  hp=h.hp
+ civil=h.civilian
+ super_key=game.controls.hint("super") if game.touch_buttons.is_empty() or game.controls.pad>=0 else ""
  echo=move_toward(maxf(hp,echo),hp,dt*27)
  area=game.zone_name
  goal=objective
@@ -95,7 +101,8 @@ func update_state(game,objective,point,show_pin,dt):
  crime=game.crime and game.incident!=null
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""
- navigate(h,point,show_pin)
+ var stalking=game.incident!=null and game.city.events.gang and game.city.events.gang.quiet and h.position.distance_to(game.city.events.gang.center)<32
+ navigate(h,point,show_pin and not stalking) # the guards' eyes are the only thing to watch
  follow_up=""
  if h.combat.counter_time>0 or h.combat.pulse_time>0:
   var counter=h.combat.counter_time>0
@@ -106,6 +113,9 @@ func update_state(game,objective,point,show_pin,dt):
  warning=1
  pips=0
  sights.clear()
+ tags.clear()
+ power=lerpf(power,game.super_meter,1-exp(-dt*9))
+ if power>99:power=100
  var crew=game.city.events.gang if game.incident else null
  if crew and crew.quiet and game.city.inside.place=="":
   var chosen=crew.pick()
@@ -114,6 +124,9 @@ func update_state(game,objective,point,show_pin,dt):
    if over.distance_to(h.position)>42 or h.camera.is_position_behind(over):continue
    var mark=0 if chosen.is_empty() or chosen.t!=t else (1 if chosen.safe else 2)
    sights.append([h.camera.unproject_position(over),clampf(t.eye,0,1),mark])
+ if crew and not crew.quiet:
+  for t in crew.standing():
+   if t.has("tag") and not h.camera.is_position_behind(crew.eyes(t)):tags.append([h.camera.unproject_position(crew.eyes(t)+Vector3.UP*.7),t.tag])
  var battle=game.incident
  boss=""
  if battle==null or battle.info.closed:
@@ -168,6 +181,11 @@ func draw_sights():
 
 func _draw():
  draw_sights()
+ for t in tags:
+  var w=HEAD.get_string_size(t[1].to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+  slant(t[0].x-w*.5-12,t[0].y-17,w+20,23,INK,6)
+  slant(t[0].x-w*.5-9,t[0].y+4,w+14,3,RED,2)
+  type_line(HEAD,t[0].x-w*.5,t[0].y-1,t[1].to_upper(),15,Color.WHITE,200)
  if active:
   slant(21,22,281,51,INK,15)
   slant(25,20,276,46,BLUE,14)
@@ -183,6 +201,15 @@ func _draw():
    for meter in [[echo,Color.WHITE],[hp,bar]]:
     var t=clampf(meter[0]*.1-i,0,1)
     if t>0:slant(x,50,19.9*t,9,meter[1],3)
+  # Super meter: gold is earned, and a full bar flashes with the button that spends it.
+  if not civil:
+   slant(57,60,223,8,INK,3)
+   if power>0:slant(60,61,2.18*power,5,GOLD if power<100 or fmod(clock,.5)<.36 else Color.WHITE,3)
+   if power>=100 and super_key!="": # touch players get the button itself
+    var low=view.y-74+2*sin(clock*6)
+    slant(24,low,176,38,INK,12)
+    slant(29,low+3,166,32,GOLD,11)
+    type_line(HEAD,49,low+26,"SUPER   "+super_key,20,INK,140)
   diamond(Vector2(42,45),31,INK)
   diamond(Vector2(42,43),26,ICE)
   diamond(Vector2(42,43),22,INK)

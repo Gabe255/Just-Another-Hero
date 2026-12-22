@@ -46,6 +46,7 @@ func nearest(limit):
  return candidate
 
 func hit(kind):
+ if kind=="super":return
  var i=nearest(18 if kind=="blast" else 3.6)
  if i<0 and info.closed:return
  var start=hero.visual.hand(hero.combat.hand())

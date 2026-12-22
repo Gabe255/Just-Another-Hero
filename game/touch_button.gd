@@ -79,6 +79,10 @@ func _draw():
    draw_circle(Vector2(4,-3),6,c)
    draw_arc(Vector2(4,-3),10,-2.7,1.1,18,c,2,true)
    for i in 3:stroke([-15+i*5,5+i*4,-6+i*5,-4+i*4],c,2)
+  "super":
+   var star=PackedVector2Array()
+   for i in 10:star.append(Vector2.UP.rotated(i*TAU/10)*(15 if i%2==0 else 6.5))
+   draw_colored_polygon(star,c)
   "use":
    stroke([-11,0,-11,-5,-7,-4,-5,0,-5,-12,-1,-12,-1,-4,4,-5,10,-2,10,5,6,12,-5,12,-11,0],c,2)
  draw_set_transform(Vector2.ZERO)

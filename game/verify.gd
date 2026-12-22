@@ -1,4 +1,5 @@
 extends RefCounted
+const GANG_KINDS=preload("res://gang.gd").KINDS
 
 var g
 var failures=0
@@ -740,6 +741,110 @@ func city_checks():
   if c.events.active=="deal":c.events.tick(1/60.0,true)
  check(c.events.last_kind=="deal" and c.events.last_result=="success" and not c.events.last_ghost,"deal ends when the crew is down")
  c.data.done=had
+ c.events.clear()
+ # Grabs, throws, walls, shields, jetpacks, runners and grudges.
+ c.data.erase("nemesis")
+ c.data.done.ambush=3
+ c.events.next_kind=4
+ c.events.spawn()
+ gang=c.events.gang
+ var kinds=gang.thugs.map(func(t):return t.kind)
+ check("shield" in kinds or "shooter" in kinds,"later crews bring specialists")
+ check("jet" in kinds,"the fourth crew brings a jetpack")
+ h.civilian=false
+ h.origin=0
+ h.position=gang.center+Vector3(0,.05,0)
+ h.hurt=0
+ for t in gang.thugs:
+  t.mode="swing"
+  t.t=99.0
+  t.n.position=gang.center+Vector3(0,0,40)
+ one=gang.thugs[0]
+ one.n.position=h.position+Vector3(0,-.05,-1.2)
+ check(c.events.use_prompt(h)=="Grab him","a thug in reach can be grabbed")
+ c.events.use(h)
+ check(gang.held==one and c.events.hands_full(),"holding a thug fills your hands")
+ h.pivot.rotation=Vector3.ZERO
+ two=gang.thugs[1]
+ two.n.position=h.position+Vector3(.8,-.05,-7)
+ h.toss=true
+ gang.tick(1/60.0)
+ h.toss=false
+ var pal_hp=two.hp
+ for i in 40:gang.tick(1/60.0)
+ check(gang.held==null and two.hp<=pal_hp-3,"a thrown thug takes his friend out (%d to %d)"%[pal_hp,two.hp])
+ for t in gang.thugs:
+  t.hp=8
+  t.mode="swing"
+  t.t=99.0
+  t.n.rotation=Vector3.ZERO
+  t.n.position=gang.center+Vector3(0,0,40)
+ one.n.position=h.position+Vector3(0,-.05,-1.2)
+ c.events.use(h)
+ c.events.use(h)
+ check(gang.held==null and one.hp==5,"slam drives him into the ground")
+ var hide=GANG_KINDS.shield
+ var guard={"n":one.n,"kind":"shield","k":hide,"hp":5,"mode":"circle","t":0.0,"v":Vector3.ZERO}
+ one.n.rotation=Vector3.ZERO
+ one.n.position=Vector3(0,0,20)
+ check(gang.shielded(guard,Vector3(0,0,17)) and not gang.shielded(guard,Vector3(0,0,23)),"a shield stops the front and not the back")
+ var flyer=gang.thugs.filter(func(t):return t.kind=="jet")[0]
+ flyer.mode="circle"
+ for i in 120:gang.hover(flyer,1/60.0)
+ check(flyer.n.position.y>3.5,"jetpack hovers out of reach")
+ check(gang.bolt_for_it(flyer) and flyer.mode=="run","the last jetpack runs for it")
+ var run_from=flyer.n.position
+ for i in 60:gang.flee(flyer,1/60.0)
+ check(flyer.n.position.distance_to(run_from)>15,"he really flies away")
+ gang.hurt(flyer,1,Vector3.RIGHT,true)
+ check(flyer.hp<=0,"one hit ends the chase")
+ c.events.clear()
+ c.events.runner_escaped("jet")
+ check(c.data.has("nemesis"),"somebody who escapes gets a name")
+ c.events.next_kind=4
+ c.events.spawn()
+ check(c.events.gang.thugs[0].get("tag","")==c.data.nemesis.name,"and comes back with the next crew")
+ c.events.nemesis_down()
+ c.events.nemesis_down()
+ check(not c.data.has("nemesis"),"two losses and he retires")
+ # The super: earned, spent once, hits everyone near, spares everyone else.
+ gang=c.events.gang
+ for t in gang.thugs:
+  t.hp=6
+  t.mode="circle"
+  t.n.position=h.position+Vector3(randf_range(-6,6),0,-6)
+ var ped_state=c.crowd.map(func(n):return n.state)
+ g.super_meter=0
+ g.try_super()
+ check(h.act.is_empty(),"no meter, no super")
+ g.charge(500)
+ check(g.super_meter==100,"the meter tops out")
+ g.try_super()
+ check(h.act.has("super") and g.super_meter==0,"the super spends the meter")
+ for i in 90:h.step(1/60.0)
+ check(h.act.is_empty() and gang.standing().is_empty(),"one storm takes the whole crew")
+ Engine.time_scale=1.0
+ h.origin=0
+ # Air tricks pay less every time you spam them.
+ g.super_meter=0
+ g.trick_worth=8.0
+ g.on_trick(1)
+ var first_trick=g.super_meter
+ g.on_trick(2)
+ check(first_trick>0 and g.super_meter-first_trick<first_trick,"tricks charge the meter with diminishing returns")
+ # Difficulty changes what a hit costs.
+ h.invulnerable=0
+ h.guard=false
+ h.hp=100
+ h.hardness=.5
+ h.hit(10)
+ check(h.hp==95,"story mode halves damage")
+ h.hardness=1.0
+ h.hp=100
+ h.invulnerable=0
+ g.super_meter=0
+ c.data.done=had
+ c.data.erase("grudges")
  c.events.clear()
  # Every parked car sits on asphalt, never on a sidewalk.
  var rolling=[]

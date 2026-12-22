@@ -30,7 +30,13 @@ var overhang=0.0
 var overhang_out=Vector3.ZERO
 var state_was=""
 var sneak=false # set each tick by a crew that hasn't noticed you
-var act={} # a takedown in progress owns the body until it ends
+var act={} # a takedown or super in progress owns the body until it ends
+var trick=0 # 1 flip, 2 corkscrew, 3 starfish
+var trick_time=0.0
+var wall_kick=0.0 # hits launched off a wall land harder
+var hardness=1.0 # damage taken: story .5, normal 1, hard 1.6
+const TRICK_LENGTH=.55
+signal tricked(kind)
 var lock=Vector3.ZERO # soft lock-on: the foe you last attacked
 var lock_time=0.0
 var flying=false
@@ -108,6 +114,7 @@ func reset():
  fx.clear()
  act={}
  sneak=false
+ trick_time=0
  landing=0
  bank=0
  camera_lag=Vector2.ZERO
@@ -136,7 +143,7 @@ func ray(a,b):
 
 func hit(damage):
  if invulnerable>0 or guard or not act.is_empty(): return
- hp-=damage
+ hp-=roundi(damage*hardness)
  hurt=.34
  controls.vibrate()
  invulnerable=0.55
@@ -146,6 +153,9 @@ func hit(damage):
 
 # Travel in an arc, land next to him, hold the pose, hand control back.
 func step_act(dt):
+ if act.has("super"):
+  step_super(dt)
+  return
  clock+=dt
  act.t+=dt
  var p=clampf(act.t/act.travel,0,1)
@@ -169,6 +179,40 @@ func step_act(dt):
   act={}
   velocity=Vector3.ZERO
   invulnerable=maxf(invulnerable,.25)
+
+# The big one: rise, gather, let go. Damage is dealt by the game at the release.
+const SUPER_RELEASE=.62
+const SUPER_LENGTH=1.25
+func unleash():
+ act={"super":true,"t":0.0,"fired":false,"y":position.y}
+ combat.clear()
+ lunge_time=0
+ trick_time=0
+ landing=0
+
+func step_super(dt):
+ clock+=dt
+ act.t+=dt
+ invulnerable=.4
+ var rise=smoothstep(0,.4,act.t)*(1-smoothstep(SUPER_RELEASE,SUPER_LENGTH,act.t))
+ velocity=Vector3(0,(act.y+rise*1.5-position.y)/maxf(dt,.001),0).limit_length(14)
+ move_and_slide()
+ state="Air"
+ visual.rotation.y=lerp_angle(visual.rotation.y,pivot.rotation.y,1-exp(-dt*12))
+ camera.fov=lerpf(camera.fov,60.0 if act.t<SUPER_RELEASE else 84.0,1-exp(-dt*(5 if act.t<SUPER_RELEASE else 16)))
+ arm.spring_length=lerpf(arm.spring_length,6.2 if act.t>SUPER_RELEASE else 3.6,1-exp(-dt*8))
+ visual.animate(self,dt,false,false)
+ visual.power(smoothstep(0,.35,act.t)*(1-smoothstep(SUPER_LENGTH-.25,SUPER_LENGTH,act.t)),smoothstep(SUPER_RELEASE-.09,SUPER_RELEASE+.02,act.t))
+ fx.tick(self,dt)
+ shake=move_toward(shake,0,dt*4)
+ camera.h_offset=randf_range(-1,1)*shake*.09
+ camera.v_offset=randf_range(-1,1)*shake*.09
+ if not act.fired and act.t>=SUPER_RELEASE:
+  act.fired=true
+  attack.emit("super")
+ if act.t>=SUPER_LENGTH:
+  act={}
+  velocity=Vector3.ZERO
 
 func step(dt):
  if not act.is_empty():
@@ -388,6 +432,25 @@ func step(dt):
  if Input.is_action_just_pressed("blast"): request="blast"
  elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
  toss=carrying and request!=""
+ trick_time=maxf(0,trick_time-dt)
+ combat.pace=1.0 if civilian else (.9 if origin==1 else 1.08)
+ # Showing off: strike in open air, nobody around to hit.
+ if request=="strike" and not civilian and not carrying and trick_time<=0 and combat.move=="" and not is_on_floor() and state in ["Flight","Air","Jump","Glide"] and ray(position,position+Vector3.DOWN*4).is_empty():
+  if not foes.call().any(func(p):return p.distance_to(position)<16):
+   trick=trick%3+1
+   trick_time=TRICK_LENGTH
+   tricked.emit(trick)
+ if trick_time>0:request=""
+ # Kick off the wall you are running along or climbing, straight into the nearest enemy.
+ if request=="strike" and state in ["WallRun","Climb"] and not civilian:
+  var push=wall_normal if state=="WallRun" else (get_wall_normal() if is_on_wall() else visual.global_basis.z)
+  velocity+=push*9+Vector3.UP*3
+  state="Jump"
+  wall_run=0
+  climbing=false
+  wall_kick=.8
+  cue.emit("dash")
+ wall_kick=maxf(0,wall_kick-dt)
  controls.mouse_strike=false
  var busy=civilian or dash_time>0 or carrying
  var aerial=flying or (not is_on_floor() and state in ["Air","Glide","Jump"])

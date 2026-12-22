@@ -6,6 +6,9 @@ var pool=[]
 var wind=AudioStreamPlayer.new()
 var music={}
 var intensity=0.0
+var heat=0.0 # 0..1, the current combo
+var warmth=0.0
+var duck=0.0
 var rng=RandomNumberGenerator.new()
 
 func _ready():
@@ -21,6 +24,7 @@ func _ready():
  sounds.click=make(.035,func(t,n,f):return sin(TAU*1500*t)*exp(-t*120)*.4)
  sounds.combo=make(.09,func(t,n,f):return sin(TAU*lerpf(660,990,t/.09)*t)*exp(-t*25)*.35)
  sounds.boom=make(.8,func(t,n,f):return n.call(lerpf(.5,.05,minf(t*3,1)))*exp(-t*4.5)*1.1+sin(f.call(70.0,30.0,t,.2))*exp(-t*6)*.6)
+ sounds.charge=make(.62,func(t,n,f):return (sin(f.call(140.0,880.0,t,.5))*.35+n.call(lerpf(.05,.5,t/.62))*.35)*(t/.62))
  sounds.success=make(.55,func(t,n,f):return sin(TAU*[523.0,659.0,784.0,1047.0][mini(int(t/.12),3)]*t)*exp(-fmod(t,.12)*10)*.3)
  sounds.ah=vowel([730.0,1090.0])
  sounds.eh=vowel([530.0,1840.0])
@@ -128,10 +132,16 @@ func set_speed(speed):
  wind.pitch_scale=lerpf(.8,1.6,k)
 
 # Two original loops (tools/music.py) crossfaded by how intense things are: 0 calm patrol, 1 fight.
+func drop():duck=1.4
+
 func set_music(action,dt):
+ duck=maxf(0,duck-dt)
+ warmth=move_toward(warmth,heat,dt*.6)
  intensity=move_toward(intensity,1.0 if action else 0.0,dt*.5)
  for k in music:
   var mp=music[k]
   if not mp.playing:mp.play()
   var mix=intensity if k=="action" else 1.0-intensity
-  mp.volume_db=linear_to_db(maxf(mix,.001))-14
+  # The fight track swells with the combo, goes silent while the super gathers, then slams back in.
+  var level=mix*(.12 if duck>.75 else 1.0)
+  mp.volume_db=linear_to_db(maxf(level,.001))-14+(6.0*warmth if k=="action" else 0.0)+(3.5 if duck>0 and duck<=.75 else 0.0)

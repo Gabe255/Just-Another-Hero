@@ -13,6 +13,7 @@ func decode(file):
  d.get_or_add("streetwear",false)
  if not d.get("effects",true) is bool:return null
  d.get_or_add("effects",true)
+ if not d.get("difficulty",1) in [0,1,2]:return null
  # Added after release: older saves get defaults instead of being rejected.
  d.get_or_add("xp",0)
  d.get_or_add("patrol_rewarded",false)

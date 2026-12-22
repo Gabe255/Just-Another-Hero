@@ -109,6 +109,8 @@ func _ready():
  city.setup(self)
  city.load_state(profile.data.get("city",{}))
  hero.attack.connect(city.events.hit)
+ hero.attack.connect(on_attack)
+ hero.tricked.connect(on_trick)
  block.grazed.connect(car_hit)
  block.crashed.connect(func(at,speed):
   car_hit(at)
@@ -156,6 +158,8 @@ func _ready():
  combo_sub.custom_minimum_size.x=250
  combo_sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
  combo_sub.text="HIT COMBO"
+ combo_sub.add_theme_constant_override("outline_size",9)
+ combo_sub.add_theme_color_override("font_outline_color",Color("101018"))
  combo_label.hide()
  combo_sub.hide()
  reticle=label(hud_layer,Vector2.ZERO,44,"ff4d5e")
@@ -258,12 +262,81 @@ func label(parent,p,size,color="ffffff"):
  l.add_theme_constant_override("outline_size",1 if size<28 else 4)
  return l
 
+var super_meter=0.0
+var trick_worth=8.0
+var trick_rest=0.0
+const DIFFICULTY=["Story","Normal","Hard"]
+
+# Hits, parries, throws, takedowns and tricks all feed the same meter.
+func charge(amount):
+ if super_meter>=100 or hero.act.has("super"):return
+ super_meter=minf(100,super_meter+amount)
+ if super_meter<100:return
+ sfx.play("success",1.5,-4)
+ earpiece.say("super",1)
+
+func on_trick(kind):
+ charge(trick_worth)
+ trick_worth=maxf(1.5,trick_worth*.72) # variety and restraint pay better than mashing
+ trick_rest=5.0
+ sfx.play("dash",1.0+kind*.12,-4)
+ combo_sub.text=["","FRONT FLIP","CORKSCREW","STARFISH"][kind]
+ combo_label.text=""
+ combo_label.show()
+ combo_sub.show()
+ combo_time=maxf(combo_time,1.0)
+
+func try_super():
+ if super_meter<100 or hero.civilian or hero.carrying or not hero.act.is_empty():return
+ if city.inside.place!="":return
+ if not foes().any(func(p):return p.distance_to(hero.position)<26):
+  notify("Save it.   Nobody here is worth it")
+  return
+ super_meter=0
+ hero.unleash()
+ sfx.play("charge")
+ sfx.drop()
+
+# Powered: one storm that jumps from enemy to enemy. Armored: every launcher in the suit at once.
+func on_attack(kind):
+ if kind!="super":return
+ var h=hero
+ var list=[]
+ if incident and not incident.info.closed:
+  for i in incident.drones.size():
+   if incident.info.hp[i]>0:list.append([incident.drones[i].position,func():incident.damage(i,4,"Launcher")])
+ var ev=city.events
+ if ev.active=="robbery" and ev.stage==0 and ev.robber:list.append([ev.robber.position+Vector3.UP,ev.robbery_down])
+ if ev.active=="villain" and ev.villain:list.append([ev.villain.position,func():ev.damage_villain(3)])
+ if ev.gang:
+  var gang=ev.gang
+  for t in gang.standing():
+   if t!=gang.held:list.append([gang.chest(t),func():if is_instance_valid(gang) and t.hp>0:gang.hurt(t,6,(t.n.position-h.position+Vector3(.01,0,0)).normalized(),true,7.0)])
+ list=list.filter(func(e):return e[0].distance_to(h.position)<26)
+ list.sort_custom(func(a,b):return a[0].distance_to(h.position)<b[0].distance_to(h.position))
+ h.fx.impact(h.position,7.5)
+ h.shake=1.8
+ sfx.play("boom",.8,3)
+ sfx.play("blast",.6,2)
+ controls.vibrate()
+ var from=h.position+Vector3.UP*1.4
+ for i in list.size():
+  var at=list[i][0]
+  if h.origin==0: # a fork from the sky, then on to the next one
+   h.fx.bolt(at+Vector3(randf_range(-2,2),13,randf_range(-2,2)),at,true)
+   h.fx.bolt(from,at,true)
+   from=at
+  else:for s in ["L","R"]:h.fx.bolt(h.visual.hand(s),at+Vector3(randf_range(-.3,.3),randf_range(-.3,.3),0),false)
+  h.fx.impact(at,2.0)
+  landed(at,"Super")
+  list[i][1].call()
+
 var impact_id=0
 func landed(_at,_move):
  if combo_time<=0:combo_moves.clear()
  if _move not in combo_moves:combo_moves.append(_move)
  hero.combat.confirm(_move)
- var heavy=_move in hero.combat.HEAVY or _move in ["Blast","Parry"]
+ var heavy=_move in hero.combat.HEAVY or _move in ["Blast","Parry","Throw","Slam","Super"]
  var effects=hero.controls.cfg.get("effects",true)
  if effects:visor.contact(hero.camera,_at)
  combo=combo+1 if combo_time>0 else 1
@@ -271,6 +344,7 @@ func landed(_at,_move):
  controls.vibrate()
  if effects:hero.shake=1.0 if heavy else .55
  sfx.play("heavy" if heavy else "hit")
+ if _move!="Super":charge({"Parry":10.0,"Counter":9.0,"Throw":8.0,"Slam":9.0}.get(_move,6.0 if heavy else 3.5)*(1.0+.05*mini(combo,10)))
  if _move=="Parry":sfx.play("combo",1.42,-3)
  elif combo>=2:sfx.play("combo",1.0+minf(combo,12)*.06,-6)
  if effects:
@@ -308,6 +382,9 @@ func reward(headline,seconds,called=false,battered=false):
  sfx.play("success")
 
 func tick_combo(dt):
+ sfx.heat=clampf((combo-2)/10.0,0,1) if combo_time>0 else 0.0
+ trick_rest-=dt
+ if trick_rest<=0:trick_worth=8.0
  banner_time-=dt
  banner.scale=banner.scale.lerp(Vector2.ONE,1-exp(-dt*10))
  banner.modulate.a=clampf(banner_time/.5,0,1)
@@ -390,7 +467,7 @@ const TOUCH={"jump":["JUMP",Vector2(1070,560),46,"59e9ff"],"strike":["STRIKE",Ve
  "blast":["BLAST",Vector2(966,490),32,"59e9ff"],"dash":["DODGE",Vector2(1078,452),29,"b9c8e6"],
  "guard":["GUARD",Vector2(864,604),28,"b9c8e6"],"fly":["FLY",Vector2(1090,356),27,"59e9ff"],
  "descend":["DOWN",Vector2(1004,394),25,"b9c8e6"],"boost":["BOOST",Vector2(870,512),27,"ff8a3d"],
- "use":["USE",Vector2(900,412),32,"63ff9b"],"phone":["PHONE",Vector2(1048,40),23,"b9c8e6"],"pause":["II",Vector2(1108,40),23,"b9c8e6"]}
+ "use":["USE",Vector2(900,412),32,"63ff9b"],"super":["SUPER",Vector2(1090,268),30,"ffd24a"],"phone":["PHONE",Vector2(1048,40),23,"b9c8e6"],"pause":["II",Vector2(1108,40),23,"b9c8e6"]}
 func make_touch():
  stick_ui=preload("res://touch_stick.gd").new()
  touch_ui.add_child(stick_ui)
@@ -494,6 +571,7 @@ func start(origin,resume=false):
  hero.origin=origin
  hero.change_outfit(profile.data.get("streetwear",false) if resume else street_start)
  hero.reset()
+ super_meter=0
  hero.camera.make_current()
  refresh_touch()
  incident=preload("res://incident.gd").new()
@@ -591,7 +669,7 @@ func menu(next):
    dialog_lines=city.texts()
   "settings":
    title.text="SETTINGS"
-   options=["Movement + targeting","Remap controls"]+SETTINGS+["Power effects","Back"]
+   options=["Movement + targeting","Remap controls"]+SETTINGS+["Power effects","Difficulty","Back"]
   "assist":
    title.text="ASSISTS"
    options=FLAGS+["Back"]
@@ -621,6 +699,7 @@ func draw_menu():
   var a=options[i]
   var suffix=""
   if a=="Power effects":suffix="    ON" if profile.data.get("effects",true) else "    OFF"
+  if a=="Difficulty":suffix="    "+DIFFICULTY[int(profile.data.get("difficulty",1))].to_upper()
   if a=="Starting outfit":suffix="    Civilian" if street_start else "    Hero"
   if page=="assist" and a in FLAGS: suffix="    ON" if profile.data.assists.get(a,true) else "    OFF"
   if page=="settings" and a in SETTINGS:suffix="    %.2f"%profile.data[a]
@@ -723,6 +802,10 @@ func choose():
    elif a=="Power effects":
     profile.data.effects=not profile.data.get("effects",true)
     hero.fx.clear()
+    save()
+    draw_menu()
+   elif a=="Difficulty":
+    profile.data.difficulty=(int(profile.data.get("difficulty",1))+1)%3
     save()
     draw_menu()
    elif a=="Back":back()
@@ -924,6 +1007,9 @@ func _physics_process(dt):
   resume_wait-=1
   return
  hero.carrying=block.carried!=null or city.events.hands_full()
+ hero.hardness=[.5,1.0,1.6][int(profile.data.get("difficulty",1))]
+ if Input.is_action_just_pressed("super"):try_super()
+ if touch_buttons.has("super"):touch_buttons.super.visible=super_meter>=100 and not hero.civilian
  hero.step(dt)
  if chapter.active:
   sfx.set_music(false,dt)

@@ -189,6 +189,20 @@ func converse():
  bend("UpperArm.R",-.43*voice,-.14*voice)
  bend("ForeArm.R",(-1.1+.28*sin(face_clock*6))*voice)
 
+# Super: powered lifts both fists overhead and rips them down and out; armor squares up and opens both palms.
+func power(mix,out):
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  var gather=[-2.75,-.9,-.12] if outfit!=ARMORED else [-.35,-2.0,.35]
+  var open=[-.75,-.12,1.15] if outfit!=ARMORED else [-1.55,-.05,.16]
+  var a=[lerpf(gather[0],open[0],out),lerpf(gather[1],open[1],out),lerpf(gather[2],open[2],out)]
+  bend("UpperArm"+side,a[0]*mix,s*a[2]*mix)
+  bend("ForeArm"+side,a[1]*mix)
+  bend("UpLeg"+side,(-.75 if s==1 else .15)*mix*(1-.6*out),-s*.14*mix)
+  bend("Leg"+side,(1.25 if s==1 else .55)*mix*(1-.55*out))
+ bend("Spine",lerpf(-.28,.2,out)*mix)
+ bend("Head",lerpf(-.35,.05,out)*mix)
+
 # Silent takedown, laid over the current pose: both arms around him, or one palm pressing him down after a drop.
 func subdue(mix,drop):
  for s in [-1,1]:
@@ -216,6 +230,7 @@ var air_mix:=0.0
 var flight_mix:=0.0
 var brace:=0.0
 var sneak_mix:=0.0
+var splay:=0.0
 var gait:="Idle"
 var fight_mix:=0.0
 var dip:=0.0
@@ -331,6 +346,7 @@ func animate(h,dt,boost,carrying):
  lean+=.12*takeoff-.2*recoil
  var roll_angle=-TAU*h.roll/.34 if rolling else 0.0
  rotation.x=roll_angle if rolling else lerp_angle(rotation.x,-lean,damp)
+ if h.trick_time>0 and h.trick==1:rotation.x=-lean-TAU*smoothstep(0,1,1-h.trick_time/h.TRICK_LENGTH)
  # Lean into ground turns, proportional to how fast the body is turning at speed.
  var turn=wrapf(rotation.y-last_yaw,-PI,PI)/maxf(dt,.001)
  last_yaw=rotation.y
@@ -343,6 +359,7 @@ func animate(h,dt,boost,carrying):
  if barrel>0:
   if not soar:barrel=0
   rotation.z=-barrel_side*TAU*smoothstep(0,1,1-barrel)
+ elif h.trick_time>0 and h.trick==2:rotation.z=TAU*smoothstep(0,1,1-h.trick_time/h.TRICK_LENGTH)
  else:rotation.z=lerpf(wrapf(rotation.z,-PI,PI),-dash*h.dash_side*.55+h.bank*flight_mix+turn_lean+(-h.wall_side*.42 if walling else 0.0)+.32*vault,damp)
  # Eyes on the enemy during a fight.
  var want=0.0
@@ -452,6 +469,16 @@ func animate(h,dt,boost,carrying):
   knee+=1.38*sneak_mix*(1-stride)
   shoulder=lerpf(shoulder,-.5+shoulder*.35,sneak_mix)
   elbow=lerpf(elbow,-1.25,sneak_mix)
+  if h.trick_time>0:
+   var show=sin(PI*clampf(h.trick_time/h.TRICK_LENGTH,0,1))
+   var tuck=h.trick==1
+   thigh=lerpf(thigh,-1.9 if tuck else (-.1 if h.trick==2 else -.35),show)
+   knee=lerpf(knee,2.1 if tuck else .12,show)
+   shoulder=lerpf(shoulder,-1.2 if tuck else (.1 if h.trick==2 else -.5),show)
+   elbow=lerpf(elbow,-1.7 if tuck else -.1,show)
+   spread=lerpf(spread,.1 if tuck else (.12 if h.trick==2 else 1.75),show)
+   splay=(.75*show if h.trick==3 else 0.0)
+  else:splay=0.0
   # Dodge: legs split wide in a quick side-step.
   thigh-=soft*.38
   knee+=soft*.62
@@ -528,7 +555,7 @@ func animate(h,dt,boost,carrying):
   smooth[side]=pose
   # Bring the wide model rest stance under the hips while moving.
   var narrow=.112*stride+.08*cruise
-  bend("UpLeg"+side,pose[0],-s*narrow+.22*curl_in)
+  bend("UpLeg"+side,pose[0],-s*narrow+.22*curl_in+s*splay)
   bend("Leg"+side,pose[1])
   var toe_off=smoothstep(.18,.34,t)*(1-smoothstep(.36,.63,t))*stride*run
   bend("Foot"+side,clampf(-pose[0]-pose[1]+.36*toe_off,-.93,.53)*(1-air_mix)+.52*flight_mix,s*narrow)

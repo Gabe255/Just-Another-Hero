@@ -25,6 +25,7 @@ var hold := 0.0
 var started := false
 var pulse_time := 0.0
 var counter_time := 0.0
+var pace := 1.0 # powered is quick, armor is heavy
 
 func clear():
  move = ""
@@ -102,7 +103,7 @@ func step(dt: float, request: String, cancel: bool, aerial=false, guarding=false
   buffer_time=.18
  if move!="":
   if hold>0:hold=maxf(0,hold-dt)
-  else:elapsed+=dt
+  else:elapsed+=dt*(1.0 if ranged() else pace)
   # A confirmed hit may flow into the alternate finisher during recovery.
   var link=buffer_time>0 and buffered=="blast" and pulse_time>0 and elapsed>=MOVES[move][0]+.067
   # Mashing flows: a queued strike cuts the recovery short once this one has landed.
