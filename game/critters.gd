@@ -260,6 +260,7 @@ func pet(d):
  var data=game.city.data
  friend=d
  petting=2.4
+ h.visual.gesture.start("pet")
  h.velocity=Vector3.ZERO
  var look=d.root.position-h.position
  h.visual.rotation.y=atan2(-look.x,-look.z)

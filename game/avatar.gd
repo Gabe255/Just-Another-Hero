@@ -134,7 +134,18 @@ func _mount(next_model: Node3D, which: int):
  reset_pose()
  mounted.call()
 
+var gesture=preload("res://gestures.gd").new()
+var skid:=0.0 # heels dug in after a sprint
+var spark:=0.0 # and the shove off the line
+var bored:=0.0
+
+# Small stuff on the move is a swipe, standing still it's a proper crouch.
+func grab(h):gesture.start("snatch" if Vector2(h.velocity.x,h.velocity.z).length()>2.0 or not h.is_on_floor() else "pickup")
+
 func reset_pose():
+ gesture.stop()
+ skid=0
+ bored=0
  phase = 0
  turn_lean=0
  last_yaw=0
@@ -273,6 +284,15 @@ func bend(bone: String, x: float, z: float=0.0, yaw: float=0.0):
  var base: Quaternion = rotations[bone]
  rig.set_bone_pose_rotation(ids[bone],base*axis.inverse()*delta*axis)
 
+# Turn the legs under a chest that keeps facing where it was, on top of whatever clip is playing.
+func hips(yaw):
+ var way=Quaternion(Vector3.UP,yaw)
+ var above=axes.Hips*rotations.Hips.inverse()
+ var was=rig.get_bone_pose_rotation(ids.Hips)
+ var world=above*was
+ rig.set_bone_pose_rotation(ids.Hips,above.inverse()*way*world)
+ rig.set_bone_pose_rotation(ids.Spine,world.inverse()*way.inverse()*world*rig.get_bone_pose_rotation(ids.Spine))
+
 func hand(side: String) -> Vector3:
  return joint("Hand."+side)
 
@@ -397,9 +417,26 @@ func animate(h,dt,boost,carrying):
  var whirl=TAU*smoothstep(0,h.combat.MOVES.Spin[0]+.03,h.combat.elapsed) if spin else 0.0
  if round_kick:whirl=lerpf(-.95,.55,smoothstep(.2,1.0,h.combat.elapsed/h.combat.MOVES.Roundhouse[0]))*maxf(cock,hit)
  whirl+=side_sign*.22*commit*hit
+ gesture.give_way(h.combat.move!="" or h.guard or h.lunge_time>0,airborne or speed>3)
+ var g=gesture.step(dt)
+ var gw=0.0
+ var gl=0.0 # legs only join in when they aren't busy walking
+ if g:
+  gw=g[0]
+  gl=gw*(1-air_mix)*(1.0 if gesture.kind in gesture.WHOLE else 1-stride)
  # Flight reads its own motion: bodies curl into turns and flare back to brake.
  var accel=(speed-last_speed)/maxf(dt,.001)
  last_speed=speed
+ var planted=not airborne and not rolling and not h.climbing and land<=0
+ if planted and accel<-45 and speed+absf(accel)*dt>8 and h.combat.move=="" and h.lunge_time<=0:skid=1.0
+ skid=maxf(0,skid-dt/.38) if planted else 0.0
+ spark=lerpf(spark,clampf(accel/70.0,0,1) if planted and speed<14 else 0.0,1-exp(-dt*11))
+ var dig=sin(PI*sqrt(skid))*(1-.6*float(h.steer>.2)) if skid>0 else 0.0
+ # Nobody stands perfectly still.
+ bored=bored+dt if planted and speed<.1 and h.combat.move=="" and not h.guard and fight_mix<.05 and not carrying and h.act.is_empty() else 0.0
+ if bored>7.0 and gesture.kind=="":
+  bored=randf_range(-4.0,0.0)
+  gesture.start(["fists","roll"].pick_random())
  flare=lerpf(flare,clampf(-accel/45.0,0,1)*flight_mix*float(speed>1.5),1-exp(-dt*7))
  var curl_in=clampf(h.bank,-.8,.8)*flight_mix
  bend("Hips",0,rock*.48,-.075*swing+whirl)
@@ -450,17 +487,23 @@ func animate(h,dt,boost,carrying):
  if kicking:trunk+=(.52 if not kneeing else .2)*hit*(-.4 if axe else 1.0) # lean away as the leg comes up
  if axe:trunk+=.4*cock
  if commit>0 and not launcher:trunk-=.2*commit*hit
+ trunk+=.42*dig-.26*spark
+ position.y-=.16*dig
  trunk+=.3*flare
  trunk-=.42*sneak_mix
  if rolling:trunk=-.43
  if h.climbing:trunk=-.18
  var mantle=clampf(1-h.mantle_time/.42,0,1) if h.mantle_time>0 else -1.0
  if mantle>=0:trunk=lerpf(-.55,-.1,mantle)
+ if g:
+  trunk=lerpf(trunk,g[1][0],gw)
+  position.y-=g[1][1]*gl
+  twist=lerpf(twist,g[1][2],gw)
  trunk=-trunk # above, negative reads as "into it"; on this rig a positive spine bend is the forward one
  bend("Spine",trunk*.57,-.3*curl_in)
  bend("Spine1",trunk*.43-.025*breath,-rock*.6,twist+.17*swing)
  bend("Neck",-.11*cruise-.07*takeoff,0,look_yaw*.3)
- bend("Head",clampf(-trunk*.78+rotation.x*.68-.25*flinch,-.83,.5) if not rolling else .64,0,-twist*.75+look_yaw)
+ bend("Head",clampf(-trunk*.78+rotation.x*.68-.25*flinch,-.83,.5)+(g[1][3]*gw if g else 0.0) if not rolling else .64,0,-twist*.75+look_yaw)
  if outfit==ARMORED:
   wing_time=move_toward(wing_time,1.0 if soar else 0.0,dt*2.2)
   helmet_time=move_toward(helmet_time,1.0 if helmet_open else 0.0,dt*1.7)
@@ -553,6 +596,10 @@ func animate(h,dt,boost,carrying):
   thigh-=dash*(.42+s*.38)
   knee+=dash*.55
   spread+=dash*.35
+  thigh=lerpf(thigh,-.98 if s==1 else .1,dig)
+  knee=lerpf(knee,.3 if s==1 else 1.15,dig)
+  shoulder=lerpf(shoulder,-.75 if s==1 else .55,dig)
+  spread+=dig*.6
   shoulder=lerpf(shoulder,-.77,brace)
   elbow=lerpf(elbow,-1.28,brace)
   spread=lerpf(spread,-.34,brace)
@@ -634,6 +681,13 @@ func animate(h,dt,boost,carrying):
    shoulder=-2.86-trunk if not h.cradle else -.5-trunk
    elbow=-.2 if not h.cradle else -1.32
    spread=-.17 if not h.cradle else .02
+  if g:
+   var limb=g[2] if s==1 else g[3]
+   thigh=lerpf(thigh,limb[0],gl)
+   knee=lerpf(knee,limb[1],gl)
+   shoulder=lerpf(shoulder,limb[2],gw)
+   elbow=lerpf(elbow,limb[3],gw)
+   spread=lerpf(spread,limb[4],gw)
   # Ease every joint toward its target so state changes blend instead of snapping (rolls stay crisp).
   var pose=[thigh,knee,shoulder,elbow,spread]
   var last=smooth.get(side,pose)

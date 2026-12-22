@@ -101,6 +101,21 @@ const NAMES={"deadzone":"Stick dead zone","camera":"Camera speed","flight":"Flyi
 
 func _ready():
  testing="--verify" in OS.get_cmdline_user_args()
+ var page_=ColorRect.new() # the page goes dark between falling and getting back up
+ page_.color=Color("0d0f1a")
+ page_.set_anchors_preset(Control.PRESET_FULL_RECT)
+ page_.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ page_.modulate.a=0
+ hud_layer.add_child(page_)
+ hero.beaten.connect(func():
+  if block.carried:block.drop(hero)
+  sfx.play("boom",.7)
+  var tw=create_tween()
+  tw.tween_interval(.95)
+  tw.tween_property(page_,"modulate:a",1.0,.4))
+ loot.game=self
+ add_child(loot)
+ hero.recovered.connect(func():create_tween().tween_property(page_,"modulate:a",0.0,.5))
  hero.recovered.connect(func():
   # Dying indoors used to leave the interior loaded and the street hidden (endless respawn loop).
   leave_interior()
@@ -596,6 +611,7 @@ func start(origin,resume=false):
  timer=0
  message.text=""
  block.tidy()
+ loot.clear()
  if incident:
   hero.attack.disconnect(incident.hit)
   incident.queue_free()
@@ -1165,6 +1181,7 @@ func _physics_process(dt):
  if not city_used and not hero.carrying and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()
  ram()
  block.fly_car(dt,hero)
+ loot.tick(dt)
  block.tick(dt,not incident.info.closed)
  var was=incident.info.closed
  incident.tick(dt)
@@ -1300,6 +1317,7 @@ func ram():
   crunch(car,hit.get_position(),speed)
  ram_v=hero.velocity
 var ram_v=Vector3.ZERO
+var loot=preload("res://loot.gd").new()
 
 # A thrown car takes out drones, robbers and villains it reaches. Bystanders are never hurt.
 func car_hit(car,v):

@@ -144,6 +144,7 @@ func run(game):
  for i in 6:g.block.cars[i].position.z=-(33-6*(i%3))*g.block.cars[i].lane # nobody drives under it on the way down
  await frames(9)
  await tap("use")
+ await frames(40)
  check(g.block.carried!=null and g.block.carried.position.y>2,"lift parked car")
  await tap("use")
  check(g.block.carried==null,"lower parked car")
@@ -155,7 +156,7 @@ func run(game):
  h.pivot.rotation=Vector3(.1,0,0)
  var from=h.position
  await tap("strike")
- await frames(90)
+ await frames(150)
  check(g.block.carried==null and g.block.thrown==null and g.block.parked[1].position.distance_to(from)>9,"strike throws the car")
  g.controls.use_on_fly(true)
  check(g.controls.hint("use")!=g.controls.hint("descend") and InputMap.action_get_events("use").size()==3,"face button talks while a prompt is up")

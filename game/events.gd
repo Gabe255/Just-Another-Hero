@@ -236,7 +236,7 @@ func tick_robbery(dt):
    robber.state="flee"
   1:
    robber.state="sit"
-   if carried==bag:bag.position=city.hero.position+Vector3(0,1.25,0)+city.hero.visual.global_transform.basis.z*-.4
+   if carried==bag:shoulder(bag)
    if time>90:
     finish("fail","Okafor closed up before you brought the cash back.")
     return
@@ -449,11 +449,18 @@ func start_lost_property():
 
 func tick_lost_property(_dt):
  if stage==2:
-  lost_bag.position=city.hero.position+Vector3(0,1.25,0)+city.hero.visual.global_transform.basis.z*-.4
+  shoulder(lost_bag)
  if time>180:
   finish("fail","The student headed home to check for a spare bag.")
 
 # ---------- shared ----------
+# A bag stays on the ground until his hand gets there, then swings up onto his back.
+func shoulder(n):
+ var v=city.hero.visual
+ var back=city.hero.position+Vector3(0,1.25,0)+v.global_basis.z*.34
+ if v.gesture.gripping():n.position=v.hand("R").lerp(back,v.gesture.hoist())
+ elif v.gesture.hoist()>=1:n.position=back
+
 # Someone rescued: sitting across both arms, head by the right shoulder.
 func cradle(n):
  var h=city.hero
@@ -462,11 +469,12 @@ func cradle(n):
  var spine=v.x*.72+v.y*.69
  var back=-(v.y*.72-v.x*.69)
  n.global_basis=Basis(spine.cross(back),spine,back)
- n.global_position=h.position+v.y*1.06-v.z*.36-spine*.45
+ n.global_position=n.global_position.lerp(h.position+v.y*1.06-v.z*.36-spine*.45,h.visual.gesture.hoist())
  n.state="sit"
  n.timer=1e9
 
 func put_down(n):
+ city.hero.visual.gesture.start("scoop")
  city.hero.cradle=false
  n.rotation=Vector3.ZERO
  n.position=city.hero.position+city.hero.visual.global_basis.x*1.1
@@ -886,8 +894,11 @@ func use(hero):
    if stage==0:
     city.game.landed(robber.position+Vector3.UP*1.2,"tackle")
     robbery_down()
-   elif carried==null:carried=bag
+   elif carried==null:
+    carried=bag
+    hero.visual.grab(hero)
    else:
+    hero.visual.gesture.start("give")
     clerk.say("You brought it back! Free noodles. Forever.",4)
     city.data["saved_corner"]=true
     finish("success","Robbery stopped. Mr. Okafor's register is back.")
@@ -898,6 +909,7 @@ func use(hero):
      return
     stage=1
     hero.carrying=true
+    hero.visual.gesture.start("scoop")
     worker.say("Oh thank god. Don't drop me. Please don't drop me.",3)
    else:
     put_down(worker)
@@ -905,10 +917,12 @@ func use(hero):
   "accident":
    if not aided and hero.position.distance_to(driver.position)<1.8:
     aided=true
+    hero.visual.gesture.start("tend")
     driver.say("I'm okay... I think. Help him.",3)
     city.game.notify("Driver's conscious. Now get the passenger out"+("" if reported else " and request medics on CityWatch."))
    elif not freed and not hero.civilian and hero.position.distance_to(wreck.global_position)<3.2:
     freed=true
+    hero.visual.gesture.start("lift")
     wreck.rotation=Vector3(0,.6,0)
     wreck.position.y=.53
     city.game.notify("Wreck flipped upright. Passenger's free."+("" if reported else " Call medics on CityWatch."))
@@ -921,8 +935,10 @@ func use(hero):
      city.game.notify("Check the marked bench area.")
     1:
      stage=2
+     hero.visual.grab(hero)
      city.game.notify("Found it! Return the bag to the student.")
     2:
+     hero.visual.gesture.start("give")
      finish("success","Bag returned. A small win for the neighborhood.")
 
 func car_hit(at):

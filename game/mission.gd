@@ -655,7 +655,9 @@ func use(_h):
    if s:read(s)
   "fix":
    var s=spot_near()
-   if s:spark(s)
+   if s:
+    hero.visual.gesture.start("press")
+    spark(s)
   "race":
    if load_n:
     events.put_down(load_n)
@@ -667,6 +669,7 @@ func use(_h):
     over(2.0)
    else:
     load_n=faller
+    hero.visual.gesture.start("snatch")
     hero.carrying=true
     hero.cradle=true
     game.moments.moment(faller.position,10.0,"side")
@@ -691,6 +694,7 @@ func use(_h):
     c.n.say("I can feel my legs! Hi, legs!",3)
    else:
     load_n=c.n
+    hero.visual.gesture.start("scoop")
     hero.carrying=true
   "boss":
    for l in lamps:if l.t<=0 and hero.position.distance_to(l.at)<2.6:

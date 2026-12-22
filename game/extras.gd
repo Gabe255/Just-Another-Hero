@@ -141,6 +141,7 @@ func win(race):
  game.save()
 
 func take(i):
+ game.hero.visual.grab(game.hero)
  var owned=found()
  owned.append(i)
  pages[i].queue_free()

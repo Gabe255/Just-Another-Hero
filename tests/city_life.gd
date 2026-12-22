@@ -247,7 +247,7 @@ func run():
  h.spare=false
  h.invulnerable=0
  h.hit(900)
- await wait(3)
+ await wait(100) # he goes down first
  check(ev.active=="" and int(c.data.training)==3,"training keeps the best score")
  c.data.hero_relationships={"Overkill":{}}
  ev.open("ambush")

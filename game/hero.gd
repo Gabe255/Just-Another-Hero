@@ -3,6 +3,7 @@ extends CharacterBody3D
 signal attack(kind)
 signal cue(sound) # one-shot sound requests for the game's sfx player
 signal recovered
+signal beaten # knees just went; recovered follows once the page has turned
 var origin=0
 var controls
 var pivot=Node3D.new()
@@ -63,7 +64,10 @@ var spawn=Vector3(0,0.05,15)
 # Centre of the playable area: the street, or an interior while inside one.
 var bounds=Vector3.ZERO
 var at_edge=false
-var toss=false
+var toss=false # true for the one tick a throw lets go
+var toss_in=0.0
+var toss_wait=false
+var steer=0.0 # how hard the stick is pushed
 var foes=func():return []
 var lunge_to=Vector3.ZERO
 var lunge_time=0.0
@@ -172,8 +176,37 @@ func hit(damage):
   invulnerable=1.5
   return
  if hp<=0:
-  reset()
-  recovered.emit()
+  hp=0
+  act={"down":true,"t":0.0}
+  combat.clear()
+  fx.clear()
+  shield.hide()
+  flying=false
+  guard=false
+  carrying=false
+  lunge_time=0
+  trick_time=0
+  toss_in=0
+  visual.gesture.start("down")
+  beaten.emit()
+
+const DOWN=1.45
+func step_down(dt):
+ clock+=dt
+ act.t+=dt
+ velocity=Vector3(move_toward(velocity.x,0,dt*30),velocity.y-30*dt,move_toward(velocity.z,0,dt*30))
+ move_and_slide()
+ state="Down"
+ hurt=maxf(0,hurt-dt)
+ visual.rotation.x=0
+ visual.animate(self,dt,false,false)
+ fx.tick(self,dt)
+ arm.spring_length=lerpf(arm.spring_length,3.0,1-exp(-dt*2.5))
+ shake=move_toward(shake,0,dt*3)
+ if act.t<DOWN:return
+ reset()
+ visual.gesture.start("rise")
+ recovered.emit()
 
 # Travel in an arc, land next to him, hold the pose, hand control back.
 func step_act(dt):
@@ -182,6 +215,9 @@ func step_act(dt):
   return
  if act.has("strain"):
   step_hold(dt)
+  return
+ if act.has("down"):
+  step_down(dt)
   return
  clock+=dt
  act.t+=dt
@@ -304,6 +340,7 @@ func step(dt):
   pivot.rotation.x=lerpf(pivot.rotation.x,.32,1-exp(-dt*2.5))
  bank=lerpf(bank,clampf(-look.x/dt*.16,-.38,.38),1-exp(-7*dt))
  var stick=(Input.get_vector("left","right","forward","back",cfg.deadzone)+controls.touch).limit_length()
+ steer=stick.length()
  var dir=Vector3(stick.x,0,stick.y).rotated(Vector3.UP,pivot.rotation.y)
  var boost=Input.is_action_pressed("boost") or controls.touch_boost
  var jump=Input.is_action_pressed("jump")
@@ -504,7 +541,14 @@ func step(dt):
  var request=""
  if Input.is_action_just_pressed("blast"): request="blast"
  elif Input.is_action_just_pressed("strike") or controls.mouse_strike: request="strike"
- toss=carrying and request!=""
+ if request!="" and toss_in<=0:toss_wait=true
+ toss_wait=toss_wait and carrying and not cradle
+ if toss_wait and visual.gesture.kind!="lift": # asked for halfway up, it goes as soon as it's up
+  toss_wait=false
+  toss_in=visual.gesture.RELEASE
+  visual.gesture.start("heave")
+ toss=carrying and toss_in>0 and toss_in<=dt
+ toss_in=maxf(0,toss_in-dt)
  trick_time=maxf(0,trick_time-dt)
  combat.pace=1.0 if civilian else (.9 if origin==1 else 1.08)
  # Showing off: strike in open air, nobody around to hit.

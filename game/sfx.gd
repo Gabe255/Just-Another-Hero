@@ -31,6 +31,7 @@ func _ready():
  sounds.spray=make(1.4,func(t,n,f):return n.call(.75)*.3*minf(1,t*20)*exp(-t*2.2))
  sounds.slam=sounds.boom
  sounds.flutter=make(.9,func(t,n,f):return n.call(.55)*pow(absf(sin(TAU*11*t+sin(t*40)*.4)),3)*exp(-t*2.6)*.7)
+ sounds.coin=make(.28,func(t,n,f):return (sin(TAU*(1568 if t<.06 else 2093)*t)+.4*sin(TAU*(3136 if t<.06 else 4186)*t))*exp(-t*13)*.22)
  sounds.woof=make(.34,func(t,n,f):
   var a=f.call(430.0,190.0,fmod(t,.18),.07) # two short barks
   return (sin(a)+.5*sin(a*2)+n.call(.4)*.5)*exp(-fmod(t,.18)*22)*.5)

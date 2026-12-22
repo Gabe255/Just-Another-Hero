@@ -189,18 +189,18 @@ signal honked(at)
 
 func lift(hero,available):
  if carried:
-  carried.position=hero.position+Vector3.UP*2.7
+  var g=hero.visual.gesture
+  var over=hero.position+Vector3.UP*(2.7+sin(hero.clock*7)*.035*float(hero.velocity.length()>1))+hero.visual.global_basis.z*.5*g.windup()
+  carried.position=carried.position.lerp(over,g.hoist())
+  carried.rotation.z=lerpf(carried.rotation.z,hero.bank*.5,1-exp(-4*get_physics_process_delta_time()))
   var away=-hero.pivot.global_basis.z
   if hero.toss or Input.is_action_just_pressed("use"):
-   thrown=carried
-   carried=null
-   thrown_time=0
-   thrown.collision_layer=thrown.LAYER
-   thrown.add_collision_exception_with(hero)
-   if not hero.toss: # set down at arm's length
-    thrown.position=hero.position+hero.open_way(away,5.4,5)*3.4+Vector3.UP*1.2
-   thrown.knock(Vector3.ZERO,thrown.global_position)
-   if hero.toss:
+   var thrown_=hero.toss
+   if not thrown_: # set down at arm's length
+    carried.position=hero.position+hero.open_way(away,5.4,5)*3.4+Vector3.UP*1.2
+    hero.visual.gesture.start("press")
+   drop(hero)
+   if thrown_:
     thrown.linear_velocity=(away+Vector3.UP*.3).normalized()*30+hero.velocity*.4
     thrown.angular_velocity=away.cross(Vector3.UP).normalized()*-3.2+Vector3(0,randf_range(-1.4,1.4),0)
    return ""
@@ -214,8 +214,19 @@ func lift(hero,available):
      car.park()
      car.collision_layer=0
      carried=car
+     var to=car.position-hero.position
+     hero.visual.rotation.y=atan2(-to.x,-to.z)
+     hero.visual.gesture.start("lift")
     return "Lift parked car"
  return ""
+
+func drop(hero):
+ thrown=carried
+ carried=null
+ thrown_time=0
+ thrown.collision_layer=thrown.LAYER
+ thrown.add_collision_exception_with(hero)
+ thrown.knock(Vector3.ZERO,thrown.global_position)
 
 func fly_car(dt,hero):
  walker_=hero

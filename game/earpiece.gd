@@ -63,6 +63,8 @@ func say(cue,rank=2):
  rest[cue]=REST.get(cue,4.0)
  calm=0.0
  game.subtitle("Jordan",set[i%set.size()],4.6,rank)
+ var h=game.hero
+ if h.is_on_floor() and h.combat.move=="" and h.lock_time<=0 and not h.carrying and h.visual.gesture.kind in ["","fists","roll"]:h.visual.gesture.start("ear")
  return true
 
 func reset():

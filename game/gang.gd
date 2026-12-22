@@ -159,11 +159,37 @@ func chest(t):return t.n.position+(t.n.global_basis.y.normalized() if t.kind=="w
 
 func targets():return standing().map(chest)
 
+const ONCE=["Hit","Punch","Kick","Shoot"]
 func play(t,clip,rate=1.0,blend=.1):
  var p=t.n.visual.player
- if p.has_animation(clip) and (p.current_animation!=clip or clip in ["Hit","Punch","Kick","Shoot"]):
-  if clip in ["Hit","Punch","Kick","Shoot"]:p.stop()
+ if p.has_animation(clip) and (p.current_animation!=clip or clip in ONCE):
   p.play(clip,blend,rate)
+  if clip in ONCE:p.seek(0,false)
+
+# Clips only move when told to. Feet keep pace with the ground: planted feet travel 1.58 m/s walking, 5.6 running.
+# Going backwards plays backwards, and the hips turn toward where he's going while his chest stays on you.
+const PACE={"Walk":1.58,"Run":5.6}
+func step(t,dt):
+ var p=t.n.visual.player
+ if not p.is_playing():return
+ var clip=p.current_animation
+ var go=t.get("go",Vector3.ZERO)
+ t["go"]=Vector3.ZERO
+ var rate=1.0
+ var hip=0.0
+ if clip in PACE:
+  rate=maxf(.55,go.length()/PACE[clip])
+  if go.length()>.1:
+   hip=wrapf(atan2(-go.x,-go.z)-t.n.rotation.y,-PI,PI)
+   if absf(hip)>1.9:
+    hip-=signf(hip)*PI
+    rate=-rate
+ t["hip"]=lerp_angle(t.get("hip",0.0),clampf(hip,-1.15,1.15),1-exp(-dt*9))
+ var length=p.current_animation_length
+ var to=p.current_animation_position+dt*rate*p.get_playing_speed()
+ if not clip in ONCE and (to>=length or to<0):p.seek(fposmod(to,length),true)
+ p.advance(dt*rate)
+ if absf(t.hip)>.02:t.n.visual.hips(t.hip)
 
 # Soonest swing for the danger cue: [position, seconds left] or null.
 func threat():
@@ -176,6 +202,7 @@ func tick(dt):
  if not take.is_empty():tick_take(dt)
  if quiet:
   watch(dt)
+  for t in thugs:step(t,dt)
   return
  # Break line of sight for long enough and the crew goes back to its rounds.
  if not posts.is_empty() and not standing().is_empty():
@@ -248,6 +275,7 @@ func tick(dt):
      t.n.position.y=0
      t.mode="circle"
  for t in thugs:
+  step(t,dt)
   if t.kind=="wall" and t.mode!="fly" and t.hp>0:cling(t)
   stance(t,hunting,dt)
  # Nobody stands inside anybody else.
@@ -311,8 +339,9 @@ func walk(t,goal,pace,dt):
   var way=d.normalized().rotated(Vector3.UP,bend)
   if hero.ray(chest(t),chest(t)+way*.75).is_empty():
    t.n.position+=way*minf(pace*dt,d.length())
+   t["go"]=way*pace
    break
- play(t,"Fly" if t.kind=="jet" else ("Run" if pace>3 else "Walk"),1.0 if pace>3 else 1.3,.2)
+ play(t,"Fly" if t.kind=="jet" else ("Run" if pace>3 else "Walk"),1.0,.2)
 
 func slide(t,dt):
  var step=Vector3(t.v.x,0,t.v.z)*dt
@@ -460,6 +489,7 @@ func fly(t,dt):
   events.city.game.sfx.play("thud",1.25,-8)
   if t.hp<=0:
    t.mode="out"
+   if events.active!="training":events.city.game.loot.drop(t.n.position,8 if t.kind=="boss" else randi_range(3,5))
    play(t,"Idle",.2)
    if t.kind=="nemesis":events.nemesis_down()
    if standing().is_empty():events.gang_down()
@@ -758,6 +788,7 @@ func grab_target():
 func grab(t):
  held=t
  held_time=0
+ hero.visual.gesture.start("lift",2.2)
  t.mode="held"
  play(t,"Cower",1.4,.1)
  events.city.game.sfx.play("dash",.7,-6)
@@ -769,7 +800,7 @@ func tick_held(dt):
  var front=-hero.visual.global_basis.z
  t.n.rotation=Vector3(PI/2,hero.visual.rotation.y+PI/2+sin(held_time*13)*.12,0)
  # Held by the middle, not the feet.
- t.n.position=t.n.position.lerp(hero.position+Vector3.UP*2.12+front*.1-t.n.basis.y.normalized()*.95,1-exp(-dt*22))
+ t.n.position=t.n.position.lerp(hero.position+Vector3.UP*2.12+front*(.1-.45*hero.visual.gesture.windup())-t.n.basis.y.normalized()*.95,(1-exp(-dt*22))*hero.visual.gesture.hoist())
  if hero.toss:
   throw(t)
   return
