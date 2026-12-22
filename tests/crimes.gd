@@ -234,6 +234,7 @@ func endings():
  put(Vector3(0,.1,14))
  c.data.done["ambush"]=1
  ev.open("ambush")
+ ev.gang.wake()
  await wait(5)
  var body=ev.gang.thugs[0].n.visual.model.scene_file_path
  check(not body.contains("RobberOlive"),"street fights bring a real crew")

@@ -251,6 +251,7 @@ func run():
  check(ev.active=="" and int(c.data.training)==3,"training keeps the best score")
  c.data.hero_relationships={"Overkill":{}}
  ev.open("ambush")
+ ev.gang.wake()
  await wait(3)
  put(ev.gang.center+Vector3(0,.1,3))
  g.super_meter=100
@@ -347,6 +348,7 @@ func suit_link():
  g.link.reset()
  h.reset()
  ev.open("ambush")
+ ev.gang.wake()
  ev.reported=true
  put(ev.gang.center+Vector3(0,.05,3))
  await wait(3)
@@ -367,6 +369,7 @@ func suit_link():
  g.link.reset()
  c.data.hero_relationships["Overkill"]={"trust":30,"talks":2,"teamups":0,"last_day":0}
  ev.open("ambush")
+ ev.gang.wake()
  put(ev.gang.center+Vector3(0,.05,3))
  await wait(3)
  h.hp=20

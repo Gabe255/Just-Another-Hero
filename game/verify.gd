@@ -635,6 +635,30 @@ func city_checks():
  var gang=c.events.gang
  check(c.events.active=="ambush" and gang.thugs.size()==5 and g.foes().size()>=5,"ambush brings a five-man crew you can target")
  check(not c.events.victim.child,"the rider is an adult")
+ # Walk up behind the whole crew in the open street, and one of them is yours before anyone looks round.
+ h.civilian=false
+ h.flying=false
+ var behind=(gang.center-gang.focus).normalized()
+ h.position=gang.center+behind*12+Vector3(0,.05,0)
+ var ready=false
+ for i in 240:
+  gang.tick(1/60.0)
+  if gang.use_prompt().begins_with("Silent"):
+   ready=true
+   break
+  h.position-=behind*4.4/60
+  h.velocity=-behind*4.4
+ check(gang.quiet and ready,"a street crew can be snuck up on")
+ gang.use()
+ for i in 90:
+  h.step(1/60.0)
+  gang.tick(1/60.0)
+ check(gang.standing().size()==4,"and one of them goes down before the fight starts")
+ c.events.clear()
+ c.events.next_kind=4
+ c.events.spawn()
+ gang=c.events.gang
+ gang.wake()
  h.civilian=false
  h.hp=100
  h.position=gang.center+Vector3(0,.05,0)
@@ -751,6 +775,7 @@ func city_checks():
  c.events.next_kind=4
  c.events.spawn()
  gang=c.events.gang
+ gang.wake()
  var kinds=gang.thugs.map(func(t):return t.kind)
  check("shield" in kinds or "shooter" in kinds,"later crews bring specialists")
  check("jet" in kinds,"the fourth crew brings a jetpack")
@@ -812,6 +837,7 @@ func city_checks():
  check(c.data.nemesis.is_empty(),"two losses and he retires")
  # The super: earned, spent once, hits everyone near, spares everyone else.
  gang=c.events.gang
+ gang.wake()
  for t in gang.thugs:
   t.hp=6
   t.mode="circle"
@@ -849,6 +875,7 @@ func city_checks():
  c.events.next_kind=4
  c.events.spawn()
  gang=c.events.gang
+ gang.wake()
  var post=sm.spots.filter(func(s):return s.id=="Sign")[0]
  h.position=post.pose.origin+Vector3(0,.05,.8)
  h.civilian=false

@@ -28,6 +28,7 @@ func cold_open(which):
  game.incident.visible=false
  var ev=game.city.events
  ev.open("ambush")
+ ev.gang.wake()
  h.position=ev.gang.center+Vector3(0,.05,6)
  h.reset_physics_interpolation()
  game.tutorial.begin()

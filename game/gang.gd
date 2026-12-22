@@ -54,6 +54,7 @@ var center=Vector3.ZERO
 var posts=[] # patrol pairs; a crew with posts starts out unaware
 var quiet=false
 var ghost=true # nobody has raised the alarm yet
+var focus=null # what a crew standing around is looking at
 var nervous=false # they have found a sleeping friend
 var lost=0.0
 var take={} # the silent takedown being performed
@@ -105,6 +106,7 @@ func setup(e,at,roster,beats=[],skins=[]):
   thugs[i].mode="guard"
   thugs[i].n.position=posts[i][0]
   thugs[i].t=i*.7
+  if focus!=null:thugs[i].n.rotation.y=atan2(posts[i][0].x-focus.x,posts[i][0].z-focus.z)
 
 func dress(n,kind,skin={},i=0):
  var tone=CREWS[posmod(int(center.x/37)+int(center.z/41)*3,CREWS.size())]
@@ -506,15 +508,15 @@ func eyes(t):return t.n.position+Vector3.UP*1.62*t.n.scale.y
 func facing(t):return -t.n.global_basis.z.normalized()
 
 # People watch the street, not the sky: anything well above eye level goes unseen.
+# Up close you're in the corner of his eye. Further off he has to be looking your way.
 func sees(t,p,reach=15.0):
  var gap=p-eyes(t)
  var flat=Vector3(gap.x,0,gap.z)
  if flat.length()>reach or gap.y>1.7+flat.length()*.12:return false
- if flat.length()>.9 and flat.normalized().dot(facing(t))<.4:return false
+ if flat.length()>.9 and flat.normalized().dot(facing(t))<lerpf(.35,.64,smoothstep(3,9,flat.length())):return false
  return hero.ray(eyes(t),p).is_empty()
 
-func spotted(who):
- if not quiet:return
+func wake():
  quiet=false
  ghost=false
  lost=0
@@ -522,6 +524,17 @@ func spotted(who):
  for t in standing():
   t.eye=1.0
   if t.mode!="held":t.mode="circle"
+
+func spotted(who):
+ if not quiet:return
+ wake()
+ # Only the one who saw you is ready. The rest need a second to catch on.
+ for t in standing():
+  if t==who or t.mode=="held":continue
+  t.mode="stagger"
+  t.v=Vector3.ZERO
+  t.t=randf_range(.5,1.3)
+  play(t,"Idle")
  if who:who.n.say(["HEY! Up there! No, THERE!","It's the hero! Everybody up!","Intruder! I've always wanted to say that!"][randi()%3],3)
  events.city.game.sfx.play("combo",.55)
  events.city.game.earpiece.say("seen",1)
@@ -564,11 +577,13 @@ func watch(dt):
   t.t-=dt
   var d=hero.position.distance_to(t.n.position)
   near=minf(near,d)
-  # Hearing: sprinting feet or a low fast flyby. Walking is silent.
+  # Hearing: sprinting feet or a low fast flyby makes him turn round. Only seeing you gives you away.
   var loud=flat>11 and d<7 and absf(hero.position.y-t.n.position.y)<3
-  var seen=take.is_empty() and sees(t,hero.position+Vector3.UP*1.1)
+  var seen=take.is_empty() and not hero.civilian and sees(t,hero.position+Vector3.UP*1.1)
+  if seen:
+   t.eye+=dt*(2.2 if d<4 else (.95 if d<9 else .45))*(.55 if flat<4.7 else 1.0)*(1.4 if nervous else 1.0)*[.75,1.0,1.3][level]
+  elif loud:t.eye=maxf(t.eye,minf(t.eye+dt*.7,.9))
   if seen or loud:
-   t.eye+=dt*((2.6 if d<4 else (1.25 if d<9 else .7)) if seen else .8)*(1.5 if nervous else 1.0)
    if t.eye>.35:t.n.face(hero.position,dt)
    if t.eye>=1:
     spotted(t)
@@ -590,6 +605,7 @@ func watch(dt):
       t.leg+=1
       t.t=0
      play(t,"Idle",1,.25)
+     if focus!=null and t.eye<=.35:t.n.face(focus,dt)
     else:
      if t.t<0:t.t=0
      if t.eye<=.35:t.n.face(to,dt*.7)
@@ -604,7 +620,7 @@ func watch(dt):
      if t.eye<=.35:t.n.rotation.y+=sin(t.t*2.4)*dt*1.5 # looks around
      if t.t<=0:t.mode="guard"
  # Low and slow near a crew: the body follows the situation, no extra button.
- hero.sneak=near<19 and not hero.flying and flat<11
+ hero.sneak=near<15 and not hero.flying and flat<11
 
 # The one guard you could take right now: {"t","drop","safe"}, or {}.
 func pick():

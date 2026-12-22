@@ -117,6 +117,7 @@ func run():
  check(dug>.5,"he digs his heels in to stop")
  # Crooks: legs that go, at the speed they travel, instead of sliding around in one frozen pose.
  ev.open("ambush")
+ ev.gang.wake()
  await wait(5)
  h.position=ev.gang.center+Vector3(0,.1,14)
  h.velocity=Vector3.ZERO

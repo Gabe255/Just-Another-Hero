@@ -388,7 +388,7 @@ func step(dt):
   # Fast initial push, longer stride into top speed.
   speed=lerpf(12,tuning.speed*swift,smoothstep(4,13,horizontal.length()))
  if guard: speed*=0.48
- if sneak and grounded and not boost:speed=minf(speed,3.6)
+ if sneak and grounded and not boost:speed=minf(speed,4.6)
  if grounded or flying:fast_vault=false
  if dash_time<=0:
   var accel=69 if grounded or flying else (32 if assists.get("air steering",true) else 5)

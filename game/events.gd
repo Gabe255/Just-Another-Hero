@@ -282,7 +282,11 @@ func start_ambush():
  gang=keep(GANG.new())
  add_child(gang)
  var crews=GANG.free_crews(city.data.hideouts)
- gang.setup(self,at,roster,[],[crews[(wins+2)%crews.size()]])
+ # They're all busy leaning on the rider, so their backs are to the street until somebody notices you.
+ gang.focus=victim.path[-1]
+ var beats=[]
+ for i in roster.size():beats.append([at+Vector3(cos(i*TAU/roster.size()),0,sin(i*TAU/roster.size()))*2.2])
+ gang.setup(self,at,roster,beats,[crews[(wins+2)%crews.size()]])
  greet_nemesis()
  alert("AMBUSH   /   Gang has a delivery rider cornered on Loop Street.")
 
@@ -830,7 +834,7 @@ func objective():
  if job:return job.objective()
  match active:
   "villain":return "Suit up at the booth" if city.hero.civilian else ("Stunned! Hit now" if villain_mode=="down" else VILLAINS[villain_name].get("tip","Counter the attack or strike back"))
-  "ambush":return "Suit up at the booth" if city.hero.civilian else "Take down the crew   /   %d left"%gang.standing().size()
+  "ambush":return "Suit up at the booth" if city.hero.civilian else ("They haven't noticed you   /   %d left" if gang.quiet else "Take down the crew   /   %d left")%gang.standing().size()
   "deal":
    if city.hero.civilian:return "Suit up at the booth"
    var left=gang.standing().size()

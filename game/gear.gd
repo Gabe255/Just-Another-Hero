@@ -73,7 +73,7 @@ func tick(dt):
 
 func blast_near(radius,amount):
  var ev=game.city.events
- return ev.gang!=null and not ev.gang.quiet and ev.gang.area(hero.position,radius,amount)
+ return ev.gang!=null and ev.gang.area(hero.position,radius,amount)
 
 # ---------- how the suit looks ----------
 func dress():

@@ -95,7 +95,7 @@ func watch(dt):
    events.report(false,who)
   return
  look-=dt
- if look>0 or events.time<2.0 or (events.gang and events.gang.quiet):return
+ if look>0 or events.time<2.0 or (events.gang and events.gang.quiet and events.active!="ambush"):return
  look=.7
  var at=events.marker()
  if at==null:return
