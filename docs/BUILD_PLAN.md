@@ -74,3 +74,7 @@ Moving: fast travel on top of the train; skim the water with a wake; fly up thro
 City: kids dress like you, more as you climb The List; autographs with a silly doodle; phone app posts about what you just did; newspaper front page with a real picture of your fight; vendor with knockoff toys of you; Halloween, winter and summer city; lost-pet flyers
 Story and friends: hang out with Jordan (movie night, food run, arcade); hide your suit before your professor sees; one short mission as Daybreak; villains you spared come back to help; Rubberband becomes your sidekick and you train him
 Not picked yet: daily silly-rule challenge
+
+### Smooth and comic batch, all approved, not started
+Smoother: picture sharpness that adjusts itself; load effects before play; tiny freeze on every hit, scaled; lean, skid and stumble; smoother camera that leads and never snaps
+Comic: characters move in drawn steps (on/off setting); side panels during play; final hit turns into a two-color drawing; ink gets rougher when nearly beaten; each area its own print style; pen-line shadows at night; narrator boxes that react
