@@ -61,7 +61,35 @@ func setup(g):
  white.color=Color(1,1,1,0)
  white.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
+# Mika paints you on East Avenue, a bit more after every story issue. Chalk first, finished at the finale.
+var scaffold
+var painted=-1.0
+func your_wall():
+ var n=game.block.districts.yours
+ var part=clampf(.16+.84*float(game.city.data.story.get("issue",0))/8.0,0,1)
+ if painted==part+game.hero.origin*2:return
+ if painted>=0 and part+game.hero.origin*2>painted and not game.story.busy():game.notify("Mika added fresh paint to your mural on East Avenue.")
+ elif painted>=0 and game.story.busy():return
+ painted=part+game.hero.origin*2
+ n.material_override.set_shader_parameter("art",load("res://assets/city/mural_you%d.jpg"%game.hero.origin))
+ n.material_override.set_shader_parameter("done",part)
+ if scaffold==null:
+  scaffold=Node3D.new()
+  add_child(scaffold)
+  scaffold.position=Vector3(48.9,0,22)
+  var b=game.block
+  for z in [-7.6,-2.6,2.6,7.6]:
+   for x in [-.55,.55]:b.box(scaffold,Vector3(x,5.2,z),Vector3(.09,10.4,.09),"d8dde6")
+  for y in [3.3,6.3,9.3]:
+   b.box(scaffold,Vector3(0,y,0),Vector3(1.25,.1,15.6),"a8764a")
+   b.box(scaffold,Vector3(-.55,y+1,0),Vector3(.06,.06,15.6),"f2b33d")
+  for i in 7:
+   var tin=b.box(scaffold,Vector3(-.1,[3.3,6.3][i%2]+.24,-6.4+i*2.1),Vector3(.3,.36,.3),["ff4f6d","ffb52e","5a6ad0","fff4dc","ffd23c"][i%5])
+   tin.rotation.y=i
+ scaffold.visible=part<1
+
 func reset():
+ painted=-1.0
  for n in camps.values():n.queue_free()
  for n in walls.values():n.queue_free()
  camps.clear()
@@ -88,6 +116,7 @@ func tick(dt):
   if set_up<=0:
    for i in CAMP.CAMPS.size():pitch_camp(i)
    for z in WALLS:if count(z)>=THANKS:paint_wall(z)
+   your_wall()
   return
  if city.inside.place!="":return
  beat-=dt
@@ -95,6 +124,7 @@ func tick(dt):
   beat=.5
   watchers()
   stadium()
+  your_wall()
  cheer(dt)
  police(dt)
  # Walking in on a crew starts the fight; nothing else has to be going on.

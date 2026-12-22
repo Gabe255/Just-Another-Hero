@@ -236,6 +236,52 @@ func pave(x,z,w,d,color,y=-.012):
  var c=Color(color)
  if minf(w,d)>1:flatkit.pieces[-1][3]=.6 if c.g>c.r*1.2 and c.g>c.b*1.2 else .4
 
+# A painting on a big blank wall. p is the middle of it, yaw the way it faces.
+func mural(art,p,yaw,w=16.0,h=8.0):
+ var n=MeshInstance3D.new()
+ n.mesh=QuadMesh.new()
+ n.mesh.size=Vector2(w,h)
+ var m=ShaderMaterial.new()
+ m.shader=preload("res://assets/city/mural.gdshader")
+ m.set_shader_parameter("art",load("res://assets/city/mural_%s.jpg"%art))
+ n.material_override=m
+ n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ n.visibility_range_end=230
+ add_child(n)
+ n.position=p
+ n.rotation.y=yaw
+ return n
+
+# Street posters, one mesh for the whole row. from..to runs along the wall, normal points at the street.
+func pasteup(from,to,normal,count,by=.0034):
+ var st=SurfaceTool.new()
+ st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var along=Vector3.UP.cross(normal)
+ var t=0.0
+ for i in count:
+  t+=rng.randf_range(.82,.98) if i%5<3 else rng.randf_range(1.6,4.2)
+  var c=from+(to-from).normalized()*t+Vector3.UP*rng.randf_range(-.07,.07)
+  if t>(to-from).length():break
+  var k=[0,1,2,3,4,5,6,7,8,9,10,11][rng.randi()%12]
+  var lean=rng.randf_range(-.05,.05)
+  var x=(along*cos(lean)+Vector3.UP*sin(lean))*110*by
+  var y=(Vector3.UP*cos(lean)-along*sin(lean))*150*by
+  var uv=Vector2((k%7)/7.0,(k/7)*.5)
+  for q in [[-1,1],[1,1],[1,-1],[-1,1],[1,-1],[-1,-1]]:
+   st.set_normal(normal)
+   st.set_uv(uv+Vector2((q[0]*.5+.5)/7.0,(.5-q[1]*.5)*.5))
+   st.add_vertex(c+x*q[0]+y*q[1])
+ var n=MeshInstance3D.new()
+ n.mesh=st.commit()
+ var m=StandardMaterial3D.new()
+ m.albedo_texture=preload("res://assets/city/posters.jpg")
+ m.roughness=1
+ m.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+ n.material_override=m
+ n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ n.visibility_range_end=60
+ add_child(n)
+
 # Nothing gets planted in the middle of a road.
 func on_road(x,z):
  return absf(absf(x)-40)<5.5 or absf(z-40)<5.5 or absf(z+42)<5.5 or (absf(z+82)<5.5 and x<45) or (absf(z-82)<4.5 and x>40) or (absf(x+80)<5.5 and z<-42) or (absf(x)<5.5 and z<-42) or (absf(x)<9 and absf(z)<41) or (absf(x-81)<7.5 and z<45) or (absf(x-82)<4.5)
@@ -645,6 +691,20 @@ func plaza(cx,cz):
    detail(x+e*.53,2.6,hz+5.14,.91,3.1,.08,"946242")
    detail(x+e*.18,2.6,hz+5.24,.064,.94,.07,"ffc661")
   for k in 3:detail(x,4.75+k*.77,hz+5.16,2.19,.68,.09,"ffc473")
+ # Sides and back: tall windows between pilasters, a plinth and a cornice all the way round.
+ for y in [[.6,1.2],[13.6,.7],[11.4,.3]]:detail(cx,y[0],hz,26.5,y[1],10.5,"c3b899" if y[0]<1 else "f4f1ea")
+ for e in [-1,1]:
+  for k in 3:
+   var z=hz-3.2+k*3.2
+   detail(cx+e*13.03,4.2,z,.1,4.6,1.5,"486288")
+   detail(cx+e*13.03,9.2,z,.1,2.4,1.5,"ffc473" if k==1 else "486288")
+   detail(cx+e*13.12,6.75,z,.16,.3,2.0,"f4f1ea")
+  for k in 4:detail(cx+e*13.1,6,hz-4.8+k*3.2,.36,10.6,.5,"e6dec8")
+ for k in 8:
+  var x=cx-10.5+k*3
+  detail(x,4.2,hz-5.03,1.5,4.6,.1,"486288")
+  detail(x,9.2,hz-5.03,1.5,2.4,.1,"ffc473" if k%3==0 else "486288")
+  detail(x+1.5,6,hz-5.1,.5,10.6,.36,"e6dec8")
  detail(cx,15,hz,9,2,9,"d8d0bd","cyl")
  detail(cx,17.4,hz,8.4,6,8.4,"8fb3a0","sphere")
  detail(cx,21,hz,1,1.6,1,"f4f1ea","cyl")
@@ -731,6 +791,8 @@ func strip():
     var t=cz-4.38+j*1.75
     detail(face+normal*.86,.001,t,1.09,.02,1.09,"39274b","box",PI/4)
     detail(face+normal*.86,.023,t,.54,.016,.54,"+"+neon,"box",PI/4)
+   deck(cx,h,cz,20,11,["5a4a86","6a4a8c","4a5a8c","7a4a72","4f5a86"][n%5])
+   for e in [-1,1]:g(cx,h+.43,cz+e*5.5,20,.09,.09,neon)
    kit.place("Vent",Vector3(cx+2,h,cz))
    if k%2==0:kit.lamp(Vector3(face+normal*2.4,2.85,cz),neon)
    if n%3==0:
@@ -762,7 +824,11 @@ func strip():
    if i%3==0:kit.place("Bin",Vector3(80+e*6.28,0,z),0,Vector3.ONE,48)
  for p in [[76,-60,0.0],[84,-75,PI],[76,-96,0.0],[84,-108,PI]]:kerbside.append(car(p[0],p[1],p[2]))
 
+var yours # the mural of you, see life.gd
 func harbor():
+ mural("daybreak",Vector3(49.86,7.5,-22),-PI/2)
+ yours=mural("you0",Vector3(49.86,7.5,22),-PI/2)
+ mural("block",Vector3(62,7.3,31.16),0,19.0,9.5)
  pave(82.5,0,75,74,"a2a9b6",-.022)
  road(82,0,8,74)
  for k in 3:
@@ -881,8 +947,9 @@ func harbor():
  for s in [-1,1]:
   detail(46.6,2.2,s*20.7,.05,.05,26.6,"8d939e")
   detail(46.6,1.1,s*20.7,.02,2,26.6,"b9c0cc")
+  pasteup(Vector3(46.545,1.2,s*20.7-12.5),Vector3(46.545,1.2,s*20.7+12.5),Vector3.LEFT,16)
  precinct(Vector3(50,0,0))
- words(Vector3(46.5,2.5,-19),-PI/2,"PIER 7  •  AUTHORIZED PERSONNEL ONLY","f2b33d",.012)
+ words(Vector3(46.5,2.5,-29),-PI/2,"PIER 7  •  AUTHORIZED PERSONNEL ONLY","f2b33d",.012)
  for p in [[88,-35,0.0],[76,12,0.0]]:
   for k in 4:detail(p[0],.12+k*.2,p[1]+k*.02,1.2,.14,1.2,"a07a50")
 

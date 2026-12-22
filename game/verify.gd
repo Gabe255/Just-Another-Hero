@@ -420,14 +420,14 @@ func city_checks():
  check(traits.size()>=4,"crowd personalities vary")
  var outer={}
  for resident in c.crowd:
-  if not resident.has_meta("district_route"):continue
+  if not resident.has_meta("district_route") or resident.has_meta("way"):continue
   var entry=c.DISTRICT_ROUTES[int(resident.get_meta("district_route"))]
   outer[resident.home]=true
   check(dz.zone(resident.position)==resident.home,"resident stays in their assigned district")
   check(dz.zone(entry[2])==resident.home and dz.zone(entry[3])==resident.home,"district route endpoints are local")
   check(c.data.residents.has(resident.id),"outer district resident has persistent memory")
   check(not resident.path.is_empty() or resident.state in ["wait","phone"],"outer district resident has a walking routine")
- check(outer.size()==6 and c.crowd.size()==18+c.DISTRICT_ROUTES.size(),"six outer districts have their own residents")
+ check(outer.size()==6 and c.crowd.size()==18+c.DISTRICT_ROUTES.size()+c.PASSERS.size()+1,"six outer districts have their own residents")
  await frames(30)
  c.crowd[5].position=Vector3(11.3,0,-31)
  c.crowd[5].state="wait"

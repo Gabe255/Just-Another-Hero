@@ -52,7 +52,16 @@ const DISTRICT_ROUTES=[
  ["UNIVERSITY DISTRICT","Wren",Vector3(-56,0,48),Vector3(-72,0,48)],
  ["UNIVERSITY DISTRICT","Kit",Vector3(-102,0,46),Vector3(-90,0,46)]
 ]
+# Passers-by: strangers who keep whichever pavement you are near busy. [from, to]
+const WAYS=[[Vector3(33.6,0,-36),Vector3(33.6,0,34)],[Vector3(45.8,0,-36),Vector3(45.8,0,34)],[Vector3(46.8,0,46),Vector3(46.8,0,74)],[Vector3(-33.6,0,-36),Vector3(-33.6,0,34)],[Vector3(-46.4,0,-36),Vector3(-46.4,0,34)],
+ [Vector3(-74,0,47.9),Vector3(74,0,47.9)],[Vector3(28,0,33.8),Vector3(74,0,33.8)],[Vector3(-74,0,-48.7),Vector3(48,0,-48.7)],[Vector3(-74,0,-35.3),Vector3(-14,0,-35.3)],[Vector3(-74,0,-88.4),Vector3(42,0,-88.4)],[Vector3(-74,0,-75.6),Vector3(42,0,-75.6)],
+ [Vector3(46,0,75.8),Vector3(108,0,75.8)],[Vector3(46,0,88.2),Vector3(108,0,88.2)],[Vector3(-86.4,0,-110),Vector3(-86.4,0,-48)],[Vector3(-73.6,0,-110),Vector3(-73.6,0,-48)],[Vector3(75.8,0,-33),Vector3(75.8,0,33)],[Vector3(72.2,0,-50),Vector3(72.2,0,-114)],[Vector3(87.8,0,-50),Vector3(87.8,0,-114)],
+ [Vector3(6.3,0,-76),Vector3(6.3,0,-48)],[Vector3(33.6,0,-76),Vector3(33.6,0,-48)],[Vector3(-46.4,0,-76),Vector3(-46.4,0,-48)]]
+const PASSERS=["Marcus","Yuki","Greta","Tomas","Anya","Deshawn","Mei","Colin","Zara","Ravi","Lena","Otis"]
+const MURAL=[Vector3(45.7,0,18.5),Vector3(45.7,0,25.5)]
 const DISTRICT_LINES={
+ "WESTBROOK":["Busy today. I like it busy.","Good coffee on Loop Street, if you haven't tried it."],
+ "EAST AVENUE":["Every time that kid in the suit does something good, I come back with more paint.","It's not finished. Neither are they."],
  "CENTRAL DISTRICT":["Everybody's in a hurry downtown.","The plaza's a good place to clear your head."],
  "THE STRIP":["The arcade is packed after class.","The whole street lights up after sunset."],
  "IRON HARBOR":["The harbor shifts start early.","It's quieter here when the cargo crews leave."],
@@ -97,6 +106,19 @@ func setup(g):
   n.home=entry[0]
   n.set_meta("district_route",i)
   n.position=entry[2].lerp(entry[3],.25 if i%2==0 else .75)
+  n.set_tier(2)
+  crowd.append(n)
+  plan(n)
+ for i in PASSERS.size()+1:
+  if i<PASSERS.size() and i>=6 and preload("res://patrol.gd").lite():continue
+  var n=NPC.new()
+  add_child(n)
+  n.setup(400+i*3,PASSERS[i] if i<PASSERS.size() else "Mika",-1,"res://assets/street_npcs/%s.glb"%["PedCommuter","PedStudent","PedJogger","PedCommuter","PedElder","PedCommuter"][i%6])
+  n.said.connect(speak)
+  n.set_meta("district_route",-1)
+  n.set_meta("way",MURAL if i==PASSERS.size() else WAYS[i])
+  n.home="EAST AVENUE" if i==PASSERS.size() else "WESTBROOK"
+  n.position=n.get_meta("way")[0]
   n.set_tier(2)
   crowd.append(n)
   plan(n)
@@ -147,7 +169,7 @@ func side_of(n):
 
 func plan(n):
  if n.has_meta("district_route"):
-  var entry=DISTRICT_ROUTES[int(n.get_meta("district_route"))]
+  var entry=DISTRICT_ROUTES[int(n.get_meta("district_route"))] if not n.has_meta("way") else [0,0]+n.get_meta("way")
   var goal=entry[3] if n.position.distance_squared_to(entry[2])<n.position.distance_squared_to(entry[3]) else entry[2]
   n.go([goal])
   n.set_meta("next","district_pause")
@@ -245,6 +267,7 @@ func tick(dt,allow_events):
  if inside_now:inside.tick(dt)
  var near=12.0 if preload("res://patrol.gd").lite() else 20.0 # browser/iPad: full animation only close up
  var far=30.0 if preload("res://patrol.gd").lite() else 42.0
+ if not inside_now:restock()
  for n in crowd:
   var d=view.distance_to(n.global_position)
   n.set_tier(2 if inside_now else (0 if d<near else (1 if d<far else 2)))
@@ -298,6 +321,28 @@ func home_jordan():
   n.rotation=Vector3(-PI/2,PI,0)
   n.position.y=.7
   n.set_meta("asleep",true)
+
+# Move one stranger who is out of sight to a pavement near the hero. Never pops anybody into view.
+var next_passer=0
+func restock():
+ next_passer=wrapi(next_passer+1,0,crowd.size())
+ var n=crowd[next_passer]
+ var flat=Vector3(1,0,1)
+ if not n.has_meta("way") or n.home=="EAST AVENUE" or (n.position-hero.position*flat).length()<58:return
+ for i in 6:
+  var way=WAYS[randi()%WAYS.size()]
+  var line=way[1]-way[0]
+  var p=way[0]+line*clampf((hero.position-way[0]).dot(line)/line.length_squared()+randf_range(-50,50)/line.length(),0,1)
+  var d=(p-hero.position*flat).length()
+  if d<14 or d>56 or d<44 and hero.camera.is_position_in_frustum(p+Vector3.UP):continue
+  n.position=p
+  n.set_meta("way",way)
+  n.home=block.districts.zone(p)
+  if not DISTRICT_LINES.has(n.home):n.home="WESTBROOK"
+  n.state="walk"
+  n.timer=0
+  plan(n)
+  return
 
 func react():
  var dangers=[]

@@ -31,6 +31,7 @@ const NAMED={
  "Dock worker":"HardHat:ffc93c VestSafety:ff7a2f -Pack -Hood",
  "Night guard":"CapPolice VestSafety:ffd23c -Pack -Hood",
  "Reporter":"HairBob:7a2e1e Coat:d8434a Tie:22407c -Pack -Hood -String",
+ "Mika":"BallCap:ff4f6d HairPony:2b1a12 Apron:f4e4c1 -Pack -Hood -String",
  "Walt":"SunHat:8a6a44 Beard:cfd2da -Pack",
  "Fan one":"HairPony:b88a4a Skirt:ef7fa8 -Pack","Fan two":"CapBack:3c8fff Glasses -Pack"}
 const JOBS={2:"HairBun:2b1a12 MedicBag -Pack -Hood -String",3:"CapPolice VestPolice -Pack -Hood -String",4:"HelmetFire:e0392f VestSafety:c99a3a -Pack -Hood -String"}
