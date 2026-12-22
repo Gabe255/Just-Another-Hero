@@ -883,6 +883,11 @@ func city_checks():
  check(g.moments.show_age>=0 and Engine.time_scale<.5,"the last hit slows the world")
  g.moments.end_finisher()
  check(Engine.time_scale==1.0,"and lets it go")
+ g.moments.entrance(h.visual,"Test","line",Color.RED,true)
+ check(g.moments.star!=null and Engine.time_scale<.5,"a villain gets an entrance card")
+ g.moments.star_age=2.0
+ g.moments._process(0)
+ check(g.moments.star==null and Engine.time_scale==1.0 and g.moments.slots[4].port.size==g.moments.SHOT,"and the fight goes on")
  g.moments.clear()
  sm.reset()
  h.position=Vector3(0,.05,0)

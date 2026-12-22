@@ -12,6 +12,8 @@ const PAGE=Vector2i(720,1060)
 const DIR="user://comics"
 const KEEP=12
 const HOLD=1.15
+const STAR_HOLD=1.7
+const WIDE=Vector2i(1200,360)
 # Finisher layout in 0..1 screen space: a tall slanted panel and two stacked beside it.
 const PANELS=[[[.02,.03],[.60,.03],[.53,.97],[.02,.97]],[[.62,.03],[.98,.03],[.98,.47],[.587,.47]],[[.583,.51],[.98,.51],[.98,.97],[.55,.97]]]
 var game
@@ -22,6 +24,8 @@ var last_tick=0
 var picks=[]
 var viewing=null # a saved page on the phone
 var printing=false
+var star # who the entrance card is about: {node, name, line, color}
+var star_age=-1.0
 
 func setup(g):
  game=g
@@ -41,6 +45,7 @@ func enabled():return game.profile.data.get("effects",true)
 func clear():
  for s in slots:s.weight=0.0
  rest=0
+ if star:end_entrance()
 
 # Low and close, off to one side of the line between the hero and the hit. First clear view wins.
 func angle(at,style):
@@ -104,6 +109,7 @@ func end_finisher():
 
 func _process(dt):
  rest-=dt
+ if star:star_tick()
  if show_age<0:return
  var now=Time.get_ticks_msec()
  var before=show_age
@@ -113,18 +119,89 @@ func _process(dt):
  if show_age>HOLD or game.page!="":end_finisher()
  queue_redraw()
 
+# A supervillain walks on: one wide panel, their name across it.
+func entrance(node,title,line,color,forced=false):
+ if not enabled() or show_age>=0 or (game.testing and not forced):return
+ star={"node":node,"name":title.to_upper(),"line":line,"color":color}
+ star_age=0
+ slots[4].port.size=WIDE
+ last_tick=Time.get_ticks_msec()
+ game.impact_id+=1
+ Engine.time_scale=.12
+ game.sfx.play("page",.8,0)
+
+func end_entrance():
+ star=null
+ star_age=-1
+ slots[4].port.size=SHOT
+ Engine.time_scale=1.0
+ queue_redraw()
+
+func star_tick():
+ var now=Time.get_ticks_msec()
+ var before=star_age
+ star_age+=minf((now-last_tick)*.001,.05)
+ last_tick=now
+ if star_age>STAR_HOLD or game.page!="" or not is_instance_valid(star.node):
+  end_entrance()
+  return
+ if before<.16 and star_age>=.16:game.sfx.play("slam",.8,-4)
+ # Low, close and slowly pushing in.
+ var s=slots[4]
+ s.weight=0
+ var n=star.node
+ var f=-n.global_basis.z
+ var bone=n.rig.find_bone("Head")
+ var chest=(n.rig.to_global(n.rig.get_bone_global_pose(bone).origin) if bone>=0 else n.global_position+Vector3.UP*.7)+Vector3.DOWN*.12
+ s.cam.look_at_from_position(chest+f*(2.7-.35*star_age)+f.cross(Vector3.UP)*.75+Vector3.DOWN*.55,chest+f.cross(Vector3.UP)*-.62)
+ s.cam.rotate_object_local(Vector3.BACK,-.07)
+ s.cam.fov=25
+ s.port.render_target_update_mode=SubViewport.UPDATE_ONCE
+ queue_redraw()
+
+func draw_star():
+ var inn=1.0-pow(1.0-clampf(star_age/.16,0,1),3)
+ var out=pow(clampf((star_age-STAR_HOLD+.14)/.14,0,1),2)
+ var x=size.x*((inn-1.0)+out)
+ var a=size.y*.27
+ var b=size.y*.73
+ var lean=size.y*.07
+ var poly=PackedVector2Array([Vector2(x-30,a+lean),Vector2(x+size.x+30,a-lean),Vector2(x+size.x+30,b-lean*.4),Vector2(x-30,b+lean*.4)])
+ var rim=PackedVector2Array([poly[0]+Vector2(0,-15),poly[1]+Vector2(0,-15),poly[2]+Vector2(0,15),poly[3]+Vector2(0,15)])
+ draw_colored_polygon(rim,PAPER)
+ panel(self,poly,slots[4].port.get_texture(),Vector2.ZERO,8,WIDE)
+ # Halftone runs in from the side the name sits on.
+ for i in 26:
+  for j in 14:
+   var at=Vector2(size.x*(1.02-i*.02)+(j%2)*size.x*.01,a+(j+.5)*(b-a)/14.0)
+   var r=(1.0-i/26.0)*size.x*.0092
+   if r>.8:draw_circle(at+Vector2(x,0),r,Color(INK,.86))
+ var fs=int(minf(size.y*.145,size.x*.5/maxf(1.0,HEAD.get_string_size(star.name,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x/100.0)))
+ var w=HEAD.get_string_size(star.name,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+ var slide=(1.0-clampf((star_age-.1)/.14,0,1))*size.x*.5
+ var p=Vector2(size.x-w-size.x*.045+slide+x,size.y*.52)
+ draw_set_transform(p,-.045)
+ draw_string_outline(HEAD,Vector2(6,7),star.name,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,18,INK)
+ draw_string_outline(HEAD,Vector2.ZERO,star.name,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,18,INK)
+ draw_string(HEAD,Vector2.ZERO,star.name,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,star.color)
+ var lw=BODY.get_string_size(star.line,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+ var q=Vector2(w-lw-14,fs*.2)
+ draw_colored_polygon(PackedVector2Array([q+Vector2(-16,0),q+Vector2(lw+22,0),q+Vector2(lw+14,38),q+Vector2(-24,38)]),PAPER)
+ draw_string(BODY,q+Vector2(0,28),star.line,HORIZONTAL_ALIGNMENT_LEFT,-1,24,INK)
+ draw_set_transform(Vector2.ZERO)
+
 func ink_line(c,points,width):
  var loop=points.duplicate()
  loop.append(points[0])
  loop.append(points[1])
  c.draw_polyline(loop,INK,width,true)
 
-func panel(c,poly,tex,drop,width):
+func panel(c,poly,tex,drop,width,shot=SHOT):
  var r=Rect2(poly[0],Vector2.ZERO)
  for p in poly:r=r.expand(p)
  # Fill the panel without stretching the picture.
  var want=r.size.x/r.size.y
- var have=float(SHOT.x)/SHOT.y
+ var have=float(shot.x)/shot.y
  var span=Vector2(want/have,1) if want<have else Vector2(1,have/want)
  var uv=PackedVector2Array()
  var shade=PackedVector2Array()
@@ -143,6 +220,7 @@ func _draw():
   draw_rect(Rect2(at+Vector2(8,9),Vector2(w,h)),Color(0,0,0,.5))
   draw_texture_rect(viewing,Rect2(at,Vector2(w,h)),false)
   return
+ if star:draw_star()
  if show_age<0:return
  var out=clampf((show_age-HOLD+.16)/.16,0,1)
  for i in 3:

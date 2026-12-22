@@ -10,22 +10,22 @@ const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store ro
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
- "Nocturnal":{"hp":5,"hover":2.2,"color":"9a74ff","bolt":12,
+ "Nocturnal":{"card":"The lights go out when he says so","hp":5,"hover":2.2,"color":"9a74ff","bolt":12,
   "lines":["The night belongs to me.","You can't hit what you can't see.","Run home, little hero."],
   "win":"Nocturnal retreats into the dark. Westbrook breathes again.","lose":"Nocturnal vanished into the night."},
- "TheDirector":{"hp":7,"hover":0.0,"color":"1c1c22","bolt":10,
+ "TheDirector":{"card":"All of Westbrook is his stage","hp":7,"hover":0.0,"color":"1c1c22","bolt":10,
   "lines":["Places, everyone.","Your performance lacks... conviction.","The show must go on."],
   "win":"The Director takes a bow and melts into ink. Curtain.","lose":"The Director's show ends without you."},
  # Charges in a straight line: sidestep so he hits something, then punish while he's down.
- "Heavyweight":{"hp":9,"hover":0.0,"color":"ff5a4a","bolt":16,"style":"charge","tip":"Bait the charge, then dodge",
+ "Heavyweight":{"card":"Nothing has ever moved him","hp":9,"hover":0.0,"color":"ff5a4a","bolt":16,"style":"charge","tip":"Bait the charge, then dodge",
   "lines":["Is that it?","I have had harder mosquito bites.","Stand still!"],
   "win":"Heavyweight taps out. The street needs new asphalt.","lose":"Heavyweight got bored and walked home."},
  # Leaps in and slams: the ring only catches feet on the ground.
  # The polished one. Fast lunges, and he hates being ignored.
- "GoldStandard":{"hp":12,"hover":0.0,"color":"ffe080","bolt":14,"style":"charge","tip":"Sidestep the lunge, then hit back",
+ "GoldStandard":{"card":"Number two. Not for long","hp":12,"hover":0.0,"color":"ffe080","bolt":14,"style":"charge","tip":"Sidestep the lunge, then hit back",
   "lines":["Do you know what it takes to stay number two?","I did everything RIGHT!","Stop making this look easy!"],
   "win":"Gold Standard sits down on the stage and takes off the helmet.","lose":"Gold Standard walked away."},
- "Crashout":{"hp":8,"hover":0.0,"color":"ffb13b","bolt":13,"style":"slam","tip":"Jump or fly over the shockwave",
+ "Crashout":{"card":"Perfectly calm. Ask anyone","hp":8,"hover":0.0,"color":"ffb13b","bolt":13,"style":"slam","tip":"Jump or fly over the shockwave",
   "lines":["You are making me MAD!","I'm calm! I'M CALM!","Everybody relax! Except me!"],
   "win":"Crashout is out cold. Finally, some quiet.","lose":"Crashout stormed off to yell at a mailbox."}}
 const DAY_VILLAINS=["TheDirector","Heavyweight","Crashout"]
@@ -554,6 +554,9 @@ func bring_villain(who,hp=0):
   return
  villain.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
  place_villain()
+ var to=city.hero.position-villain.position
+ villain.rotation.y=atan2(-to.x,-to.z)
+ city.game.moments.entrance(villain,display_name(),v.card,Color(v.color) if Color(v.color).get_luminance()>.2 else Color("fbf4e2"))
 
 func display_name():
  return {"TheDirector":"The Director","GoldStandard":"Gold Standard"}.get(villain_name,villain_name)
