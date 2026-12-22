@@ -56,7 +56,9 @@ func at_booth(hero):
  return hero.position.distance_to(BOOTH)<2.35 and hero.is_on_floor() and not hero.flying and not carried
 
 func vehicle(x,z,paint):
- return borough.vehicle(self,x,z,paint)
+ var car=borough.vehicle(self,x,z,paint)
+ car.loosened.connect(func(c):wild.append(c))
+ return car
 
 var sun:DirectionalLight3D
 var env:Environment
@@ -160,6 +162,8 @@ func build():
   parked.append(vehicle(s*7.05,14,"984ad8"))
   for z in [-25,9,30]:
    cars.append(vehicle(s*4.75,z,"ed9a29" if s>0 else "35aaae"))
+   cars[-1].lane=float(s)
+   cars[-1].driven=true
  for i in range(15):
   box(self,Vector3(0,.015,i*4-28),Vector3(.12,.02,1.8),"fff4cb")
  for i in range(-7,8):
@@ -176,9 +180,12 @@ func build():
 
 # Carry a parked car anywhere, then throw it (Strike) or set it down (Use). Thrown cars only ever hurt foes.
 var thrown=null
-var thrown_v=Vector3.ZERO
-signal crashed(at,speed)
-signal grazed(at)
+var thrown_time=0.0
+var wild=[] # cars that aren't where their owners left them
+var walker_ # the hero, as far as a driver is concerned
+var honk=0.0
+signal grazed(car,v)
+signal honked(at)
 
 func lift(hero,available):
  if carried:
@@ -187,50 +194,80 @@ func lift(hero,available):
   if hero.toss or Input.is_action_just_pressed("use"):
    thrown=carried
    carried=null
-   if hero.toss:thrown_v=(away+Vector3.UP*.3).normalized()*30+hero.velocity*.4
-   else:thrown_v=Vector3(away.x,0,away.z).normalized()*5+hero.velocity*.3
+   thrown_time=0
+   thrown.collision_layer=thrown.LAYER
+   thrown.add_collision_exception_with(hero)
+   if not hero.toss: # set down at arm's length
+    thrown.position=hero.position+hero.open_way(away,5.4,5)*3.4+Vector3.UP*1.2
+   thrown.knock(Vector3.ZERO,thrown.global_position)
+   if hero.toss:
+    thrown.linear_velocity=(away+Vector3.UP*.3).normalized()*30+hero.velocity*.4
+    thrown.angular_velocity=away.cross(Vector3.UP).normalized()*-3.2+Vector3(0,randf_range(-1.4,1.4),0)
    return ""
   return "Set down   /   Strike to throw"
  if available and thrown==null:
-  for car in parked:
-   if hero.position.distance_to(car.position)<3.3:
+  for car in parked+districts.kerbside:
+   if hero.position.distance_to(car.position)<3.3 and car.visible:
     if Input.is_action_just_pressed("use"):
      if not car.has_meta("home"):car.set_meta("home",car.transform)
+     wild.erase(car)
+     car.park()
+     car.collision_layer=0
      carried=car
     return "Lift parked car"
  return ""
 
 func fly_car(dt,hero):
- for car in parked: # the city tows it back once you're well away
-  if car!=carried and car!=thrown and car.has_meta("home") and car.position.distance_to(hero.position)>55 and car.get_meta("home").origin.distance_to(hero.position)>25:
-   car.transform=car.get_meta("home")
-   car.remove_meta("home")
- if thrown==null:return
- thrown_v.y-=22*dt
- var from=thrown.position
- var to=from+thrown_v*dt
- grazed.emit(to)
- var hit=hero.ray(from+Vector3.UP*.4,to+(to-from).normalized()*.9-Vector3.UP*(.55 if thrown_v.y<0 else 0.0))
- if hit and hit.normal.y>.5:
-  thrown.position=hit.position+Vector3.UP*.53
-  thrown.rotation=Vector3(0,thrown.rotation.y,0)
-  crashed.emit(thrown.position,thrown_v.length())
-  thrown=null
- elif hit: # bounce off walls, then drop
-  thrown_v=thrown_v.bounce(hit.normal)*.22
-  crashed.emit(hit.position,18.0)
- else:
-  thrown.position=to
-  thrown.rotation.x=lerpf(thrown.rotation.x,-clampf(thrown_v.length()*.012,0,.4),dt*4)
-  if to.y<-6: # off the pier: it goes home
-   thrown.transform=thrown.get_meta("home")
+ walker_=hero
+ honk-=dt
+ if thrown:
+  thrown_time+=dt
+  if thrown_time>1.2 or (thrown_time>.45 and thrown.linear_velocity.length()<4):
+   thrown.remove_collision_exception_with(hero)
    thrown=null
+ for car in wild.duplicate():
+  car.roll(dt)
+  if car.linear_velocity.length()>5:grazed.emit(car,car.linear_velocity)
+  if car.driven:
+   if car.still>2.2:
+    wild.erase(car)
+    car.recover()
+  elif car.position.y<-6 or (car.position.distance_to(hero.position)>55 and car.get_meta("home").origin.distance_to(hero.position)>25):tow(car) # the city sorts it out once you're well away
+
+func tow(car):
+ wild.erase(car)
+ car.park(car.get_meta("home"))
+ car.remove_meta("home")
+
+func tidy():
+ carried=null
+ thrown=null
+ for car in wild.duplicate():
+  if car.driven:
+   wild.erase(car)
+   car.recover()
+  else:tow(car)
+
+# How far a driver can go before you're on the bonnet, or into the car you left there.
+func room_for(car,way,travel):
+ var list=wild.map(func(c):return [c.position,5.0,1.9])
+ if walker_ and absf(walker_.position.y)<1.4:list.append([walker_.position,4.0,1.5])
+ for q in list:
+  var d=q[0]-car.position
+  var ahead=d.dot(way)
+  if ahead<1 or ahead>14 or absf(d.dot(way.cross(Vector3.UP)))>q[2]:continue
+  travel=minf(travel,maxf(0,ahead-q[1]))
+  if ahead<6 and honk<=0:
+   honk=randf_range(2.5,5)
+   honked.emit(car.position)
+ return travel
 
 func tick(dt,alert):
  var red=district.advance(dt)
  districts.advance(dt)
  for car in cars:
-  var s=sign(car.position.x)
+  if car.loose:continue
+  var s=car.lane
   var z=car.position.z
   var speed=3.0 if alert and abs(z+12)<9 else 7.0
   var travel=speed*dt
@@ -246,10 +283,9 @@ func tick(dt,alert):
    if car==other or sign(other.position.x)!=s:continue
    var gap=wrapf((other.position.z-z)*s,0,68)
    travel=minf(travel,maxf(0,gap-5.2))
-  car.position.z=wrapf(z+s*travel,-34,34)
-  car.visible=districts.clear_of(car.position)
+  travel=room_for(car,Vector3(0,0,s),travel)
   # Keep the medical van's approach on the west side free.
-  if s<0:car.position.x=-4.75-2.4*smoothstep(0,8,-z)
+  car.steer(Vector3(4.75 if s>0 else -4.75-2.4*smoothstep(0,8,-z),.53,wrapf(z+s*travel,-34,34)),0.0,dt,districts.clear_of(car.position))
  for n in people:
   if alert and abs(n.position.z+12)<6:
    n.position.z+=dt*3*(1 if n.position.z>=-12 else -1)

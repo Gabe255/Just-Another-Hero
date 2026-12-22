@@ -142,20 +142,22 @@ func against(wall,speed):
  var car=car_of(wall.collider)
  if car:
   dent(car,wall.position,wall.normal)
+  car.knock(-wall.normal*minf(speed*.22,3.0),wall.position)
   return
  crack(wall.position,wall.normal)
  # Street-level fronts in the shopping districts are mostly window.
  var zone=game.block.districts.zone(wall.position)
  if speed>6 and wall.position.y<3.2 and absf(wall.normal.y)<.3 and zone in ["WESTBROOK","THE STRIP","CENTRAL DISTRICT"]:glass(wall.position,wall.normal)
 
+const CAR=preload("res://car.gd")
 func car_of(n):
  while n and n!=self:
-  if n in game.block.cars or n in game.block.parked:return n
+  if n is CAR:return n
   n=n.get_parent()
  return null
 
 func dent(car,at,normal):
- var body=car.get_child(0)
+ var body=car.skin
  body.scale.y=maxf(.8,body.scale.y*.93)
  body.rotation.z=clampf(body.rotation.z+randf_range(-.03,.03),-.06,.06)
  glass(at,normal)

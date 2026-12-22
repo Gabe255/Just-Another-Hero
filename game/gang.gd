@@ -432,12 +432,12 @@ func fly(t,dt):
  t.v.y-=20*dt
  var step=t.v*dt
  var side=Vector3(step.x,0,step.z)
- if side.length()>.001 and not hero.ray(chest(t),chest(t)+side.normalized()*(.45+side.length())).is_empty():
+ if side.length()>.001 and not hero.ray(chest(t),chest(t)+side.normalized()*(.45+side.length()),5).is_empty():
   hero.fx.impact(chest(t),.8)
   events.city.game.sfx.play("thud",1.1,-6)
   if Vector2(t.v.x,t.v.z).length()>6:
    t.hp-=2 if t.get("thrown",false) else 1
-   var wall=hero.ray(chest(t),chest(t)+side.normalized()*2)
+   var wall=hero.ray(chest(t),chest(t)+side.normalized()*2,5)
    if wall:events.city.game.smash.against(wall,Vector2(t.v.x,t.v.z).length())
    events.city.game.charge(5)
   t.v=Vector3(-t.v.x*.25,t.v.y,-t.v.z*.25)

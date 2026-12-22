@@ -456,7 +456,7 @@ func stand(p,face):
 func outdoors():
  if game.city.inside.place!="":
   game.city.inside.close()
-  hero.collision_mask=1
+  hero.collision_mask=5
   hero.bounds=Vector3.ZERO
   hero.arm.spring_length=4.35
  game.city.street(true)

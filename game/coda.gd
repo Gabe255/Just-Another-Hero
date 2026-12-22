@@ -31,15 +31,8 @@ func start(kind,said):
  hero.cradle=false
  hero.carrying=false
  events.carried=null
- var way=-hero.pivot.global_basis.z
- way.y=0
- # Along the street, whichever way is open, so nobody walks out of a wall.
- for turn in 8:
-  var to=way.normalized().rotated(Vector3.UP,turn*PI/4)
-  if hero.ray(hero.position+Vector3.UP,hero.position+Vector3.UP+to*13).is_empty():
-   way=to
-   break
- var at=Vector3(hero.position.x,0,hero.position.z)+way.normalized()*9
+ # Whichever way is open, so nobody walks out of a wall.
+ var at=Vector3(hero.position.x,0,hero.position.z)+hero.open_way(-hero.pivot.global_basis.z,13)*9
  if kind=="backup":
   block_road(at)
   var crews=muscles_free()

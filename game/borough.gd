@@ -92,14 +92,16 @@ func prop(id):
  n.material_override=enamel()
  return n
 
+const CAR=preload("res://car.gd")
 func vehicle(parent,x,z,paint):
  var car=MeshInstance3D.new()
  car.mesh=library.Cab if paint=="ed9a29" else library.Wagon
  car.material_override=enamel(paint)
- var pivot=Node3D.new()
+ var pivot=CAR.new()
+ pivot.skin=car
+ pivot.add_child(car)
  parent.add_child(pivot)
  pivot.position=Vector3(x,.53,z)
- pivot.add_child(car)
  car.position=Vector3.DOWN*.53
  car.rotation.y=PI if x<0 else 0.
  limit(car,102)

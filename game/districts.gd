@@ -91,6 +91,7 @@ func spawn_traffic():
    for k in count:
     var car=block.vehicle(0,0,PAINTS[(k*3+lane+loop)%PAINTS.size()])
     beam(car)
+    car.driven=true
     ring.append([car,lane,k*total/count+lane*20,loop,total,0.0,Vector3.FORWARD])
  advance(0)
 
@@ -132,6 +133,7 @@ func advance(dt):
   var s=light(l[0])
   l[2].albedo_color=Color(LAMP[["red","amber","green"][l[1]]] if l[1]==s else (LAMP.off if l[1]<3 else ("f4fbff" if s==2 else "ff8a3a")))
  for c in ring:
+  if c[0].loose:continue
   var here=c[0].position
   var travel=8.5*dt
   var pull=0.0
@@ -157,13 +159,12 @@ func advance(dt):
    var d=b.position-here
    var ahead=d.dot(c[6])
    if ahead>0 and ahead<20 and d.length_squared()-ahead*ahead<5.5:travel=minf(travel,maxf(0,ahead-8.5))
+  travel=block.room_for(c[0],c[6],travel)
   c[2]=fposmod(c[2]+travel,c[4])
   c[5]=move_toward(c[5],pull,dt*1.4)
   var at=ring_point(c[1],c[2],c[3])
   c[6]=Vector3(sin(at[1]),0,cos(at[1]))
-  c[0].position=at[0]+Vector3(-c[6].z,.53,c[6].x)*Vector3(c[5]*1.6,1,c[5]*1.6)
-  c[0].rotation.y=at[1]+sin(c[5]*PI)*.12
-  c[0].visible=clear_of(c[0].position)
+  c[0].steer(at[0]+Vector3(-c[6].z,.53,c[6].x)*Vector3(c[5]*1.6,1,c[5]*1.6),at[1]+sin(c[5]*PI)*.12,dt,clear_of(c[0].position))
 
 func build(b):
  block=b

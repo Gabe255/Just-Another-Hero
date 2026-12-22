@@ -127,13 +127,10 @@ func _ready():
  hero.attack.connect(on_attack)
  hero.tricked.connect(on_trick)
  block.grazed.connect(car_hit)
- block.crashed.connect(func(at,speed):
-  car_hit(at)
-  if speed<9:return
-  sfx.play("boom")
-  hero.fx.impact(at,2.6)
-  hero.shake=.9)
+ block.honked.connect(func(at):sfx.play("horn",randf_range(.86,1.12),-4-at.distance_to(hero.position)*.5))
+ for car in block.cars+block.parked+block.districts.kerbside+block.districts.ring.map(func(c):return c[0]):car.crunched.connect(crunch)
  hero.foes=foes
+ hero.collision_mask=5
  add_child(portrait)
  portrait.fov=40
  portrait.position=front.ROOF+Vector3(-1.35,.62,4.6)
@@ -192,7 +189,9 @@ func _ready():
  add_child(sfx)
  hero.cue.connect(func(sound):
   sfx.play(sound)
-  if sound=="slam":smash.burst(hero.position,3.2,Vector3.ZERO))
+  if sound=="slam":
+   smash.burst(hero.position,3.2,Vector3.ZERO)
+   hit_cars("slam"))
  tutorial.setup(self)
  cutscene.finished.connect(func():chapter.begin(cutscene.origin) if cutscene.act=="morning" else start(cutscene.origin))
  add_child(chapter)
@@ -337,6 +336,7 @@ func try_super():
 
 # Powered: one storm that jumps from enemy to enemy. Armored: every launcher in the suit at once.
 func on_attack(kind):
+ if not hero.civilian:hit_cars(kind)
  if kind!="super":return
  var h=hero
  var list=[]
@@ -580,7 +580,7 @@ func leave_interior():
  if city.inside.place=="":return
  city.inside.close()
  city.street(true)
- hero.collision_mask=1
+ hero.collision_mask=5
  hero.bounds=Vector3.ZERO
  hero.arm.spring_length=4.35
 
@@ -595,7 +595,7 @@ func start(origin,resume=false):
  voice_time=0
  timer=0
  message.text=""
- block.carried=null
+ block.tidy()
  if incident:
   hero.attack.disconnect(incident.hit)
   incident.queue_free()
@@ -1163,6 +1163,7 @@ func _physics_process(dt):
   city_used=true
   life.use()
  if not city_used and not hero.carrying and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()
+ ram()
  block.fly_car(dt,hero)
  block.tick(dt,not incident.info.closed)
  var was=incident.info.closed
@@ -1249,9 +1250,61 @@ func fit():
  combo_sub.position.x=880+extra.x
  cutscene.fit(screen())
 
+# Metal meets anything at speed.
+func crunch(car,at,speed):
+ var d=at.distance_to(hero.position)
+ if d>60:return
+ smash.dent(car,at+Vector3.UP*.3,Vector3.UP)
+ sfx.play("boom" if speed>9 else "thud",randf_range(.85,1.1),-d*.25)
+ if speed<9:return
+ hero.fx.impact(at,2.6)
+ hero.shake=maxf(hero.shake,.9-d*.03)
+
+# Hitting cars: your fist shoves one, a heavy hit sends it, a slam lifts everything close.
+func hit_cars(kind):
+ var list=[]
+ var way=-hero.visual.global_basis.z
+ var chest=hero.position+Vector3.UP
+ if kind=="blast":
+  way=-hero.pivot.global_basis.z
+  var hit=hero.ray(chest,chest+way*24,5)
+  if hit and smash.car_of(hit.collider):list=[[smash.car_of(hit.collider),way*6+Vector3.UP*2.4,hit.position]]
+ else:
+  var reach={"strike":1.3,"slam":4.5,"super":13.0}[kind]
+  if kind=="strike" and foes().any(func(p):return p.distance_to(hero.position)<2.6):return
+  for car in block.cars+block.parked+block.districts.kerbside+block.districts.ring.map(func(c):return c[0]):
+   if not car.visible or car==block.carried or car.position.distance_to(hero.position)>reach+2.5:continue
+   var at=car.nearest(chest)
+   var gap=at-chest
+   if gap.length()>reach or (kind=="strike" and gap.length()>.3 and gap.normalized().dot(way)<.3):continue
+   var out=(car.position-hero.position)*Vector3(1,0,1)
+   out=out.normalized()
+   if kind=="strike":list.append([car,(way*8+Vector3.UP*4.5) if hero.combat.move in hero.combat.HEAVY else (way*2.6+Vector3.UP*.7),at])
+   else:list.append([car,out*(9.0 if kind=="super" else 4.0)+Vector3.UP*(7.0 if kind=="super" else 4.0),at])
+ for q in list:
+  q[0].knock(q[1],q[2])
+  if kind in ["strike","blast"]:
+   smash.dent(q[0],q[2],-way)
+   hero.fx.impact(q[2],1.1 if kind=="strike" else 1.6)
+   hero.shake=maxf(hero.shake,.4)
+   sfx.play("heavy",randf_range(.8,1),-2)
+
+# Flying or sprinting straight into one.
+func ram():
+ for i in hero.get_slide_collision_count():
+  var hit=hero.get_slide_collision(i)
+  var car=smash.car_of(hit.get_collider())
+  var speed=ram_v.dot(-hit.get_normal())
+  if car==null or speed<11 or hero.civilian:continue
+  car.knock(-hit.get_normal()*speed*.5+Vector3.UP*speed*.14,hit.get_position())
+  crunch(car,hit.get_position(),speed)
+ ram_v=hero.velocity
+var ram_v=Vector3.ZERO
+
 # A thrown car takes out drones, robbers and villains it reaches. Bystanders are never hurt.
-func car_hit(at):
- smash.burst(at,2.6,block.thrown_v if block.thrown else Vector3.ZERO)
+func car_hit(car,v):
+ var at=car.position
+ smash.burst(at,2.6,v)
  if incident and not incident.info.closed:
   for i in incident.drones.size():
    if incident.info.hp[i]>0 and incident.drones[i].position.distance_to(at)<2.6:incident.damage(i,4)

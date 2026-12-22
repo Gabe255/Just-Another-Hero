@@ -347,6 +347,7 @@ func restock():
 func react():
  var dangers=[]
  if events.danger().size()>0:dangers.append(events.danger())
+ for car in block.wild:if car.linear_velocity.length()>2:dangers.append([car.position,7.0])
  if game.incident and not game.incident.info.closed and game.incident.info.hp.max()>0:dangers.append([Vector3(0,0,-13),9.0])
  var suit=not hero.civilian
  for n in crowd:

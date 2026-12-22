@@ -91,7 +91,7 @@ func leave(hero):
  close()
  hero.position=door+Vector3(-PLACES_side(door)*.9,0.05,0)
  hero.velocity=Vector3.ZERO
- hero.collision_mask=1
+ hero.collision_mask=5
  hero.bounds=Vector3.ZERO
  hero.arm.spring_length=4.35
  hero.pivot.rotation=Vector3(-.19,PI/2*PLACES_side(door),0)

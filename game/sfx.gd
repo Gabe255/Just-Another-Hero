@@ -27,6 +27,7 @@ func _ready():
  sounds.charge=make(.62,func(t,n,f):return (sin(f.call(140.0,880.0,t,.5))*.35+n.call(lerpf(.05,.5,t/.62))*.35)*(t/.62))
  sounds.clatter=make(.34,func(t,n,f):return (signf(sin(TAU*410*t))*.13+sin(TAU*1130*t)*.2+n.call(.8)*.35)*exp(-fmod(t,.11)*34)*exp(-t*5))
  sounds.glass=make(.5,func(t,n,f):return (sin(TAU*(3100+900*sin(t*90))*t)*.2+n.call(1.0)*.4)*exp(-fmod(t,.07)*30)*exp(-t*6))
+ sounds.horn=make(.5,func(t,n,f):return (fmod(392*t,1.0)+fmod(494*t,1.0)-1)*.3*minf(1,t*40)*minf(1,(.5-t)*20))
  sounds.spray=make(1.4,func(t,n,f):return n.call(.75)*.3*minf(1,t*20)*exp(-t*2.2))
  sounds.slam=sounds.boom
  sounds.flutter=make(.9,func(t,n,f):return n.call(.55)*pow(absf(sin(TAU*11*t+sin(t*40)*.4)),3)*exp(-t*2.6)*.7)

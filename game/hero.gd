@@ -147,8 +147,16 @@ func reset():
  roll=0
  reset_physics_interpolation()
 
-func ray(a,b):
- return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1,[get_rid()]))
+func ray(a,b,mask=1): # 5 also finds cars
+ return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,mask,[get_rid()]))
+
+# The first way with room in it, starting from the one asked for and turning.
+func open_way(way,room,mask=1):
+ way=(way*Vector3(1,0,1)).normalized()
+ for turn in 8:
+  var to=way.rotated(Vector3.UP,(turn+1)/2*PI/4*(1 if turn%2 else -1))
+  if ray(position+Vector3.UP*.7,position+Vector3.UP*.7+to*room,mask).is_empty():return to
+ return way
 
 var cover=false # Jordan has rerouted the suit into its shield until the police get here
 func hit(damage):
@@ -456,7 +464,12 @@ func step(dt):
  if grounded:wall_run=0
  climbing=state=="Climb"
  var fall=velocity.y
+ var stood=position
+ var going=velocity
  move_and_slide()
+ if position.distance_to(stood)>8: # the taxi you were on went round to the start of the street
+  position=stood
+  velocity=going
  if grounded and not is_on_floor() and boost and not civilian and velocity.y<=0 and ray(position,position+Vector3.DOWN*1.5).is_empty():
   velocity.y=10 # sprinting off a roof edge leaps instead of dropping; curbs and steps don't trigger it
  if is_on_floor() and not grounded and fall < -10.5:
