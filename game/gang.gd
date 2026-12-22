@@ -3,16 +3,16 @@ extends Node3D
 ## One attacker commits at a time and every swing has a windup, so blocks and dodges are always readable.
 const NPC=preload("res://npc.gd")
 const KINDS={
- "brawler":{"hp":4,"size":1.0,"model":"RobberOlive","reach":1.5,"wind":.55,"hurt":8,"clip":"Punch"},
- "kicker":{"hp":4,"size":.97,"model":"RobberTrack","reach":1.7,"wind":.5,"hurt":8,"clip":"Kick"},
+ "brawler":{"hp":6,"size":1.0,"model":"RobberOlive","reach":1.5,"wind":.55,"hurt":11,"clip":"Punch"},
+ "kicker":{"hp":6,"size":.97,"model":"RobberTrack","reach":1.7,"wind":.5,"hurt":11,"clip":"Kick"},
  # Too heavy to interrupt with light hits. Finishers, counters and thrown friends still floor him.
- "bruiser":{"hp":8,"size":1.17,"model":"RobberBomber","reach":1.7,"wind":.75,"hurt":14,"clip":"Punch"},
- "shooter":{"hp":3,"size":.98,"model":"RobberTrack","reach":9.0,"wind":.9,"hurt":9,"clip":"Shoot"},
+ "bruiser":{"hp":11,"size":1.17,"model":"RobberBomber","reach":1.7,"wind":.75,"hurt":14,"clip":"Punch"},
+ "shooter":{"hp":4,"size":.98,"model":"RobberTrack","reach":9.0,"wind":.9,"hurt":9,"clip":"Shoot"},
  # Turns away everything from the front until something heavy breaks his guard.
- "shield":{"hp":5,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
+ "shield":{"hp":6,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
  # Hovers out of reach and takes shots. Alone, he makes a run for it across the rooftops.
  "jet":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
- "nemesis":{"hp":9,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
+ "nemesis":{"hp":12,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
 const OUTLINE=preload("res://assets/art/shaders/comic_rim.gdshader")
@@ -136,9 +136,16 @@ func tick(dt):
  turn-=dt*[.7,1.0,1.35][level]
  if held:tick_held(dt)
  for t in thugs:rim(t,"ff4152" if t.mode=="wind" and t.t<.5 else "")
- var busy=thugs.any(func(t):return t.mode in ["close","wind","swing"])
+ # One at a time in story mode; a full crew sends two. Whoever the hero is not looking at goes first.
+ var crowd=standing().size()
+ var allowed=[1,2 if crowd>3 else 1,2][level]
+ var busy=thugs.filter(func(t):return t.mode in ["close","wind","swing"]).size()>=allowed
+ var order=thugs.duplicate()
+ if turn<=0 and not busy:
+  var look=-hero.visual.global_basis.z
+  order.sort_custom(func(a,b):return look.dot((a.n.position-hero.position).normalized())<look.dot((b.n.position-hero.position).normalized()))
  var hunting=hero.position.distance_to(center)<26 and not hero.civilian and hero.position.y<9
- for t in thugs:
+ for t in order:
   t.t-=dt
   t.slot+=dt*.35
   if t.kind=="jet" and t.hp>0 and t.mode in ["circle","close","wind","swing","stagger"]:hover(t,dt)
@@ -316,7 +323,7 @@ func hurt(t,amount,away,launch,lift=4.6):
   if standing().is_empty():events.city.game.moments.finisher(chest(t))
   return
  t.v=away*3.4
- if t.kind=="bruiser":return
+ if t.kind=="bruiser" or (t.mode=="wind" and t.t<.32):return # too late to talk him out of it: block, dodge or launch
  t.mode="stagger"
  t.t=.42
  play(t,"Hit",1.25,.03)

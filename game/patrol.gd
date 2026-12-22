@@ -355,7 +355,7 @@ func landed(_at,_move):
  if effects:hero.shake=1.0 if heavy else .55
  sfx.play("heavy" if heavy else "hit")
  if heavy or combo%4==3:moments.moment(_at,{"Throw":6.0,"Slam":6.0,"Sweep":6.0,"Counter":5.0,"Parry":5.0,"Launcher":4.0}.get(_move,2.0+minf(combo,10)*.2),["side","back","side","face"][combo%4])
- if _move!="Super":charge({"Parry":10.0,"Counter":9.0,"Throw":8.0,"Slam":9.0,"Sweep":7.0}.get(_move,6.0 if heavy else 3.5)*(1.0+.05*mini(combo,10)))
+ if _move!="Super":charge({"Parry":10.0,"Counter":9.0,"Throw":8.0,"Slam":8.0,"Sweep":5.0}.get(_move,4.0 if heavy else 2.0)*(1.0+.05*mini(combo,10)))
  if _move=="Parry":sfx.play("combo",1.42,-3)
  elif combo>=2:sfx.play("combo",1.0+minf(combo,12)*.06,-6)
  if effects:

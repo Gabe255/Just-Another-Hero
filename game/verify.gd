@@ -640,20 +640,20 @@ func city_checks():
   h.invulnerable=1
   gang.tick(1/60.0)
   most=maxi(most,gang.thugs.filter(func(t):return t.mode in ["wind","swing"]).size())
- check(most==1,"only one thug commits at a time (%d)"%most)
+ check(most in [1,2],"a full crew sends two at most (%d)"%most)
  var one=gang.thugs[0]
  h.hp=100
  h.invulnerable=0
  h.guard=false
  one.n.position=h.position+Vector3(1.2,0,0)
  gang.strike(one)
- check(h.hp==92,"a thug's punch lands")
+ check(h.hp==100-one.k.hurt,"a thug's punch lands")
  h.invulnerable=0
  h.guard=true
  h.parry=.2
  var tough=one.hp
  gang.strike(one)
- check(h.hp==92 and one.hp==tough-2 and one.mode=="fly","a timed block floors the attacker")
+ check(h.hp==100-one.k.hurt and one.hp==tough-2 and one.mode=="fly","a timed block floors the attacker")
  h.guard=false
  for t in gang.thugs:
   t.mode="circle"
