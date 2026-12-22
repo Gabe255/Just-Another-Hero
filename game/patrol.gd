@@ -1199,7 +1199,7 @@ func _physics_process(dt):
   show_pin=true
  if city.inside.place!="":goal=""
  if not incident.info.closed and incident.info.hp.max()==0 and incident.info.rescued:show_pin=false
- crime=city.inside.place=="" and (not incident.info.closed or city.events.active!="")
+ crime=city.inside.place=="" and (not incident.info.closed or city.events.active not in ["","story"])
  update_hud(goal,car_prompt,target,show_pin)
  if hero.at_edge and timer<=0:notify("Westbrook city limits. Nothing out there yet.")
  var c=controls

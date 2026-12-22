@@ -181,6 +181,8 @@ func build(b):
  set_time(1050.)
 
 static func zone(p):
+ if p.z<-500:return "STARLIGHT THEATER"
+ if p.z<-300:return "WESTBROOK UNIVERSITY"
  if absf(p.x)<36 and absf(p.z)<37:return "WESTBROOK"
  if p.z<-37:return "THE STRIP" if p.x>40 else "CENTRAL DISTRICT"
  if p.x>40:return "BAYVIEW" if p.z>40 else "IRON HARBOR"

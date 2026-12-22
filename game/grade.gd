@@ -158,7 +158,7 @@ func _draw():
 func draw_call():
  var out=clampf((5.2-t)/.35,0,1)
  var slide=1.0-pow(1.0-clampf(t/.3,0,1),3)
- var o=Vector2(size.x*.5-250,lerpf(-190,84,slide*out))
+ var o=Vector2(size.x*.5-170,lerpf(-190,84,slide*out))
  if t>STAMP:o+=Vector2(sin(t*90),cos(t*70))*maxf(0,5-(t-STAMP)*22)
  poly([o+Vector2(6,8),o+Vector2(506,2),o+Vector2(498,146),o+Vector2(0,152)],Color(INK,.45))
  poly([o+Vector2(-4,-4),o+Vector2(506,-10),o+Vector2(498,142),o+Vector2(2,148)],INK)

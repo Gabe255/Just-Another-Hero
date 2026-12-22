@@ -66,7 +66,7 @@ func build(g):
  kit.free()
  lit.free()
  for spec in [[Vector3(-7,0,-14),"ffd9a0"],[Vector3(7,0,-14),"ff9ad0"],[Vector3(0,0,-19),"9fd0ff"]]:cones.append(cone(spec[0],spec[1]))
- for spec in [[Vector3(0,11,-13),"ffe2b8",2.4,30.0],[Vector3(0,9,9),"b57aa8",1.1,30.0]]:
+ for spec in [[Vector3(0,11,-13),"ffe2b8",2.6,30.0],[Vector3(0,12,2),"ffc9a0",2.2,34.0],[Vector3(0,9,18),"e59ac0",2.0,30.0]]:
   var light=OmniLight3D.new()
   add_child(light)
   light.position=spec[0]
@@ -109,7 +109,7 @@ func tick(dt):
  beat+=dt
  for k in cones.size():cones[k].rotation=Vector3(sin(beat*.6+k*2)*.1,0,cos(beat*.5+k*1.7)*.16)
  var b=game.block
- b.env.ambient_light_color=Color("a98bb8")
- b.env.ambient_light_energy=.5
+ b.env.ambient_light_color=Color("d6b4d0")
+ b.env.ambient_light_energy=.95
  b.env.fog_density=0.0
  b.sun.light_energy=0.0

@@ -117,6 +117,7 @@ func open(kind):
  else:call("start_"+active)
 
 func clear():
+ if active=="story" and is_instance_valid(job):job.leave_lab()
  for n in nodes:
   if is_instance_valid(n):n.queue_free()
  nodes.clear()

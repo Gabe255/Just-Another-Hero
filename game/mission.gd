@@ -62,17 +62,20 @@ func prop_box(p,size,color,glowing=false,solid=false):
  props.append(n)
  return n
 
+func leave_lab():
+ if not lab:return
+ lab=false
+ game.cutscene.outdoors()
+ game.cutscene.set_root.queue_free()
+ game.cutscene.set_root=null
+ hero.bounds=Vector3.ZERO
+ hero.change_outfit(false)
+ hero.position=Vector3(9.6,.1,-6)
+ hero.reset_physics_interpolation()
+
 func tidy():
  for n in props+rings+decoys:if is_instance_valid(n):n.queue_free()
- if lab:
-  lab=false
-  game.cutscene.outdoors()
-  game.cutscene.set_root.queue_free()
-  game.cutscene.set_root=null
-  hero.bounds=Vector3.ZERO
-  hero.change_outfit(false)
-  hero.position=Vector3(9.6,.1,-6)
-  hero.reset_physics_interpolation()
+ leave_lab()
  props=[]
  rings=[]
  decoys=[]
@@ -117,6 +120,7 @@ func advance():
  home_at=hero.position
  campaign.checkpoint()
  radio(step.get("radio",[]))
+ if hero.civilian and step.do in ["crew","boss","race","chase"]:hero.change_outfit(false)
  call("do_"+step.do)
 
 # Knocked out or spotted: same page again.
@@ -369,7 +373,9 @@ func do_carry():
   n.say(p[2],5)
   var block_on=null
   if step.has("under"): # pinned: something heavy has to come off first
-   block_on=prop_box(at+Vector3(0,1.3,-.9),Vector3(4.4,2.2,2.2),["c94f4f","3a7bd5","f2b33d"][k%3])
+   block_on=prop_box(at+Vector3(0,1.3,-.9),Vector3(4.4,2.2,2.2),["b8433a","2f63b8","d99a2b"][k%3])
+   for r in 9:for side in [-1,1]:game.block.box(block_on,Vector3(-1.9+r*.475,0,side*1.12),Vector3(.16,2.0,.06),["8f3029","23498c","b07a1c"][k%3])
+   for e in [-1,1]:for y in [-1,1]:game.block.box(block_on,Vector3(e*2.16,y*1.06,0),Vector3(.14,.14,2.3),"2b2f3a")
    n.state="sit"
   if step.has("smoke"):for off in [Vector3(2,.2,1),Vector3(-2,.2,-2)]:props.append(smoke(self,at+off,20,.5,2.2))
   spots.append({"at":at,"n":n,"done":false,"lid":block_on})

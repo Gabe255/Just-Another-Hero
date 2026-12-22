@@ -191,7 +191,7 @@ func place_cast(s,A):
    extra(c[0],A+c[1],A+c[2],c[3])
    continue
   hero.visible=true
-  hero.change_outfit(s.get("civ",s.has("home") or before.civ))
+  hero.change_outfit(s.get("civ",s.has("home")))
   stand(A+c[1],A+c[2])
  if s.has("enter"):s.enter.call(self,A)
 
