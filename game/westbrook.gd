@@ -304,6 +304,7 @@ func furnish(block):
    # Rooftop: parapet on the street edge, AC units and crates you can stand on, water tower every third roof.
    for e in [-1,1]:detail(s*19,h+.35,z+e*4.82,13.6,.7,.22,"5a6278")
    detail(s*12.55,h+.35,z,.22,.7,9.6,"5a6278")
+   block.borough.pool(Vector3(s*10.1,0,z),2.3,"ffcf8a",4.3) # shop light on the pavement
    block.box(self,Vector3(s*21.5,h+.45,z+2.6),Vector3(1.6,.9,1.2),"9aa3b5",true).visible=false
    detail(s*21.5,h+.92,z+2.6,.9,.05,.9,"2b3244","cyl")
    block.box(self,Vector3(s*15.4,h+.35,z-2.8),Vector3(1.1,.7,1.1),"8a6a45",true)

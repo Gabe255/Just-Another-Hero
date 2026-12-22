@@ -90,8 +90,24 @@ func spawn_traffic():
    var total=ring_point(lane,0,loop)[2]
    for k in count:
     var car=block.vehicle(0,0,PAINTS[(k*3+lane+loop)%PAINTS.size()])
+    beam(car)
     ring.append([car,lane,k*total/count+lane*20,loop,total,0.0,Vector3.FORWARD])
  advance(0)
+
+var beam_mat
+func beam(car):
+ if not beam_mat:
+  beam_mat=ShaderMaterial.new()
+  beam_mat.shader=preload("res://assets/city/beam.gdshader")
+  kit.windows.append(beam_mat)
+ var n=MeshInstance3D.new()
+ n.mesh=PlaneMesh.new()
+ n.mesh.size=Vector2(4.2,8.5)
+ n.material_override=beam_mat
+ n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ n.visibility_range_end=60
+ n.position=Vector3(0,-.48,6.4)
+ car.add_child(n)
 
 # Where each lane has to wait: just short of the stripes of every crossing it drives into.
 func stop_lines(loop,lane):
@@ -418,24 +434,41 @@ func podium(x,z,w,d,lobby):
   var bays=maxi(1,int((span-1.0)/3.7))
   var wide=(span-1.0)/bays
   var signed=rng.randi()%bays
+  var spill=front+out*2.6 # window light on the pavement
+  kit.pool(spill,span*.46 if face<2 else 3.4,"ffd9a0",3.4 if face<2 else span*.46)
   for k in bays:
    var t=-span*.5+.5+wide*(k+.5)
    put.call(t+wide*.5,2.2,.14,.34,4.2,.34,"cfc3ad")
-   if lobby and face<2 and absf(t)<4.4:continue
+   if lobby and face<2 and absf(t)<4.4:
+    var edge=absf(t)+wide*.5-.3 # glass between the lobby doors and the first shop
+    if edge>3.6 and absf(t)>.1:
+     var q=front+side*signf(t)*(2.8+edge)*.5+out*.125
+     kit.room(Vector3(q.x,2.0,q.z),yaw,edge-2.8,3.3,"dfe8f4")
+    continue
    var warm=["ffe0a0","ffd08a","bfe6f2","ffe9c4"][rng.randi()%4]
    put.call(t,1.95,.06,wide-.5,3.1,.1,"1b2338")
-   var glow=front+side*t+out*.13
-   g(glow.x,2.05,glow.z,wide-.8,2.6,.04,warm,"box",yaw)
+   var glow=front+side*t+out*.125
+   kit.room(Vector3(glow.x,2.0,glow.z),yaw,wide-.8,2.7,warm)
    if k%2==0: # door
     put.call(t+wide*.22,1.35,.17,1.1,2.4,.08,"243049")
     put.call(t+wide*.22,1.6,.22,.8,1.6,.04,"8fc3e6")
-   for n in 3:put.call(t-wide*.2+n*.45,.75+.12*(n%2),.18,.3,.5+.24*(n%2),.12,AWNING[rng.randi()%6]) # window display
+   put.call(t,.5,.16,wide-.6,.5,.1,"3a4154")
    var tint=AWNING[rng.randi()%6]
    for n in 4:put.call(t-wide*.36+n*wide*.24,3.55,.7,wide*.24,.12,1.25,tint if n%2==0 else "f7f0e0")
    put.call(t,3.4,1.32,wide*.96,.26,.06,tint)
    if k==signed:words(front+side*t+out*.36+Vector3.UP*3.98,yaw,SHOPS[rng.randi()%SHOPS.size()],"fff4d0",.0115,70.0)
 
 # Brick arcade around the stadium: piers, dark arches, team banners, a cornice and a ticket gate.
+func fan(p):
+ if rng.randf()<(.72 if preload("res://patrol.gd").lite() else .3):return
+ var shirt=["c94f4f","c94f4f","2f63b8","2f63b8","ffd24a","f4f1ea","3a4154"][rng.randi()%7]
+ var up=.22 if rng.randf()<.35 else 0.0 # on their feet
+ detail(p.x,p.y+.36+up,p.z,.46,.62+up,.34,shirt)
+ detail(p.x,p.y+.86+up*1.6,p.z,.27,.3,.27,["e8b48c","c68a5e","8d5a3b","5a3a28"][rng.randi()%4])
+ detail(p.x,p.y+1.03+up*1.6,p.z,.31,.12,.31,shirt if rng.randf()<.5 else "2b1a12")
+ if up>0 and rng.randf()<.6:
+  for e in [-1,1]:detail(p.x+e*.3,p.y+1.1+up,p.z,.11,.6,.11,shirt)
+
 func arcade(center,out,length,gate):
  var side=Vector3(absf(out.z),0,absf(out.x))
  var yaw=atan2(out.x,out.z)
@@ -555,7 +588,10 @@ func tower(x,z,w,d,h,color,style="glass"):
     detail(x+e*(w*.5-.4),h*.5,z+k*(d*.5-.28),.95,h+.76,1.,stone)
     detail(x+e*(w*.5-.4),h*.5,z+k*(d*.5+.27),.23,h+.76,.13,accent)
    detail(x,2.19,z+e*(d*.5+.1),5.28,4.38,.33,INK)
-   for j in [-1,1]:detail(x+j*.96,1.88,z+e*(d*.5+.35),1.82,3.69,.12,"7fb4d6")
+   for j in [-1,1]:
+    detail(x+j*.96,1.88,z+e*(d*.5+.33),1.82,3.69,.12,"3a4668")
+    kit.room(Vector3(x+j*.96,1.95,z+e*(d*.5+.4)),0.0 if e>0 else PI,1.6,3.4,"f0dcb8")
+    detail(x+j*.24,1.7,z+e*(d*.5+.46),.06,.9,.08,"f1ba63")
    detail(x,4.42,z+e*(d*.5+.85),7.43,.39,2.6,stone)
    detail(x,4.45,z+e*(d*.5+2.16),7.3,.1,.08,"+ffde76")
   if motif==0:
@@ -795,6 +831,7 @@ func strip():
    for e in [-1,1]:g(cx,h+.43,cz+e*5.5,20,.09,.09,neon)
    kit.place("Vent",Vector3(cx+2,h,cz))
    if k%2==0:kit.lamp(Vector3(face+normal*2.4,2.85,cz),neon)
+   kit.pool(Vector3(face+normal*3.6,0,cz),5.2,neon,6.4) # neon spills over the pavement and into the road
    if n%3==0:
     for j in 3:
      detail(face+normal*1.27,4.06+j*.29,cz,2.46-j*.52,.25,8.16-j*1.02,"+"+neon)
@@ -842,6 +879,25 @@ func harbor():
    detail(74.08,2.6,z+e*4.2,.06,5.2,4.4,"c9ced6")
    for y in 10:detail(74.12,.4+y*.5,z+e*4.2,.04,.04,4.4,"8d939e")
   detail(62,12.3,z,24.4,.6,18.4,Color(color).lightened(.2).to_html(false))
+  # Side walls: a painted band, hazard foot, big stencil number, caged lamps, drainpipes and pallets.
+  for e in [-1,1]:
+   var face=z+e*9.0
+   if absf(face)>31:continue
+   detail(62,3.4,face+e*.1,24,1.5,.06,"e8dcc4")
+   detail(62,2.5,face+e*.11,24,.18,.06,"ff7a35")
+   for j in 24:detail(50.5+j,.3,face+e*.11,.5,.6,.06,"ffd23f" if j%2 else INK)
+   words(Vector3(55.5,7.4,face+e*.16),0 if e>0 else PI,"%02d"%(k+1),"f4f1ea",.06,70.0)
+   for j in 3:
+    var lx=53.5+j*8.5
+    detail(lx,5.4,face+e*.35,.5,.16,.6,INK)
+    detail(lx,5.24,face+e*.42,.34,.2,.34,"+ffe2a0")
+    kit.pool(Vector3(lx,0,face+e*1.1),2.6)
+    detail(lx+4,6,face+e*.16,.22,12,.2,"3a4154")
+   for j in 4:
+    var px=56.2+j*4.7
+    detail(px,.12,face+e*.75,1.2,.24,1.0,"a9753f")
+    detail(px,.62,face+e*.75,1.0,.76,.8,["c9843f","4a7ab0","b04a4a","e0c060"][(j+k)%4])
+    detail(px,.62,face+e*.75+e*.41,.6,.3,.02,"f4f1ea")
   detail(74.145,10.2,z,.12,1.72,15.25,"193250")
   words(Vector3(74.26,10.2,z),PI/2,"IRON HARBOR CO.  •  WAREHOUSE %d"%(k+1),"f4f1ea",.022)
   # Clerestory ridges, roof exhausts, high windows and loading lane chevrons.
@@ -1022,6 +1078,25 @@ func house(cx,cz,fx,fz):
   var p=front+side*e*2.2
   detail(p.x,2.4,p.z,.06+side.x*1.2,1.1,.06+side.z*1.2,"9fc6e2")
   detail(p.x+fx*.04,2.4,p.z+fz*.04,.04+side.x*1.36,.08,.04+side.z*1.36,"f4f1ea")
+ # The other three walls: clapboard, corner boards, a brick foot and two windows with shutters.
+ for turn in [PI*.5,PI,-PI*.5]:
+  var out=frame*Basis(Vector3.UP,turn)
+  var deep=4.0 if turn==PI else 3.5
+  var span=7.0 if turn==PI else 8.0
+  var mid=Vector3(cx,0,cz)+out.z*(deep+.02)
+  var at=atan2(out.z.x,out.z.z)
+  for k in 14:detail(mid.x,.55+k*.28,mid.z,span-.1,.026,.03,Color(color).darkened(.21),"box",at)
+  detail(mid.x,.22,mid.z,span+.06,.44,.1,"9a5a48","box",at)
+  for e in [-1,1]:
+   var corner=mid+out.x*e*(span*.5-.08)
+   detail(corner.x,2.25,corner.z,.2,4.5,.12,"fff6db","box",at)
+   var pane=mid+out.x*e*span*.24
+   detail(pane.x,2.4,pane.z,1.3,1.6,.1,"fff6db","box",at)
+   detail(pane.x,2.4,pane.z,1.1,1.4,.14,"ffc473" if e>0 else "9fc6e2","box",at)
+   detail(pane.x,2.4,pane.z,1.1,.07,.18,"fff6db","box",at)
+   for j in [-1,1]:
+    var leaf=pane+out.x*j*.84
+    detail(leaf.x,2.4,leaf.z,.34,1.5,.1,roof,"box",at)
  var porch=front+Vector3(fx,0,fz)*1.2
  detail(porch.x,.12,porch.z,(2.4 if along_x else 3.4),.24,(3.4 if along_x else 2.4),"b9a58a")
  detail(porch.x,2.6,porch.z,(2.4 if along_x else 3.6),.15,(3.6 if along_x else 2.4),roof)
@@ -1370,6 +1445,15 @@ func university():
    solid(-82,.6+k*1.2,sz+e*(14+k*1.5),48+k*3,1.2,1.5,"8d939e")
    detail(-82,1.22+k*1.2,sz+e*(14+k*1.5),48+k*3,.04,1.2,["c94f4f","3a7bd5"][k%2])
    solid(-82+e*(23.5+k*1.5),.6+k*1.2,sz,1.5,1.2,26,"8d939e")
+   # Seats in blocks with stairs between, and a home crowd in team colors.
+   for j in 40+k*2:
+    var sx=-82+(j-19.5-k)*1.17
+    if (j-k)%10==0:
+     detail(sx,1.26+k*1.2,sz+e*(14+k*1.5),.8,.05,1.45,"f4f1ea")
+     continue
+    fan(Vector3(sx,1.24+k*1.2,sz+e*(14.1+k*1.5)))
+   for j in 21:
+    if j%7!=3:fan(Vector3(-82+e*(23.6+k*1.5),1.24+k*1.2,sz-12+j*1.2))
  for p in [Vector2(-110,-24),Vector2(-54,-24),Vector2(-110,20),Vector2(-54,20)]:
   detail(p.x,11,p.y,.5,22,.5,INK)
   detail(p.x,22.4,p.y,3.4,2,.4,INK)

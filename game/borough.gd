@@ -120,15 +120,22 @@ func lamp(p,tint="ffca86"):
 # Light on the ground under every street lamp: flat discs, cheap enough for a phone.
 var pools=[]
 var pool_mat
-func pool(p,size=5.4):pools.append(Transform3D(Basis.from_scale(Vector3(size,1,size)),Vector3(p.x,.035,p.z)))
+func pool(p,size=5.4,tint="ffdd9f",deep=0.0):pools.append([Transform3D(Basis.from_scale(Vector3(size,1,deep if deep else size)),Vector3(p.x,.035,p.z)),Color(tint).srgb_to_linear()])
+
+# Rooms behind glass, see window.gdshader.
+var rooms=[]
+func room(p,yaw,w,h,paint):rooms.append([Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3(w,h,1)),p),Color(paint)])
 
 func pour():
  var m=MultiMesh.new()
  m.transform_format=MultiMesh.TRANSFORM_3D
+ m.use_colors=true
  m.mesh=PlaneMesh.new()
  m.mesh.size=Vector2(2,2)
  m.instance_count=pools.size()
- for i in pools.size():m.set_instance_transform(i,pools[i])
+ for i in pools.size():
+  m.set_instance_transform(i,pools[i][0])
+  m.set_instance_color(i,pools[i][1])
  var n=MultiMeshInstance3D.new()
  n.multimesh=m
  pool_mat=ShaderMaterial.new()
@@ -136,6 +143,23 @@ func pour():
  n.material_override=pool_mat
  n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  add_child(n)
+ var glass=MultiMesh.new()
+ glass.transform_format=MultiMesh.TRANSFORM_3D
+ glass.use_colors=true
+ glass.use_custom_data=true
+ glass.mesh=QuadMesh.new()
+ glass.instance_count=rooms.size()
+ for i in rooms.size():
+  glass.set_instance_transform(i,rooms[i][0])
+  glass.set_instance_color(i,rooms[i][1])
+  glass.set_instance_custom_data(i,Color(fposmod(i*.618,1.0),0,0))
+ var panes=MultiMeshInstance3D.new()
+ panes.multimesh=glass
+ panes.material_override=ShaderMaterial.new()
+ panes.material_override.shader=preload("res://assets/city/window.gdshader")
+ panes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ windows.append(panes.material_override)
+ add_child(panes)
 
 func lighting(time):
  var v=(smoothstep(17.1,20.0,time)+1.0-smoothstep(5.4,7.25,time))*power
