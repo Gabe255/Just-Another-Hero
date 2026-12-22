@@ -142,7 +142,9 @@ func tick(dt):
   if is_instance_valid(professor):
    professor.set_tier(0 if h.position.distance_to(professor.position)<30 else 2)
    professor.tick(dt)
- if Input.is_action_just_pressed("use"):use()
+ if Input.is_action_just_pressed("use"):
+  if stage==1 and prompt()!="":game.door.begin(Vector3(0,0,1),use) # out of the apartment on foot
+  else:use()
  if not active or game.page!="":return
  game.timer-=dt
  if game.timer<=0:game.message.text=""

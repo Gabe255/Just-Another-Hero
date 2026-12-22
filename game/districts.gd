@@ -13,7 +13,9 @@ var rng=RandomNumberGenerator.new()
 # Ring-road traffic on the avenues: [car, lane(0 outer clockwise / 1 inner counter), distance along lane].
 var ring=[]
 const RING=[Vector2(-40,-42),Vector2(40,-42),Vector2(40,40),Vector2(-40,40)]
-const LANE_OFFSET=[2.4,-2.4]
+const LANE_OFFSET=[1.75,-1.75]
+var roads=[Rect2(-8.5,-35.5,17,71)] # asphalt footprints; parked cars must fit inside one
+var kerbside=[]
 
 func ring_point(lane,t):
  var corners=RING if lane==0 else [RING[0],RING[3],RING[2],RING[1]]
@@ -117,6 +119,7 @@ func words(p,yaw,text,color,px=.02,reach=160.0):
  return l
 
 func road(x,z,w,d):
+ roads.append(Rect2(x-w*.5,z-d*.5,w,d))
  flatkit.detail(x,-.008,z,w,.01,d,"384561")
  var along=d>w
  var n=int((d if along else w)/6)
@@ -138,6 +141,7 @@ func tree(x,z,s=1.0):
 func car(x,z,yaw):
  var c=block.vehicle(x,z,PAINTS[rng.randi()%PAINTS.size()])
  c.rotation.y=yaw
+ return c
 
 func bench(x,z,yaw):
  kit.place("Bench",Vector3(x,0,z),yaw,Vector3.ONE,54)
@@ -268,8 +272,9 @@ func ground():
    for k in range(-4,5):
     detail(p.x+k,-.001,p.y+e*7,.5,.01,2,"cbdbeb")
     detail(p.x+e*7,-.001,p.y+k,2,.01,.5,"cbdbeb")
- for p in [[0,46.2,0.0],[24,46.2,0.0],[-24,46.2,0.0],[46.2,10,PI/2],[46.2,-22,PI/2],[-46.2,10,PI/2],[-46.2,-60,PI/2],[20,-47.8,0.0],[-60,-47.8,0.0],[46.2,-70,PI/2],[-46.2,70,PI/2],[33.8,80,PI/2]]:
-  car(p[0],p[1],p[2])
+ # Kerbside parking runs with the traffic, inside the outer edge of the ring roads.
+ for p in [[14,44,PI/2],[24,44,PI/2],[-24,44,PI/2],[44,10,0.0],[44,-22,0.0],[-44,10,0.0],[-44,-60,0.0],[20,-46,PI/2],[-60,-46,PI/2],[44,-70,0.0],[-44,70,0.0],[36,80,0.0]]:
+  kerbside.append(car(p[0],p[1],p[2]))
 
 func central():
  road(-40,-82,160,10)
@@ -441,7 +446,7 @@ func strip():
    var z=-51-i*5.91
    detail(80+e*6.88,.009,z,.158,.024,5.51,"+"+NEON[(i+2)%6])
    if i%3==0:kit.place("Bin",Vector3(80+e*6.28,0,z),0,Vector3.ONE,48)
- for p in [[76,-60,0.0],[84,-75,PI],[76,-96,0.0],[84,-108,PI]]:car(p[0],p[1],p[2])
+ for p in [[76,-60,0.0],[84,-75,PI],[76,-96,0.0],[84,-108,PI]]:kerbside.append(car(p[0],p[1],p[2]))
 
 func harbor():
  pave(82.5,0,75,74,"777c86",-.022)

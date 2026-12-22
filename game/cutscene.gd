@@ -198,6 +198,7 @@ func _process(dt):
    speaker=line[1]
    if t-dt<line[0]:
     page.speak(line[2],speaker=="SPEAKER" or line[2].ends_with("!"))
+    game.sfx.speak("PATCH" if speaker=="SPEAKER" else speaker,line[2])
     var v=voice_of(speaker)
     if v:v.say(clampf(line[2].length()*.05,.58,2.65))
  flash.color=Color(1,1,1,clampf(1.0-(t-flash_at)/.28,0,1) if t>=flash_at else 0.0)

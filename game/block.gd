@@ -140,9 +140,9 @@ func build():
    var height=9+(i*7+3*s+12)%17
    borough.shell(self,s,i,z,height)
    district.frontage(s,i,z,height)
-  parked.append(vehicle(s*7.6,14,"984ad8"))
+  parked.append(vehicle(s*7.05,14,"984ad8"))
   for z in [-25,9,30]:
-   cars.append(vehicle(s*5.45,z,"ed9a29" if s>0 else "35aaae"))
+   cars.append(vehicle(s*4.75,z,"ed9a29" if s>0 else "35aaae"))
  for i in range(15):
   box(self,Vector3(0,.015,i*4-28),Vector3(.12,.02,1.8),"fff4cb")
  for i in range(-7,8):
@@ -230,7 +230,7 @@ func tick(dt,alert):
    travel=minf(travel,maxf(0,gap-5.2))
   car.position.z=wrapf(z+s*travel,-34,34)
   # Keep the medical van's approach on the west side free.
-  if s<0:car.position.x=-5.45-2.27*smoothstep(0,8,-z)
+  if s<0:car.position.x=-4.75-2.4*smoothstep(0,8,-z)
  for n in people:
   if alert and abs(n.position.z+12)<6:
    n.position.z+=dt*3*(1 if n.position.z>=-12 else -1)

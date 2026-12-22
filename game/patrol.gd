@@ -61,6 +61,8 @@ var tutorial=preload("res://tutorial.gd").new()
 var speed_lines=preload("res://speed_lines.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
+var door=preload("res://door.gd").new()
+var earpiece=preload("res://earpiece.gd").new()
 var story=preload("res://story_case.gd").new()
 var combo=0
 var combo_time=0.0
@@ -169,6 +171,10 @@ func _ready():
   b.hide()
  add_child(cutscene)
  cutscene.setup(self)
+ add_child(door)
+ door.setup(self)
+ earpiece.game=self
+ add_child(earpiece)
  add_child(tutorial)
  add_child(sfx)
  hero.cue.connect(func(sound):sfx.play(sound))
@@ -430,6 +436,7 @@ func subtitle(who,line,duration=3.6,rank=2):
  voice_rank=rank
  voice_time=duration
  spoken.text=who.to_upper()+"    "+line
+ sfx.speak(who,line)
  spoken.add_theme_font_size_override("font_size",15 if spoken.text.length()>88 else 17)
 
 func notify(text):
@@ -507,7 +514,8 @@ func start(origin,resume=false):
  incident.checkpoint.connect(save)
  wallet=int(incident.info.closed)
  menu("")
- if not resume:notify("Jordan   /   Drones are robbing the courier! Get over there and smash them!")
+ earpiece.reset()
+ if not resume:earpiece.say("drones")
  if not testing and not profile.data.get("tutorial_done",false):tutorial.begin()
  save()
 
@@ -799,6 +807,7 @@ func change_outfit(private=false):
  city.on_outfit_change(private)
 
 func back():
+ if page=="door":return
  if page in ["bind","more","assist"]:menu("settings")
  elif page=="settings":menu("pause" if incident and not from_title else "select")
  elif page=="messages":menu("phone")
@@ -886,7 +895,28 @@ func _input(e):
   index=wrapi(index+(1 if e.is_action_pressed("ui_down") else -1),0,options.size())
   draw_menu()
 
+# Pressing Use on a doorway walks through it. Everything else happens on the spot.
+func use_city():
+ var inside=city.inside
+ if city.action.begins_with("enter:"):
+  var id=city.action.get_slice(":",1)
+  if id=="corner" and city.events.active=="robbery" and city.events.stage<2:return city.use()
+  var point=inside.door_point(id)
+  var out=Vector3(-signf(point.x),0,0)
+  door.hang(point-out*.28,out)
+  hero.position=Vector3(point.x+out.x*.75,hero.position.y,point.z)
+  door.frame()
+  door.begin(-out,city.use)
+  return true
+ if city.action=="exit":
+  door.begin(Vector3(0,0,1),city.use)
+  return true
+ return city.use()
+
 func _physics_process(dt):
+ if page=="door":
+  door.tick(dt)
+  return
  if page=="select":hero.visual.idle(dt)
  tutorial.box.visible=page==""
  if page!="": return
@@ -916,8 +946,9 @@ func _physics_process(dt):
  city.tick(dt,incident.info.closed)
  story.tick(dt)
  tick_combo(dt)
+ earpiece.tick(dt)
  var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
- var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and city.use())
+ var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and use_city())
  if page!="":return
  if not city_used and not hero.carrying and block.at_booth(hero) and Input.is_action_just_pressed("use"):change_outfit()
  block.fly_car(dt,hero)
@@ -1014,4 +1045,5 @@ func foes():
  var ev=city.events
  if ev.active=="robbery" and ev.stage==0 and ev.robber:out.append(ev.robber.position)
  if ev.active=="villain" and ev.villain:out.append(ev.villain.position)
+ if ev.active=="ambush" and ev.gang:out+=ev.gang.targets()
  return out

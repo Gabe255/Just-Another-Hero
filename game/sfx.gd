@@ -22,6 +22,11 @@ func _ready():
  sounds.combo=make(.09,func(t,n,f):return sin(TAU*lerpf(660,990,t/.09)*t)*exp(-t*25)*.35)
  sounds.boom=make(.8,func(t,n,f):return n.call(lerpf(.5,.05,minf(t*3,1)))*exp(-t*4.5)*1.1+sin(f.call(70.0,30.0,t,.2))*exp(-t*6)*.6)
  sounds.success=make(.55,func(t,n,f):return sin(TAU*[523.0,659.0,784.0,1047.0][mini(int(t/.12),3)]*t)*exp(-fmod(t,.12)*10)*.3)
+ sounds.ah=vowel([730.0,1090.0])
+ sounds.eh=vowel([530.0,1840.0])
+ sounds.oh=vowel([450.0,800.0])
+ sounds.robot=make(.07,func(t,_n,_f):return signf(sin(TAU*210*t))*.12*(1.0 if fmod(t,.012)<.008 else .4)+sin(TAU*840*t)*.08)
+ add_child(chatter)
  var w=make(2.0,func(t,n,f):return n.call(.06)*.6)
  w.loop_mode=AudioStreamWAV.LOOP_FORWARD
  w.loop_end=int(2.0*RATE)
@@ -63,6 +68,44 @@ func make(length,shape):
  clip.mix_rate=RATE
  clip.data=data
  return clip
+
+# Talk sounds: a short vowel per syllable, pitched per character. No recordings, no words.
+const VOICES={"JORDAN":1.12,"YOU":1.0,"PATCH":1.3,"PROFESSOR":.8,"HEAVYWEIGHT":.56,"CRASHOUT":.92,"THE DIRECTOR":.72,"NOCTURNAL":.62,"DAYBREAK":.86,"THUG":.78,"ROBBER":.84}
+var chatter=AudioStreamPlayer.new()
+var syllables=0
+var syllable_time=0.0
+var tone=1.0
+var robot=false
+
+func vowel(formants):
+ return make(.085,func(t,_n,_f):
+  var v=0.0
+  for h in range(1,15):
+   var hz=145.0*h
+   var weight=.12/h
+   for f in formants:weight+=exp(-pow((hz-f)/130.0,2))*.5
+   v+=sin(TAU*hz*t)*weight
+  return v*.34*sin(PI*minf(t/.085,1)))
+
+func speak(who,line):
+ who=who.to_upper()
+ robot=who=="PATCH"
+ tone=VOICES.get(who,.82+float(posmod(who.hash(),60))*.01)
+ syllables=clampi(int(line.length()/4.2),2,26)
+ syllable_time=0.0
+
+func hush():syllables=0
+
+func _process(dt):
+ if syllables<=0:return
+ syllable_time-=dt
+ if syllable_time>0:return
+ syllables-=1
+ syllable_time=.082 if rng.randf()>.16 else .19 # small breaths between words
+ chatter.stream=sounds["robot" if robot else ["ah","eh","oh"][rng.randi()%3]]
+ chatter.pitch_scale=tone*(rng.randf_range(.98,1.02) if robot else rng.randf_range(.9,1.13))*(.9 if syllables==0 else 1.0)
+ chatter.volume_db=-15
+ chatter.play()
 
 func play(name,pitch=1.0,volume=0.0):
  if not sounds.has(name):return

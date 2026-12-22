@@ -46,6 +46,7 @@ func turn():
   line=line.substr(cut+2)
  words.text=line
  words.visible_characters=0
+ g.sfx.speak(who,line)
 
 func last():return at>=pages.size()-1
 func choosing():return last() and g.options.size()>1

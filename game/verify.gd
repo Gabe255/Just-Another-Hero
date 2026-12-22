@@ -623,6 +623,64 @@ func city_checks():
  c.hero_network.reset_dispatch()
  c.events.clear()
  c.hero_network.reset_dispatch()
+ # Street ambush: turns, windups, launches, bowling, and a clean finish.
+ var had=c.data.done.duplicate()
+ c.data.done.ambush=2
+ c.events.next_kind=4
+ c.events.spawn()
+ var gang=c.events.gang
+ check(c.events.active=="ambush" and gang.thugs.size()==5 and g.foes().size()>=5,"ambush brings a five-man crew you can target")
+ check(not c.events.victim.child,"the rider is an adult")
+ h.civilian=false
+ h.hp=100
+ h.position=gang.center+Vector3(0,.05,0)
+ var most=0
+ for i in 420:
+  h.invulnerable=1
+  gang.tick(1/60.0)
+  most=maxi(most,gang.thugs.filter(func(t):return t.mode in ["wind","swing"]).size())
+ check(most==1,"only one thug commits at a time (%d)"%most)
+ var one=gang.thugs[0]
+ h.hp=100
+ h.invulnerable=0
+ h.guard=false
+ one.n.position=h.position+Vector3(1.2,0,0)
+ gang.strike(one)
+ check(h.hp==92,"a thug's punch lands")
+ h.invulnerable=0
+ h.guard=true
+ h.parry=.2
+ var tough=one.hp
+ gang.strike(one)
+ check(h.hp==92 and one.hp==tough-2 and one.mode=="fly","a timed block floors the attacker")
+ h.guard=false
+ for t in gang.thugs:
+  t.mode="circle"
+  t.n.rotation.x=0
+  t.n.position=gang.center+Vector3(0,0,30+gang.thugs.find(t)*3)
+ gang.thugs[0].n.position=gang.center+Vector3(-3,0,0)
+ gang.thugs[1].n.position=gang.center+Vector3(-1,0,0)
+ var pal=gang.thugs[1].hp
+ gang.hurt(gang.thugs[0],1,Vector3.RIGHT,true)
+ for i in 20:gang.fly(gang.thugs[0],1/60.0)
+ check(gang.thugs[1].hp==pal-1 and gang.thugs[1].mode=="fly","a launched thug bowls over his friend")
+ var big=gang.thugs[3]
+ gang.hurt(big,1,Vector3.RIGHT,false)
+ check(big.kind=="bruiser" and big.mode=="circle","light hits do not stop the bruiser")
+ for t in gang.thugs:gang.hurt(t,20,Vector3.RIGHT,true)
+ for i in 260:
+  if c.events.active=="ambush":c.events.tick(1/60.0,true)
+ check(c.events.active=="" and c.events.last_kind=="ambush" and c.events.last_result=="success","ambush ends when the crew is down")
+ c.data.done=had
+ c.events.clear()
+ # Every parked car sits on asphalt, never on a sidewalk.
+ var rolling=[]
+ for lot in g.block.parked+g.block.districts.kerbside:
+  if lot.has_meta("home"):continue
+  var along=absf(cos(lot.rotation.y))>.5
+  var foot=Rect2(lot.position.x-(.9 if along else 1.9),lot.position.z-(1.9 if along else .9),1.8 if along else 3.8,3.8 if along else 1.8)
+  if not g.block.districts.roads.any(func(r):return r.encloses(foot)):rolling.append(lot.position)
+ check(rolling.is_empty(),"parked cars stay off the sidewalk %s"%str(rolling))
  # Supervillain: Nocturnal at night, teleports after each hit, attacks only the hero.
  var clock_before=c.data.clock
  c.data.clock=22*60.0
@@ -645,6 +703,52 @@ func city_checks():
  c.events.spawn_villain()
  check(c.events.villain_name=="TheDirector","The Director attacks by day")
  c.events.clear()
+ var ev=c.events
+ # Heavyweight: a missed charge into something solid leaves him open; a caught one hurts.
+ c.data.day_villain=1
+ ev.spawn_villain()
+ check(ev.villain_name=="Heavyweight","Heavyweight takes the second daytime slot")
+ ev.villain.position=Vector3(-3,.9,29)
+ h.position=Vector3(-3,.05,21)
+ h.velocity=Vector3.ZERO
+ h.hp=100
+ h.invulnerable=0
+ ev.villain_timer=.01
+ ev.tick(.02,true)
+ check(ev.villain_mode=="rush","Heavyweight commits to a charge")
+ for i in 60:
+  if ev.villain_mode=="rush":ev.tick(1/60.0,true)
+ check(h.hp==84,"the charge connects if you stand still")
+ ev.villain_mode="ready"
+ ev.villain.position=Vector3(0,.9,13)
+ h.position=Vector3(0,.05,10)
+ ev.villain_timer=.01
+ ev.tick(.02,true)
+ h.position=Vector3(5,.05,14)
+ h.hp=100
+ for i in 60:
+  if ev.villain_mode=="rush":ev.tick(1/60.0,true)
+ check(ev.villain_mode=="down" and h.hp==100,"dodging sends him into the barrier and stuns him")
+ var before_hp=ev.villain_hp
+ ev.damage_villain(1)
+ check(ev.villain_hp==before_hp-1 and ev.villain_mode=="down","a stunned Heavyweight stays down when hit")
+ ev.clear()
+ # Crashout: the ring misses airborne heroes and hits grounded ones once.
+ c.data.day_villain=2
+ for airborne in [true,false]:
+  ev.spawn_villain()
+  check(ev.villain_name=="Crashout","Crashout takes the third daytime slot")
+  ev.villain.position=Vector3(-2,.9,20)
+  h.position=Vector3(-2,3.0 if airborne else .05,14)
+  h.hp=100
+  h.invulnerable=0
+  ev.villain_timer=.01
+  for i in 110:
+   ev.tick(1/60.0,true)
+   if ev.villain_mode=="wave" and not airborne and h.hp==100:h.position=Vector3(-2,.05,ev.villain.position.z-4)
+  check(h.hp==(100 if airborne else 87) and ev.ring==null,"shockwave %s"%("passes under a jump" if airborne else "hits once on the ground"))
+  ev.clear()
+ c.data.day_villain=0
  c.data.clock=clock_before
  h.hp=100
  g.menu("phone")
@@ -718,6 +822,26 @@ func city_checks():
  h.position=c.inside.door_point("market")+Vector3(0,.05,0)
  c.find_prompt()
  check(c.action=="enter:market","storefront door prompt")
+ var page_was=g.page
+ g.menu("")
+ var drones=g.incident.info.duplicate(true)
+ g.incident.info.merge({"hp":[0,0],"closed":true,"rescued":true,"reported":true},true)
+ h.velocity=Vector3.ZERO
+ h.position=c.inside.door_point("market")+Vector3(-.6,.05,0)
+ await frames(3)
+ for leg in ["market",""]:
+  await tap("use")
+  check(g.page=="door","use on a door starts a walk-through")
+  await frames(110)
+  check(g.page=="" and c.inside.place==leg and g.get_viewport().get_camera_3d()==h.camera and h.velocity.length()<.5,"walked through the door to '%s'"%leg)
+  if leg=="market":
+   c.tick(.02,false)
+   check(c.action=="exit","arrives beside the way out")
+ h.reset()
+ h.position=c.inside.door_point("market")+Vector3(-.6,.05,0)
+ g.page=page_was
+ g.incident.info.merge(drones,true)
+ c.tick(.02,false)
  c.use()
  check(c.inside.place=="market" and h.position.z>390 and not g.block.district.visible and c.inside.cashier!=null,"Parkside Market interior loads with staff")
  await frames(20)
@@ -954,6 +1078,23 @@ func hud_checks():
  check(ui.arrow.x>0 and ui.arrow.y>0 and Rect2(Vector2.ZERO,g.screen()).has_point(ui.pin),"off-screen cue stays in viewport")
  ui.navigate(h,h.position+Vector3.UP,true)
  check(ui.opacity==0,"waypoint fades at objective")
+ # The voice in the ear: Jordan for powers, Patch for the armor, and every cue has a line from both.
+ check(g.earpiece.LINES.Jordan.keys()==g.earpiece.LINES.Patch.keys(),"both voices cover every cue")
+ check(c.events.KINDS.all(func(k):return k in g.earpiece.LINES.Jordan) and c.events.VILLAINS.keys().all(func(k):return k in g.earpiece.LINES.Jordan),"every call and villain has a briefing")
+ var was_origin=h.origin
+ var was_civil=h.civilian
+ h.civilian=false
+ for o in [0,1]:
+  h.origin=o
+  g.voice_time=0
+  g.earpiece.reset()
+  g.earpiece.say("hurt")
+  check(g.sfx.syllables>0 and g.sfx.robot==(o==1),"origin %d has its own talk sound"%o)
+  check(g.spoken.text.begins_with("PATCH" if o else "JORDAN"),"origin %d has its own voice"%o)
+  check(not g.earpiece.say("hurt"),"a warning is not repeated back to back")
+ h.origin=was_origin
+ h.civilian=was_civil
+ g.voice_time=0
  g.subtitle("Jordan","Keep the receipt.",3.0)
  g.subtitle("Bystander","Hey!",2.5,0)
  check(g.spoken.text.contains("Keep the receipt."),"ambient speech cannot overwrite dialogue")

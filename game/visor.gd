@@ -90,7 +90,7 @@ func update_state(game,objective,point,show_pin,dt):
  elif game.incident.info.closed:
   title="PATROL"
   if game.story.tracking():title="STORY"
-  if game.city.events.active!="":title="CRIME ALERT" if game.city.events.active in ["robbery","villain"] else "EMERGENCY"
+  if game.city.events.active!="":title="CRIME ALERT" if game.city.events.active in ["robbery","villain","ambush"] else "EMERGENCY"
  crime=game.crime and game.incident!=null
  if goal=="Patrol complete":goal=""
  active=game.hud_time>0 or hp<100 or goal!=""
@@ -116,10 +116,16 @@ func update_state(game,objective,point,show_pin,dt):
    var delta=event.villain.position-h.position
    if delta.length()<16 and event.clear_shot():
     if not h.camera.is_position_behind(event.villain.position):opacity=0
-    if event.villain_timer<=.65:
+    if event.villain_timer<=.65 and event.villain_mode=="ready":
      warning=event.villain_timer
      var d=delta.rotated(Vector3.UP,-h.pivot.rotation.y)
      alert_dir=Vector2(d.x,d.z).normalized()
+  if event.active=="ambush" and event.gang and game.city.inside.place=="":
+   var cue=event.gang.threat()
+   if cue and cue[1]<=.65:
+    warning=cue[1]
+    var d=(cue[0]-h.position).rotated(Vector3.UP,-h.pivot.rotation.y)
+    alert_dir=Vector2(d.x,d.z).normalized()
  if battle and game.city.inside.place=="":
   var i=battle.nearest(18) if not h.civilian else -1
   if i>=0 and not h.camera.is_position_behind(battle.drones[i].position):
