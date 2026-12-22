@@ -279,6 +279,27 @@ func run():
  pets.pet(pets.near())
  check(int(c.data.pets)==1 and pets.petting>0 and pup.owner.state=="talk","petting counts and the owner stops")
  check(await until(func():return pets.petting<=0) and absf(h.visual.position.y)<.01,"and you stand back up")
+ # People with something to do: they show up when you do, react to trouble and sell you a hot dog.
+ var town=g.scenes
+ c.data.clock=12*60.0
+ for id in town.LIST:
+  if not town.open(town.LIST[id]):continue
+  put(town.LIST[id].at+Vector3(9,.1,6))
+  check(await until(func():return town.live.has(id) and town.live[id].wait.is_empty() and town.live[id].root.visible),"the %s scene is there"%id)
+ put(town.LIST.cart.at+Vector3(.6,.1,1.6))
+ await until(func():return h.is_on_floor() and town.live.cart.root.visible and town.near()!=null)
+ h.hp=50
+ c.data.money=10
+ c.find_prompt()
+ check(c.prompt=="Hot dog $4","the cart offers a hot dog")
+ c.use()
+ check(h.hp==75 and c.data.money==6,"and it patches you up")
+ put(town.LIST.hoops.at+Vector3(0,.1,4))
+ check(await until(func():return h.is_on_floor() and town.near()!=null and town.near()[0]=="hoops"),"you can join the game")
+ town.use("hoops")
+ check(await until(func():return town.throw.is_empty()),"your shot lands and the game goes on")
+ put(Vector3(0,.1,0))
+ check(await until(func():return not town.live.hoops.root.visible and not town.live.hoops.people[0].visible),"scenes sleep when you leave")
  # It all survives a save.
  var kept=JSON.parse_string(JSON.stringify(c.data))
  check(kept.hideouts.size()==5 and int(kept.zones.WESTBROOK)>=3,"hideouts and murals are saved")

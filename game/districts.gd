@@ -1160,6 +1160,18 @@ func bayview():
   for e in [-1,1]:
    streetlamp(82+e*5.6,t,-e,0)
    streetlamp(t,82+e*5.6,0,-e)
+ # Half court on the corner lot. The hoop and the players live in scenes.gd.
+ pave(54.5,54.5,11.4,11.4,"d9c3a0",-.02)
+ pave(54.5,54.5,10.6,10.6,"4a6fb0",-.014)
+ pave(54.5,51.6,3.6,4.8,"d8574a",-.008)
+ for e in [-1,1]:
+  detail(54.5+e*5.2,.0,54.5,.08,.01,10.5,"fbf4e2")
+  detail(54.5,.0,54.5+e*5.2,10.5,.01,.08,"fbf4e2")
+  detail(54.5+e*1.8,.0,51.6,.08,.01,4.8,"fbf4e2")
+ detail(54.5,.0,54.0,3.6,.01,.08,"fbf4e2")
+ for k in 15:
+  var a=PI*k/14.0
+  detail(54.5+cos(a)*4.6,.0,50.6+sin(a)*4.6,.08,.01,1.06,"fbf4e2","box",-a)
  # Boardwalk, beach, umbrellas, lighthouse.
  solid(117,.1,82.5,6,.3,73,"a07a50")
  for k in 70:detail(117,.26,47+k,6,.01,.04,"6b4a32")

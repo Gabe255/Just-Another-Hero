@@ -33,6 +33,20 @@ const NAMED={
  "Reporter":"HairBob:7a2e1e Coat:d8434a Tie:22407c -Pack -Hood -String",
  "Mika":"BallCap:ff4f6d HairPony:2b1a12 Apron:f4e4c1 -Pack -Hood -String",
  "Walt":"SunHat:8a6a44 Beard:cfd2da -Pack",
+ "Remy":"HairLocs:2b1a12 Shades Scarf:d8434a -Pack -Hood -String",
+ "Abel":"SunHat:d9c9a0 Glasses -Pack -Hood -String",
+ "Rocco":"HairShort:cfd2da Beard:cfd2da Tie:8c1a34 -Pack -Hood -String",
+ "Juno":"HairPuffs:1a1a22 Sweatband:ff4fae -Pack -Hood",
+ "Tavi":"CapBack:45e0ff Shades -Pack -Hood",
+ "Bex":"HairPony:ff4fae Headphones:ffd23c -Pack -Hood",
+ "Mrs. Park":"HairBun:cfd2da Glasses Apron:d8434a -Pack -Hood -String",
+ "Gus":"HardHat:ffc93c VestSafety:ff7a2f -Pack -Hood -String",
+ "Odile":"HairBob:7a2e1e SunHat:8a4fa8 Apron:fbf4e2 -Pack -Hood -String",
+ "Kit":"BeaniePom:ff7a2f HairLong:b88a4a -Pack -Hood",
+ "Dre":"HairShort:1a1a22 Sweatband:d8434a -Pack -Hood -String",
+ "Nico":"HairCrest:2b1a12 -Pack -Hood -String",
+ "Big Sal":"BallCap:d8434a Beard:2b1a12 Apron:fbf4e2 -Pack -Hood -String",
+ "Yogi":"HairBun:5a3a1e Sweatband:2ba7a5 -Pack -Hood -String",
  "Fan one":"HairPony:b88a4a Skirt:ef7fa8 -Pack","Fan two":"CapBack:3c8fff Glasses -Pack"}
 const JOBS={2:"HairBun:2b1a12 MedicBag -Pack -Hood -String",3:"CapPolice VestPolice -Pack -Hood -String",4:"HelmetFire:e0392f VestSafety:c99a3a -Pack -Hood -String"}
 static var parts={}

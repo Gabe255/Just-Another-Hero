@@ -488,6 +488,11 @@ func find_prompt():
   prompt="Talk / "+nearby_partner
   action="partner:"+nearby_partner
   return
+ var stall=game.scenes.near()
+ if stall:
+  prompt=stall[1]
+  action="scene:"+stall[0]
+  return
  var dog=game.critters.near()
  if dog:
   prompt="Pet "+dog.name
@@ -507,6 +512,9 @@ func use():
   return true
  if action=="event":
   events.use(hero)
+  return true
+ if action.begins_with("scene:"):
+  game.scenes.use(action.get_slice(":",1))
   return true
  if action.begins_with("partner:"):
   var who=action.trim_prefix("partner:")

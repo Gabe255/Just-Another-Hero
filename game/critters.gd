@@ -3,7 +3,7 @@ extends Node3D
 ## Nothing here can be hurt: no colliders, never a target.
 const PACK=preload("res://assets/city/Animals.glb")
 # where a flock sits (dropped onto whatever is there) and how many birds
-const FLOCKS=[[Vector3(-20,9,-72),9],[Vector3(-3,9,66),8],[Vector3(-10.2,4,29.5),6],[Vector3(18,60,-32),7],[Vector3(-19,60,9),6],[Vector3(19,60,21),6],
+const FLOCKS=[[Vector3(-30.5,9,-58.5),9],[Vector3(-3,9,66),8],[Vector3(-10.2,4,29.5),6],[Vector3(18,60,-32),7],[Vector3(-19,60,9),6],[Vector3(19,60,21),6],
  [Vector3(104,9,8),8],[Vector3(-82,9,92),8],[Vector3(82,9,-112),6],[Vector3(45.6,4,-14),5],[Vector3(-24,9,96),8],[Vector3(80,9,84),5],[Vector3(-82,9,-4),7]]
 # owner, name, coat, length, leg, size
 const DOGS=[["Marcus","Noodle","d59a52",1.0,1.0,1.0],["Greta","Mister Pickles","8a4b2c",1.45,.55,.82],["Leila","Comet","3a3f55",1.08,1.15,1.12],["Zara","Waffles","f1e6cf",1.0,.95,.95]]
