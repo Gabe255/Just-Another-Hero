@@ -28,6 +28,7 @@ const LINES={
   "standoff":["He's got someone. Don't rush him. Talk, or get behind him where he can't see. No loud stuff."],
   "blackout":["Whole street's dark. Three breaker boxes, all popped. Get the lights back before people get clever."],
   "hideout":["That's a crew's whole hideout. Tents, crates, a boss with a chair. Go quiet or go loud, I support you either way."],
+  "training":["Clock's running. I'm keeping score, and I'm not rounding up."],
   "wanted":["Hey, so, people are calling in about YOU. Maybe stop hitting the benches?","That's a lot of broken hydrants for a guy with no crime happening."],
   "train":["The elevated lost its brakes. Get up on the track over the north avenue and stop it with your hands."],
   "called":["Somebody just called it in. Help's rolling.","I'm hearing it on the scanner. Units on the way."],

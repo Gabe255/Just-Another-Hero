@@ -2,11 +2,11 @@ extends Node3D
 ## Dynamic emergencies, each with beginning, objectives, crowd reactions, interaction, outcomes and reputation.
 ## Kinds: robbery (chase + return the cash), rescue (dangling window washer), accident (crash, first aid, medics, lift).
 const NPC=preload("res://npc.gd")
-const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"hideout":preload("res://camp.gd")}
+const JOBS={"chase":preload("res://chase.gd"),"copter":preload("res://copter.gd"),"fire":preload("res://blaze.gd"),"train":preload("res://runaway.gd"),"parade":preload("res://parade.gd"),"standoff":preload("res://standoff.gd"),"blackout":preload("res://blackout.gd"),"hideout":preload("res://camp.gd"),"training":preload("res://training.gd")}
 const KINDS=["robbery","rescue","accident","lost_property","ambush","deal","chase","fire","copter","train","parade","standoff","blackout"]
 const GANG=preload("res://gang.gd")
 const AMBUSH_SPOTS=[Vector3(-1.5,0,20),Vector3(1.5,0,-20),Vector3(0,0,27)]
-const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"hideout":JOBS.hideout.TITLE}
+const TITLES={"villain":"Supervillain attack","robbery":"Sunrise Corner Store robbery","rescue":"Loop St. window washer","accident":"Avenue collision","lost_property":"Missing university bag","ambush":"Loop St. ambush","deal":"Iron Harbor gear deal","chase":JOBS.chase.TITLE,"fire":JOBS.fire.TITLE,"copter":JOBS.copter.TITLE,"train":JOBS.train.TITLE,"parade":JOBS.parade.TITLE,"standoff":JOBS.standoff.TITLE,"blackout":JOBS.blackout.TITLE,"hideout":JOBS.hideout.TITLE,"training":JOBS.training.TITLE}
 const AVATAR=preload("res://avatar.gd")
 # Supervillains appear outside the regular rotation, from day 2. Nocturnal only at night.
 const VILLAINS={
@@ -249,7 +249,7 @@ func start_ambush():
  var roster=["brawler","kicker","brawler"]
  var wins=int(city.data.done.get("ambush",0))
  if wins>=1:roster.append("bruiser")
- if wins>=2:roster.append("shooter" if wins%2 else "shield")
+ if wins>=2:roster.append(["shield","shooter","wall"][wins%3])
  if wins>=3:roster.append("jet")
  if city.data.nemesis:roster[0]="nemesis"
  gang=keep(GANG.new())

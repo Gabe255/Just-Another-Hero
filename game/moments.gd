@@ -137,9 +137,9 @@ func panel(c,poly,tex,drop,width):
 
 func _draw():
  if viewing:
-  var h=size.y*.94
-  var w=h*PAGE.x/PAGE.y
-  var at=Vector2(maxf(18,size.x*.5-w-70),size.y*.03)
+  var h=minf(size.y*.94,(size.x-540)*viewing.get_height()/viewing.get_width()) # photos are wide, pages are tall
+  var w=h*viewing.get_width()/viewing.get_height()
+  var at=Vector2(maxf(18,size.x*.5-w-70),(size.y-h)*.5)
   draw_rect(Rect2(at+Vector2(8,9),Vector2(w,h)),Color(0,0,0,.5))
   draw_texture_rect(viewing,Rect2(at,Vector2(w,h)),false)
   return
@@ -191,14 +191,18 @@ func print_page(title,place):
  if DisplayServer.get_name()!="headless":
   await RenderingServer.frame_post_draw
   await RenderingServer.frame_post_draw
-  DirAccess.make_dir_recursive_absolute(DIR)
-  if port.get_texture().get_image().save_png(file(n))==OK:
-   game.profile.data.comics=n
-   if n>KEEP:DirAccess.remove_absolute(file(n-KEEP))
-   game.save()
+  keep(port.get_texture().get_image())
  port.queue_free()
  clear()
  printing=false
+
+func keep(img):
+ var n=count()+1
+ DirAccess.make_dir_recursive_absolute(DIR)
+ if img.save_png(file(n))!=OK:return
+ game.profile.data.comics=n
+ if n>KEEP:DirAccess.remove_absolute(file(n-KEEP))
+ game.save()
 
 func compose(c,shots,title,place,n):
  var w=float(PAGE.x)

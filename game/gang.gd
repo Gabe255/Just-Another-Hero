@@ -11,12 +11,15 @@ const KINDS={
  # Turns away everything from the front until something heavy breaks his guard.
  "shield":{"hp":6,"size":1.05,"model":"RobberBomber","reach":1.6,"wind":.65,"hurt":10,"clip":"Punch"},
  # Hovers out of reach and takes shots. Alone, he makes a run for it across the rooftops.
+ # Magnet boots: stands on the side of a building and shoots down. Climb, fly or blast him off.
+ "wall":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.1,"hurt":9,"clip":"Shoot"},
  "jet":{"hp":3,"size":.98,"model":"RobberTrack","reach":16.0,"wind":1.0,"hurt":8,"clip":"Shoot"},
  # Runs a hideout. Never turns his back while his crew is still standing.
  "boss":{"hp":20,"size":1.24,"model":"RobberBomber","reach":1.9,"wind":.62,"hurt":16,"clip":"Kick"},
  "nemesis":{"hp":12,"size":1.1,"model":"RobberOlive","reach":1.6,"wind":.5,"hurt":11,"clip":"Kick"}}
 const NAMES=["Lugnut","Two-Tone","Sidewalk Sam","Dizzy","Brickhouse","Static Cling"]
 const RUN=[Vector3(0,20,-30),Vector3(0,24,-84),Vector3(-40,26,-82),Vector3(-40,22,-20),Vector3(-40,20,40),Vector3(0,18,40),Vector3(40,20,40),Vector3(40,24,-40),Vector3(40,24,-82)]
+const GUNS=["shooter","jet","wall"]
 const OUTLINE=preload("res://assets/art/shaders/comic_rim.gdshader")
 static var rims={}
 const TAUNTS=["Get him!","That's a costume. He's wearing a COSTUME.","You picked the wrong street!","Everybody at once! Wait, not me!"]
@@ -50,9 +53,18 @@ func setup(e,at,roster,beats=[]):
   n.scale=Vector3(k.size*(1.12 if roster[i]=="bruiser" else 1.0),k.size,k.size*(1.12 if roster[i]=="bruiser" else 1.0))
   n.said.connect(events.city.speak)
   n.position=at+Vector3(cos(i*TAU/roster.size()),0,sin(i*TAU/roster.size()))*2.2
-  if roster[i] in ["shooter","jet"]:n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
+  if roster[i] in GUNS:n.visual.attach("res://assets/street_npcs/Pistol.glb","GunHand")
   dress(n,roster[i])
   thugs.append({"n":n,"kind":roster[i],"k":k,"hp":maxi(2,k.hp+[-1,0,2][level]),"mode":"circle","t":0.0,"v":Vector3.ZERO,"slot":i*TAU/roster.size(),"spin":0.0,"eye":0.0,"leg":0,"goal":at,"knows":[]})
+ for t in thugs:
+  if t.kind!="wall":continue
+  t["perch"]={}
+  for way in [Vector3.RIGHT,Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
+   var from=at+Vector3.UP*(4.6+t.slot*.4)+way.cross(Vector3.UP)*2
+   var hit=hero.ray(from,from+way*18)
+   if hit and absf(hit.normal.y)<.2 and (t.perch.is_empty() or hit.position.distance_to(from)<t.perch.position.distance_to(from)):t.perch=hit
+  if t.perch.is_empty():t.kind="shooter"
+  else:cling(t)
  posts=beats
  quiet=not posts.is_empty()
  if not quiet:
@@ -100,7 +112,7 @@ func rim(t,tint):
 
 func standing():return thugs.filter(func(t):return t.hp>0)
 
-func chest(t):return t.n.position+Vector3.UP*1.0
+func chest(t):return t.n.position+(t.n.global_basis.y.normalized() if t.kind=="wall" else Vector3.UP)
 
 func targets():return standing().map(chest)
 
@@ -162,7 +174,7 @@ func tick(dt):
      continue
     t.n.face(hero.position,dt)
     var near=gap.length()
-    if turn<=0 and not busy and near<{"shooter":11.0,"jet":16.0}.get(t.kind,5.5):
+    if turn<=0 and not busy and near<{"shooter":11.0,"jet":16.0,"wall":16.0}.get(t.kind,5.5):
      busy=true
      t.mode="close"
      t.t=1.3
@@ -178,10 +190,10 @@ func tick(dt):
     else:
      t.mode="wind"
      t.t=t.k.wind*[1.35,1.0,.8][level]
-     play(t,"Aim" if t.kind in ["shooter","jet"] else "Idle")
+     play(t,"Aim" if t.kind in GUNS else "Idle")
    "wind":
     t.n.face(hero.position,dt*(1.0 if t.t>.15 else 0.0))
-    if not t.kind in ["shooter","jet"]:t.n.visual.bend("Spine",-.22*(1-t.t/t.k.wind)) # visibly loads back
+    if not t.kind in GUNS:t.n.visual.bend("Spine",-.22*(1-t.t/t.k.wind)) # visibly loads back
     if t.t<=0:strike(t)
    "swing","stagger":
     slide(t,dt)
@@ -193,12 +205,13 @@ func tick(dt):
      t.n.rotation.x=0
      t.n.position.y=0
      t.mode="circle"
+ for t in thugs:if t.kind=="wall" and t.mode!="fly" and t.hp>0:cling(t)
  # Nobody stands inside anybody else.
  for i in thugs.size():
   for j in i:
    var a=thugs[i]
    var b=thugs[j]
-   if a.hp<=0 or b.hp<=0 or "fly" in [a.mode,b.mode]:continue
+   if a.hp<=0 or b.hp<=0 or "wall" in [a.kind,b.kind] or "fly" in [a.mode,b.mode]:continue
    var d=a.n.position-b.n.position
    d.y=0
    if d.length()<.9 and d.length()>.01:
@@ -232,8 +245,8 @@ func strike(t):
  way.y=0
  play(t,t.k.clip,1.3,.04)
  var reached=way.length()<t.k.reach+.75 and absf(rise)<1.7
- if t.kind in ["shooter","jet"]:
-  reached=way.length()<(20.0 if t.kind=="jet" else 14.0) and hero.ray(chest(t)+Vector3.UP*.35,hero.position+Vector3.UP*1.1).is_empty()
+ if t.kind in GUNS:
+  reached=way.length()<(14.0 if t.kind=="shooter" else 20.0) and hero.ray(chest(t)+Vector3.UP*.35,hero.position+Vector3.UP*1.1).is_empty()
   events.streak(chest(t)+Vector3.UP*.35,hero.position+Vector3.UP*1.1 if reached else chest(t)+way.normalized()*9,"ffe08a")
  else:t.v=way.normalized()*3.2
  if not reached:return
@@ -285,7 +298,7 @@ func hit(kind):
   best.t=1.7
   best.n.get_node("Shield").rotation.y=1.2
   best.n.say("My arm! That was my SHIELD arm!",2)
- if hero.origin==0 and move in ["Hook","Spin","Counter"]:arc(best,at)
+ if hero.origin==0 and move in ["Hook","Spin","Counter"] or heavy and events.city.game.gear.has("chain"):arc(best,at)
  if move=="Launcher":
   hurt(best,power,away*.12,true,9.0)
  elif move=="Spin":
@@ -293,7 +306,7 @@ func hit(kind):
    var gap=chest(t)-hero.position-Vector3.UP
    if gap.length()<2.8:hurt(t,power,Vector3(gap.x,0,gap.z).normalized(),true)
  # Armor's repulsor knocks people down. Anything knocks a jetpack out of the sky.
- else:hurt(best,power,away,heavy or best.kind=="jet" or (kind=="blast" and hero.origin==1))
+ else:hurt(best,power,away,heavy or best.kind in ["jet","wall"] or (kind=="blast" and hero.origin==1))
  return true
 
 # Thrown car, slam or flying friend.
@@ -308,6 +321,9 @@ func area(at,radius,amount):
  return any
 
 func hurt(t,amount,away,launch,lift=4.6):
+ if t.kind=="wall": # lost his footing
+  t.kind="shooter"
+  t.n.rotation=Vector3.ZERO
  if quiet:
   amount+=2 # nobody expects the first one
   spotted(t)
@@ -563,6 +579,13 @@ func arc(from,at):
    hero.fx.bolt(at,chest(t),true)
    hurt(t,1,(chest(t)-at).normalized(),false)
    return
+
+func cling(t):
+ var up=t.perch.normal
+ var to=(hero.position-t.perch.position).slide(up)
+ to=to.normalized() if to.length()>.3 else Vector3.DOWN
+ t.n.position=t.perch.position
+ t.n.basis=Basis(to.cross(up),up,-to).scaled(Vector3.ONE*t.k.size)
 
 func hover(t,dt):
  var want=clampf(hero.position.y+3.2,4.4,40.0)

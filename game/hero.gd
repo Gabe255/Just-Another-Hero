@@ -36,6 +36,10 @@ var act={} # a takedown or super in progress owns the body until it ends
 var trick=0 # 1 flip, 2 corkscrew, 3 starfish
 var trick_time=0.0
 var wall_kick=0.0 # hits launched off a wall land harder
+var swift=1.0 # earned speed, set by gear.gd
+var soaring=1.0
+var spare=false # one more chance this call
+var used_spare=false
 var hardness=1.0 # damage taken: story .5, normal 1, hard 1.6
 const TRICK_LENGTH=.55
 signal tricked(kind)
@@ -149,6 +153,12 @@ func hit(damage):
  hurt=.34
  controls.vibrate()
  invulnerable=0.55
+ if hp<=0 and spare:
+  hp=35
+  spare=false
+  used_spare=true
+  invulnerable=1.5
+  return
  if hp<=0:
   reset()
   recovered.emit()
@@ -323,11 +333,11 @@ func step(dt):
  state_was=state
  var horizontal=Vector3(velocity.x,0,velocity.z)
  var tuning=TUNING[origin]
- var speed=(tuning.soar if flying else tuning.speed) if boost else (tuning.flight if flying else 7.0) # boosted flight is the fastest way across town
+ var speed=(tuning.soar*soaring if flying else tuning.speed*swift) if boost else (tuning.flight*swift if flying else 7.0) # boosted flight is the fastest way across town
  if civilian: speed=7 if boost else 4.4
  if boost and not flying and not civilian and stick.length()>.1:
   # Fast initial push, longer stride into top speed.
-  speed=lerpf(12,tuning.speed,smoothstep(4,13,horizontal.length()))
+  speed=lerpf(12,tuning.speed*swift,smoothstep(4,13,horizontal.length()))
  if guard: speed*=0.48
  if sneak and grounded and not boost:speed=minf(speed,3.6)
  if grounded or flying:fast_vault=false
@@ -411,7 +421,7 @@ func step(dt):
      wall_normal=wall.normal
      state="WallRun"
     elif (jump or (boost and into)) and is_on_wall() and assists.get("auto climb",true):
-     velocity.y=tuning.climb if boost else 5.5
+     velocity.y=tuning.climb*soaring if boost else 5.5
      if is_on_ceiling(): # under an awning or balcony: swing out past its edge, then climb its face and mantle onto it
       overhang=.35
       overhang_out=get_wall_normal()

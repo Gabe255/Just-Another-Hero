@@ -64,6 +64,8 @@ var moments=preload("res://moments.gd").new()
 var extras=preload("res://extras.gd").new()
 var weather=preload("res://weather.gd").new()
 var life=preload("res://life.gd").new()
+var gear=preload("res://gear.gd").new()
+var photo=preload("res://photo.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
@@ -213,6 +215,10 @@ func _ready():
  weather.setup(self)
  add_child(life)
  life.setup(self)
+ add_child(gear)
+ gear.setup(self)
+ hud.add_child(photo)
+ photo.setup(self)
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -287,7 +293,7 @@ const DIFFICULTY=["Story","Normal","Hard"]
 # Hits, parries, throws, takedowns and tricks all feed the same meter.
 func charge(amount):
  if super_meter>=100 or hero.act.has("super"):return
- super_meter=minf(100,super_meter+amount)
+ super_meter=minf(100,super_meter+amount*(1.4 if gear.has("battery") else 1.0))
  if super_meter<100:return
  sfx.play("success",1.5,-4)
  earpiece.say("super",1)
@@ -309,8 +315,9 @@ func try_super():
  if not foes().any(func(p):return p.distance_to(hero.position)<26):
   notify("Save it.   Nobody here is worth it")
   return
- super_meter=0
+ super_meter=33.0 if gear.has("over") else 0.0
  hero.unleash()
+ gear.team_up()
  sfx.play("charge")
  sfx.drop()
 
@@ -626,8 +633,63 @@ func start(origin,resume=false):
  save()
 
 # New games open with a playable civilian chapter; tests retain direct patrol entry.
+# ---------- who are you when the mask is off ----------
+const NAMES_FIRST=["Eli","Marcus","Dez","Andre","Jace","Malik","Nico","Remy","Quinn","Sam","Avery","Theo"]
+const NAMES_LAST=["Brooks","Reed","Carter","Cole","Holloway","Vance","Okoye","Lane","Mercer","Banks","Ellis","Hayes"]
+var typing=LineEdit.new()
+func called(whole=true):
+ var n=str(city.data.get("name",""))
+ if n=="":n="Eli Brooks"
+ return n if whole else n.get_slice(" ",0)
+
+func name_menu(after,pick=[]):
+ if pick.is_empty():
+  for i in 5:pick.append(NAMES_FIRST[randi()%NAMES_FIRST.size()]+" "+NAMES_LAST[randi()%NAMES_LAST.size()])
+  pick[0]="Eli Brooks"
+ if page!="phone" and page!="city":skin="pause"
+ dialog("YOUR NAME",["Who you are with the mask off. You can change it later in your hero file."],pick+["More names","Type my own"],func(i,a):
+  if a=="More names":
+   var fresh=[]
+   while fresh.size()<5:
+    var n=NAMES_FIRST[randi()%NAMES_FIRST.size()]+" "+NAMES_LAST[randi()%NAMES_LAST.size()]
+    if n not in fresh:fresh.append(n)
+   name_menu(after,fresh)
+  elif a=="Type my own":type_name(after)
+  else:
+   city.data.name=a
+   save()
+   after.call())
+
+func type_name(after):
+ page="typing"
+ reading.hide()
+ for r in rows:r.text=""
+ sel_bar.hide()
+ if typing.get_parent()==null:
+  panel.add_child(typing)
+  typing.position=Vector2(36,120)
+  typing.size=Vector2(400,56)
+  typing.max_length=22
+  typing.placeholder_text="First and last name"
+  typing.add_theme_font_size_override("font_size",24)
+ typing.text=""
+ typing.show()
+ typing.grab_focus()
+ for c in typing.text_submitted.get_connections():typing.text_submitted.disconnect(c.callable)
+ typing.text_submitted.connect(func(t):
+  typing.hide()
+  if t.strip_edges()=="":
+   name_menu(after)
+   return
+  city.data.name=t.strip_edges()
+  save()
+  after.call())
+
 func intro(origin):
  if profile.error!="":profile.discard_broken()
+ if not testing and city.data.name=="":
+  name_menu(intro.bind(origin))
+  return
  if testing:
   start(origin)
   return
@@ -691,7 +753,7 @@ func menu(next):
    title.text="CITYWATCH"
    options=[] if incident.info.closed else ["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
-   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"My comics","Westbrook News","HeroLink","Story journal","Back to patrol"]
+   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Hero file","Westbrook News","HeroLink","Story journal","Back to patrol"]
   "city":
    options=dialog_opts
   "messages":
@@ -822,7 +884,7 @@ func choose():
    elif a.begins_with("Messages"):menu("messages")
    elif a.begins_with("Bag"):city.bag_menu()
    elif a=="Westbrook News":city.incident_archive()
-   elif a=="My comics":moments.open()
+   elif a=="Hero file":gear.menu()
    elif a=="HeroLink":city.hero_link()
    elif a=="Story journal":story.journal()
    else:menu("")
@@ -937,6 +999,12 @@ func _input(e):
  if page=="story_scene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):story.advance()
   return
+ if page=="photo":
+  photo.input(e)
+  return
+ if page=="typing":
+  if e.is_action_pressed("ui_cancel"):typing.text_submitted.emit("")
+  return
  if page=="cutscene":
   if e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or (e is InputEventMouseButton and e.device!=InputEvent.DEVICE_ID_EMULATION)):cutscene.press()
   return
@@ -1040,6 +1108,7 @@ func _physics_process(dt):
   return
  hero.carrying=block.carried!=null or city.events.hands_full()
  hero.hardness=[.5,1.0,1.6][int(profile.data.get("difficulty",1))]
+ gear.tick(dt)
  if Input.is_action_just_pressed("super"):try_super()
  if touch_buttons.has("super"):touch_buttons.super.visible=super_meter>=100 and not hero.civilian
  hero.step(dt)

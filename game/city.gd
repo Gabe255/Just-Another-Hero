@@ -17,7 +17,7 @@ var think=0.0
 var walk_light=false
 var jordan_hour=-1
 var hero_network=preload("res://hero_network.gd").new()
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0,"hero_relationships":{},"story":{},"nemesis":{},"grudges":0,"day_villain":0,"races":{},"comic_pages":[],"zones":{},"hideouts":[],"last_zone":"","fans":0}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0,"hero_relationships":{},"story":{},"nemesis":{},"grudges":0,"day_villain":0,"races":{},"comic_pages":[],"zones":{},"hideouts":[],"last_zone":"","fans":0,"powers":{},"look":{},"owned":[],"clothes":0,"disguised":0,"wear":{},"training":0,"gone":[],"name":""}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -507,6 +507,7 @@ func use():
     data.clock=8*60.0
    else:data.clock=fmod(data.clock+180,1440)
    hero.hp=100
+   game.gear.patch_up()
    game.save()
    game.notify("Slept. Day %d, checkpoint saved."%data.day if night else "Power nap. +3 hours, checkpoint saved.")
    jordan_hour=-1

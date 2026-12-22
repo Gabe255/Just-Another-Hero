@@ -319,6 +319,9 @@ func relationship_title(who):
  if int(r.get("talks",0))>0 or int(r.get("teamups",0))>0:return "Acquainted"
  return "Not met"
 
+# Someone who walked away from the team does not answer calls.
+func available(who):return who not in city.data.gone
+
 func nearby_contact():
  if not visible or city.inside.place!="" or city.hero.carrying:return ""
  var nearest=""

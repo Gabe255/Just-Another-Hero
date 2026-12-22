@@ -8,10 +8,10 @@ var active:=false
 var eye:=Vector3.ZERO
 var count:=0
 var mode:="off"
-const BLUE=Color(.06,.37,1,.88)
-const CYAN=Color(.14,.91,1,.93)
+static var BLUE=Color(.06,.37,1,.88)
+static var CYAN=Color(.14,.91,1,.93)
 const WHITE=Color(.91,1,1)
-const FADE=Color(.01,.23,1,0)
+static var FADE=Color(.01,.23,1,0)
 
 func _ready():
  top_level=true

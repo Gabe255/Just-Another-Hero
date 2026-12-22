@@ -23,6 +23,7 @@ var axes := {}
 var rotations := {}
 var layers := {}
 var stride := 0.0
+var mounted := func():pass # the hero's colors go back on whenever the body changes
 
 func equip(which: int):
  if which == outfit: return
@@ -94,6 +95,7 @@ func _mount(next_model: Node3D, which: int):
     if (clip=="Wings" and bone.begins_with("Wing")) or (clip=="Unseal" and bone in ["Helmet","Hair"]):
      layers[clip].append([track,ids[bone]])
  reset_pose()
+ mounted.call()
 
 func reset_pose():
  phase = 0

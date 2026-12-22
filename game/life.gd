@@ -262,11 +262,17 @@ func fan():
   if n.visible and n.traits in ["fan","chatty","brave"] and n.state in ["react","phone","wait","walk"] and n.position.distance_to(h.position)<2.3 and not n.has_meta("crossing"):return n
  return null
 
+func pitch_free():return stands==null and game.city.events.active=="" and not game.hero.civilian and game.hero.position.distance_to(PITCH)<7 and game.incident.info.closed
+
 func prompt():
+ if pitch_free():return "Train   /   best %d waves"%int(game.city.data.training)
  var n=fan()
  return "Selfie with "+n.id if n else ""
 
 func use():
+ if pitch_free():
+  game.city.events.open("training")
+  return
  var n=fan()
  if n==null:return
  var h=game.hero

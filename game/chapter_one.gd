@@ -91,7 +91,7 @@ func use():
    spawn_campus()
   2:
    var line="Your physics lab notes are ready. Meet me after class." if origin==0 else "Your engineering project needs one last diagnostics review."
-   game.dialog("PROFESSOR",["Professor: Nice of you to join us.", "You: I was conducting a practical study of public transit delays.",line],["Check assignment"],func(_i,_a):
+   game.dialog("PROFESSOR",["Professor: Nice of you to join us, %s."%game.called(), "You: I was conducting a practical study of public transit delays.",line],["Check assignment"],func(_i,_a):
     stage=3
     game.menu(""))
   3:
