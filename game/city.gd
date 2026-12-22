@@ -13,11 +13,12 @@ var prompt=""
 var action=""
 var target_npc
 var fridge_time=-999.0
+var snack=-999.0
 var think=0.0
 var walk_light=false
 var jordan_hour=-1
 var hero_network=preload("res://hero_network.gd").new()
-const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0,"hero_relationships":{},"story":{},"nemesis":{},"grudges":0,"day_villain":0,"races":{},"comic_pages":[],"zones":{},"hideouts":[],"last_zone":"","fans":0,"powers":{},"look":{},"owned":[],"clothes":0,"disguised":0,"wear":{},"training":0,"gone":[],"name":"","learned":{},"grades":{}}
+const DEFAULTS={"money":60,"items":{},"suspicion":0.0,"clock":1050.0,"day":1,"heard":[],"met":{},"visits":{},"covered":0,"last":"","bond":0,"done":{},"saved_corner":false,"event_history":[],"residents":{},"hero_met":{},"hero_network":{},"villains_beaten":0,"hero_relationships":{},"story":{},"nemesis":{},"grudges":0,"day_villain":0,"races":{},"comic_pages":[],"zones":{},"hideouts":[],"last_zone":"","fans":0,"powers":{},"look":{},"owned":[],"clothes":0,"disguised":0,"wear":{},"training":0,"gone":[],"name":"","learned":{},"grades":{},"derby":0,"plush":0,"pulse":0}
 const BENCHES=[-19.0,10.0,29.0]
 const DOORS=[[-1,0],[-1,1],[-1,2],[-1,3],[-1,4],[-1,6],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6]]
 const NAMES=["Maya","Dev","Luis","Grace","Omar","Ines","Kofi","Hana","Pete","Zoe","Sam","Ruth","Malik","June","Arlo","Nadia","Ben","Yara"]
@@ -60,8 +61,10 @@ const DISTRICT_LINES={
  "UNIVERSITY DISTRICT":["I'm heading toward the quad.","The library gets busy around exam season."]
 }
 const ITEMS={"cola":["Nova Cola",3,15],"sandwich":["Turkey sandwich",6,30],"flowers":["Sunflowers",12,0],"comic":["Volt Runners #12",5,0],
- "fog":["Harbor Fog",5,35],"latte":["Oat latte",4,20],"croissant":["Croissant",3,15],"noodles":["Instant noodles",2,10],"batteries":["Batteries",4,0]}
-const MENUS={"market":["cola","sandwich","flowers","comic"],"coffee":["fog","latte","croissant"],"corner":["noodles","batteries","cola"]}
+ "fog":["Harbor Fog",5,35],"latte":["Oat latte",4,20],"croissant":["Croissant",3,15],"noodles":["Instant noodles",2,10],"batteries":["Batteries",4,0],
+ "patch":["First aid kit",9,60],"tea":["Ginger tea",3,20],"drops":["Throat drops",2,5],"novel":["Used detective novel",6,0]}
+const MENUS={"market":["cola","sandwich","flowers","comic"],"coffee":["fog","latte","croissant"],"corner":["noodles","batteries","cola"],
+ "pharmacy":["patch","tea","drops"],"books":["novel","comic","tea"]}
 
 func setup(g):
  game=g
@@ -69,6 +72,7 @@ func setup(g):
  hero=g.hero
  add_child(inside)
  inside.block=block
+ inside.game=g
  add_child(events)
  events.setup(self)
  add_child(hero_network)
@@ -514,6 +518,35 @@ func use():
   "tv":game.dialog("WESTBROOK NEWS",news(),["Keep watching","Turn it off"],func(i,_a):
    if i==0:use()
    else:game.menu(""))
+  "derby":game.derby.open()
+  "claw":
+   if data.money<2:game.notify("Two dollars. You do not have two dollars.")
+   else:
+    data.money-=2
+    game.sfx.play("charge",1.2)
+    if randf()<.3:
+     data.plush+=1
+     game.sfx.play("success")
+     game.notify("It HELD! Plush #%d. That one goes on the shelf at home."%data.plush)
+    else:game.notify(["It had it. It HAD it.","The claw closes like it's tired.","So close that a kid behind you says \"ohhh\"."][randi()%3])
+  "sample":
+   if data.clock-snack<60 and data.clock>=snack:game.notify("Rosa is watching. One per person.")
+   else:
+    snack=data.clock
+    hero.hp=mini(100,hero.hp+8)
+    game.notify(["An orange slice. +8 HP. Best part of the day.","A cube of cheese on a toothpick. +8 HP."][randi()%2])
+  "cat":
+   game.sfx.play("land",1.9,-10)
+   game.notify(["It lets you. High honor.","Purring. Very loud. Slightly judgmental.","It rolls over. This is a trap.","The cat opens one eye. You may continue."][randi()%4])
+  "pulse":
+   data.pulse+=1
+   game.dialog("PULSE CHECK",[["The needle goes all the way around. Twice.","The screen prints a tiny lightning bolt and shuts off."][hero.origin^1] if data.pulse%2 else "\"SEE A DOCTOR,\" it says. Then: \"OR AN ELECTRICIAN.\"","Nia: That machine's been broken since you walked in. Weird, right?"],["Yeah. Weird."],func(_i,_a):game.menu(""))
+  "comics":game.campaign.journal()
+  "sergeant":sergeant_menu()
+  "board":game.story.journal() if game.story.stage()>0 else game.dialog("CASE BOARD",["Red string everywhere. Half of it leads to a photo of a goose.","Sir Duck-a-lot has an alibi."],["Step back"],func(_i,_a):game.menu(""))
+  "cell":
+   game.dialog("THE CELL",[["\"I'm innocent. The bag was full when I found it.\"","\"You hit really hard, for somebody nobody's heard of.\"","\"Tell the Dockyard Kings I said nothing. Or tell them hi.\""][data.day%3]],["Walk away"],func(_i,_a):game.menu(""))
+  "trophies":shelf_menu()
   "fridge":
    if data.clock-fridge_time<60 and data.clock>=fridge_time:
     game.notify("You just ate. The fridge judges you.")
@@ -533,15 +566,44 @@ func street(show):
  events.visible=show
  hero_network.visible=show
 
+func sergeant_menu():
+ var camps=game.life.CAMP.CAMPS.filter(func(c):return c.crew not in data.hideouts)
+ var line="Park: %d villains in a van because of you. I still have to fill out the forms."%data.villains_beaten if not hero.civilian else "Park: You here to report something, or is it the air conditioning again?"
+ game.dialog("SGT. PARK   /   4TH PRECINCT",[line,"%d crew hideouts still open."%camps.size()],["Any leads?","Who's most wanted?","Bye"],func(i,_a):
+  if i==0:
+   if camps.is_empty():game.dialog("SGT. PARK",["Park: Every crew in the city is gone. I went home at five yesterday. FIVE."],["Nice"],func(_j,_b):game.menu(""))
+   else:
+    var c=camps[0]
+    var where=block.districts.zone(c.at).capitalize()
+    game.dialog("SGT. PARK",["Park: %s. They're holed up in %s. We can't get a warrant."%[c.crew,where],"Park: You don't need a warrant. I didn't say that."],["Didn't hear it"],func(_j,_b):
+     game.menu("")
+     game.notify("Lead: %s, %s"%[c.crew,where]))
+  elif i==1:
+   var names=events.VILLAINS.filter(func(v):return v in data.learned)
+   game.dialog("MOST WANTED",["Park: %s. They remember your moves now. So change them."%", ".join(names) if not names.is_empty() else "Park: Somebody stole forty street signs. That's what I've got. Forty.","Park: And whoever is running that theater."] if game.campaign.finished()<8 else ["Park: The Director's in the cell upstate. Asks for a spotlight every night."],["Thanks"],func(_j,_b):game.menu(""))
+  else:game.menu(""))
+
+func shelf_menu():
+ var lines=[]
+ var n=game.campaign.finished()
+ lines.append("Issues on the wall: %d of 8.   Crew flags: %d.   Race medals: %d."%[mini(n,8),data.hideouts.size(),data.races.size()])
+ lines.append(["Empty shelf. Jordan already labeled the spots.","It's starting to look like somebody lives here who does things.","Jordan dusts it when you're out. You've never brought it up."][clampi(int(n/3),0,2)])
+ game.dialog("THE SHELF",lines,["Comic pages","Leave it"],func(i,_a):
+  if i==0:game.moments.shelf()
+  else:game.menu(""))
+
 func shop_menu():
  var place=inside.place
- var staff={"market":"ROSA   /   PARKSIDE MARKET","coffee":"THEO   /   HARBOR COFFEE","corner":"MR. OKAFOR   /   SUNRISE"}[place]
+ var staff={"market":"ROSA   /   PARKSIDE MARKET","coffee":"THEO   /   HARBOR COFFEE","corner":"MR. OKAFOR   /   SUNRISE","pharmacy":"NIA   /   LOOP ST PHARMACY","books":"INES   /   NIGHT OWL BOOKS"}[place]
  var visits=int(data.visits.get(place,0))
  var greeting={"market":["Find everything okay?","Back again? I'll start a tab.","My favorite regular. Don't tell the others."],
   "coffee":["What can I get you?","Hey, the usual Harbor Fog?","Your usual's already brewing."],
-  "corner":["Welcome to Sunrise.","Good to see you, friend.","For you, the good noodles."]}[place][mini(2,visits/3)]
+  "corner":["Welcome to Sunrise.","Good to see you, friend.","For you, the good noodles."],
+  "pharmacy":["Another 'fell down the stairs'?","You have a LOT of stairs, huh.","I put a kit aside for you. Don't tell me why."],
+  "books":["Everything on the left is sad. Everything on the right is sadder.","You read that in ONE night?","The cat asked about you. In her way."]}[place][mini(2,visits/3)]
  if not hero.civilian:
-  greeting={"market":"Uh... we don't get many superheroes. Bags are five cents.","coffee":"A hero! Hero-friendly seating's by the window.","corner":"Hero! You saved my store!" if data.get("saved_corner",false) else "A hero in my store? Please don't break anything."}[place]
+  greeting={"market":"Uh... we don't get many superheroes. Bags are five cents.","coffee":"A hero! Hero-friendly seating's by the window.","corner":"Hero! You saved my store!" if data.get("saved_corner",false) else "A hero in my store? Please don't break anything.",
+   "pharmacy":"You're bleeding on my clean floor. Sit. Tea first.","books":"Capes get caught in the ladder. Walk slowly."}[place]
   if visits>=3 and randf()<.5:
    greeting+="\nWeird... you sound just like one of my regulars."
    data.suspicion=minf(100.0,data.suspicion+4)
@@ -684,9 +746,8 @@ func jordan_menu(line=""):
    jordan_menu({"flowers":"Sunflowers? For me? ...Are you dying? Okay. They're going in the good jar.","comic":"Volt Runners #12! This is the one where Static betrays everybody. I love you. Platonically.","croissant":"Carbs. The way to my heart is literally through carbs.","latte":"Oat milk. You remembered. I'm not crying, it's the steam."}[id])
   elif a=="Play Rocket Derby":
    data.bond+=1
-   var won=randf()<.5
    data.clock+=30
-   jordan_menu("GOAL! I win! Dishes are yours, hero." if not won else "You... used super reflexes. That's cheating. Rematch tomorrow.")
+   game.derby.open(func():jordan_menu("%d?! That's a GLITCH. I want to see your hands."%int(game.derby.score) if game.derby.score>=4200 else "%d. I had 4200 with a cold. Dishes are yours, hero."%int(game.derby.score)))
   else:game.menu(""))
 
 func texts():

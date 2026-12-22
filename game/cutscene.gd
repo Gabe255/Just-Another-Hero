@@ -137,6 +137,7 @@ func next_shot():
  phone.hide()
  if s.has("enter"):s.enter.call()
  if s.has("hour"):game.block.daylight(s.hour*60.0)
+ if game.city.inside.place!="":game.city.inside.light()
  cam.make_current()
  if s.has("panels"):
   var shapes=[]

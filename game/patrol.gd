@@ -68,6 +68,7 @@ var gear=preload("res://gear.gd").new()
 var photo=preload("res://photo.gd").new()
 var grade=preload("res://grade.gd").new()
 var wardrobe=preload("res://wardrobe.gd").new()
+var derby=preload("res://derby.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
@@ -215,6 +216,8 @@ func _ready():
  photo.setup(self)
  hud.add_child(wardrobe)
  wardrobe.setup(self)
+ hud.add_child(derby)
+ derby.setup(self)
  hud.add_child(grade)
  grade.setup(self)
  hud.add_child(panel)
@@ -1009,6 +1012,9 @@ func _input(e):
   return
  if page=="photo":
   photo.input(e)
+  return
+ if page=="derby":
+  derby.input(e)
   return
  if page=="typing":
   if e.is_action_pressed("ui_cancel"):typing.text_submitted.emit("")

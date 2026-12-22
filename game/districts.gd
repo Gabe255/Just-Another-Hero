@@ -820,15 +820,53 @@ func harbor():
  for k in 20:detail(121+k,.06,-30,.04,.02,4,"6b4a32")
  for k in 30:
   var z=-34+k*2.4
-  if absf(z)<4:continue
+  if absf(z)<7.4:continue
   detail(46.6,1.1,z,.08,2.2,.08,"8d939e")
- detail(46.6,2.2,-19,.05,.05,30,"8d939e")
- detail(46.6,2.2,19,.05,.05,30,"8d939e")
- detail(46.6,1.1,-19,.02,2,30,"b9c0cc")
- detail(46.6,1.1,19,.02,2,30,"b9c0cc")
- words(Vector3(46.5,2.9,-5),-PI/2,"PIER 7  •  AUTHORIZED PERSONNEL ONLY","f2b33d",.012)
+ for s in [-1,1]:
+  detail(46.6,2.2,s*20.7,.05,.05,26.6,"8d939e")
+  detail(46.6,1.1,s*20.7,.02,2,26.6,"b9c0cc")
+ precinct(Vector3(50,0,0))
+ words(Vector3(46.5,2.5,-19),-PI/2,"PIER 7  •  AUTHORIZED PERSONNEL ONLY","f2b33d",.012)
  for p in [[88,-35,0.0],[76,12,0.0]]:
   for k in 4:detail(p[0],.12+k*.2,p[1]+k*.02,1.2,.14,1.2,"a07a50")
+
+# The 4th Precinct: a stone front with steps, blue lamps and a big gold star, facing the avenue.
+func precinct(p):
+ var x=p.x
+ for k in 3:solid(x-1.5-k*.45,.36-k*.13,0,.9,.14+.0*k,7.4+k*.9,"b9bec9")
+ solid(x-.55,.2,0,1.1,.42,7.4,"c9cdd6")
+ detail(x-.28,5.0,0,.56,10.0,12.6,"8f9bb4")
+ detail(x-.6,.55,0,.3,1.1,12.8,"5f6b88")
+ for y in [4.55,7.4,10.05]:detail(x-.66,y,0,.5,.34,12.9,"dfe3ea")
+ detail(x-.7,10.7,0,.4,1.0,5.6,"c9cdd6")
+ detail(x-.7,11.3,0,.5,.24,6.0,"dfe3ea")
+ for z in [-2.9,-1.55,1.55,2.9]:
+  detail(x-1.35,2.65,z,.44,4.0,.44,"e6e9ef","cyl")
+  detail(x-1.35,.7,z,.62,.24,.62,"c9cdd6")
+  detail(x-1.35,4.62,z,.62,.2,.62,"c9cdd6")
+ solid(x-1.0,4.95,0,1.5,.55,7.0,"dfe3ea")
+ detail(x-1.77,4.95,0,.06,.4,6.6,"26365a")
+ words(Vector3(x-1.82,4.95,0),-PI/2,"4TH PRECINCT","ffe9b0",.0085)
+ detail(x-.6,1.75,0,.1,2.7,2.5,"26365a")
+ for s in [-1,1]:
+  detail(x-.68,1.7,s*.56,.06,2.3,.9,"9fc6e2")
+  detail(x-.74,1.6,s*.14,.06,.7,.05,"f2b33d")
+  # Blue lamps on brackets.
+  detail(x-1.62,3.45,s*3.5,.1,.1,.5,"26365a")
+  g(x-1.62,3.1,s*3.5,.46,.56,.46,"4f8dff","sphere")
+  detail(x-1.62,3.45,s*3.5,.3,.12,.3,"26365a","cyl")
+  for z in [4.4,5.55]:
+   for y in [2.6,5.95,8.7]:
+    detail(x-.6,y,s*z,.12,1.7,.86,"dfe3ea")
+    detail(x-.67,y,s*z,.08,1.5,.7,"5e86b8" if y>3 else "ffc473")
+  for z in [.75,2.3]:
+   for y in [5.95+.35,8.7]:
+    detail(x-.6,y,s*z,.12,1.6,.96,"dfe3ea")
+    detail(x-.67,y,s*z,.08,1.4,.8,"ffc473" if (y>8)==(s>0) else "5e86b8")
+ # Gold shield above the door line.
+ g(x-.95,10.8,0,.12,1.1,1.5,"f2b33d")
+ g(x-.95,10.2,0,.12,.4,1.0,"f2b33d")
+ words(Vector3(x-1.03,10.72,0),-PI/2,"4","26365a",.018)
 
 func house(cx,cz,fx,fz):
  var along_x=fz!=0

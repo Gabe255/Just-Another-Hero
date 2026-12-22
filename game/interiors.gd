@@ -1,20 +1,52 @@
 extends Node3D
 ## Enterable interiors, built on demand far from the street and freed on exit.
-## Each place: street door, room size, furniture, staff/customers, interaction spots.
+## Furniture comes from Indoor.glb (blender/environment/indoor_kit.py); floors and walls are drawn by room.gdshader.
+## Walls vanish while the camera is behind them, so a room is always looked into and never blocked.
 const NPC=preload("res://npc.gd")
+const KIT=preload("res://assets/city/Indoor.glb")
+const ROOM=preload("res://assets/city/room.gdshader")
+const ENAMEL=preload("res://assets/city/enamel.gdshader")
+const BLOB=preload("res://assets/city/blob.gdshader")
+const POSTERS=preload("res://assets/city/posters.jpg")
 const ORIGIN=Vector3(0,0,400)
+const HIGH=3.5
 # id: [title, street door, outward x sign, room half size (x,z)]
 const PLACES={
  "market":["PARKSIDE MARKET",Vector3(12.5,0,0),1,Vector2(9,6.5)],
  "coffee":["HARBOR COFFEE",Vector3(-12.5,0,10),-1,Vector2(7.5,5.5)],
  "apartment":["WESTBROOK APARTMENTS  •  4B",Vector3(-12.5,0,20),-1,Vector2(9,7)],
  "corner":["SUNRISE CORNER STORE",Vector3(-12.5,0,0),-1,Vector2(6,4.5)],
+ "arcade":["PIXEL PALACE ARCADE",Vector3(12.5,0,-20),1,Vector2(8,6)],
+ "pharmacy":["LOOP ST PHARMACY",Vector3(12.5,0,-10),1,Vector2(6.5,5)],
+ "police":["4TH PRECINCT",Vector3(49.4,.42,0),1,Vector2(8,6.5)],
+ "books":["NIGHT OWL BOOKS",Vector3(-12.5,0,-10),-1,Vector2(7,5.5)],
 }
+# [floor style, floor, seams | wall style, wall, lower wall | trim, ceiling | day light, night light, lamp color]
+const LOOK={
+ "market":[2,"d9d2bd","9a9682",7,"a9d6c8","f4f1e6","2f8f5f","e6efe6","ece9ff","8d93c8","fff0d6"],
+ "coffee":[0,"a9693f","4a2a1c",5,"e7cfa4","24524c","24524c","d9c7a2","ffe6c8","8a78b0","ffc986"],
+ "apartment":[0,"c08a55","6b4226",5,"efd9b4","5f86a6","f4ead6","f1e6d0","fff0dc","7f86c4","ffd49a"],
+ "corner":[1,"efe6cc","d85a4c",8,"f4d98f","c9493f","f4ead6","f3ead2","fff0dc","8d86c0","fff0d0"],
+ "arcade":[4,"1c1740","0d0b22",5,"43307c","241a52","ef4fa0","1a1436","b9a8ff","9a8af2","c79aff"],
+ "pharmacy":[1,"f3f7f4","bfe0da",7,"d7efe9","ffffff","2ba7a5","f4f8f6","f2faff","8fa6cc","f2fbff"],
+ "police":[2,"c9ccd0","8d93a0",5,"c3d3de","2c3f63","26365a","e4e8ec","eef2ff","7f8cc8","eaf2ff"],
+ "books":[0,"8a5434","3d2418",5,"2f5a4c","5a3626","5a3626","d8c79f","ffe2bd","8a7ab8","ffc27a"],
+}
+static var lib={}
+static var paints={}
+var game
 var block
 var place=""
 var spots=[]
 var people=[]
 var cashier
+var walls=[] # [node, a point on the wall, inward normal]
+var glass=[] # surfaces that follow the time of day
+var lamps=[]
+var shade=[]
+var tall=[] # [node, where it stands inverted, its box]: anything big enough to hide the hero
+var mood
+var clock=0.0
 
 func door_point(id):
  var p=PLACES[id]
@@ -27,10 +59,16 @@ func open(id,hero):
  close()
  place=id
  position=ORIGIN
- var half=PLACES[id][3]
- room(half,id)
+ if lib.is_empty():
+  var pack=KIT.instantiate()
+  for n in pack.get_children():lib[str(n.name)]=n.mesh
+  pack.free()
+ mood=LOOK[id]
+ room(PLACES[id][3])
  call(id)
- dress(id,half)
+ shadows()
+ block.sun.shadow_enabled=false
+ light()
  hero.position=entry()
  hero.velocity=Vector3.ZERO
  hero.pivot.rotation=Vector3(-.3,0,0)
@@ -42,8 +80,9 @@ func open(id,hero):
 
 func close():
  for c in get_children():c.queue_free()
- spots.clear()
- people.clear()
+ for list in [spots,people,walls,glass,lamps,shade,tall]:list.clear()
+ if place!="":
+  block.sun.shadow_enabled=not preload("res://patrol.gd").lite()
  cashier=null
  place=""
 
@@ -61,69 +100,139 @@ func leave(hero):
 func PLACES_side(door):
  return sign(door.x)
 
-func b(p,size,color,solid=false):
- return block.box(self,p,size,color,solid)
+# ---------- building blocks ----------
+func paint(tint):
+ if not paints.has(tint):
+  var m=ShaderMaterial.new()
+  m.shader=ENAMEL
+  m.set_shader_parameter("paint",Color(tint))
+  m.set_shader_parameter("night",.42) # screens and lamps glow indoors at any hour
+  paints[tint]=m
+ return paints[tint]
 
-func cyl(p,r,h,color,top=-1.0):
+# Collision only the hero feels, so shelves and walls never shove the camera.
+func solid(parent,p,size):
+ var body=StaticBody3D.new()
+ body.collision_layer=2
+ body.collision_mask=0
+ parent.add_child(body)
+ body.position=p
+ var shape=CollisionShape3D.new()
+ shape.shape=BoxShape3D.new()
+ shape.shape.size=size
+ body.add_child(shape)
+
+func put(id,x,z,yaw=0.0,tint="ffffff",y=0.0,parent=self,blocks=true,by=1.0):
  var n=MeshInstance3D.new()
- n.mesh=CylinderMesh.new()
- n.mesh.top_radius=r if top<0 else top
- n.mesh.bottom_radius=r
- n.mesh.height=h
- n.mesh.radial_segments=14
- n.material_override=StandardMaterial3D.new()
- n.material_override.albedo_color=Color(color)
- add_child(n)
+ n.mesh=lib[id]
+ n.material_override=paint(tint)
+ n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ parent.add_child(n)
+ n.position=Vector3(x,y,z)
+ n.rotation.y=yaw
+ n.scale=Vector3.ONE*by
+ var bb=n.mesh.get_aabb()
+ if bb.size.y*by>1.15 and y<1.2 and parent==self:
+  var back=null # standing against a wall: goes away together with it
+  for w in walls:if (n.position-w[1]).dot(w[2])<.75:back=w
+  tall.append([n,n.transform.affine_inverse(),bb.grow(.12),back])
+ if y<.3:
+  shade.append(Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3(bb.size.x*1.22+.16,1,bb.size.z*1.22+.16)*by),n.position+Basis(Vector3.UP,yaw)*Vector3(bb.get_center().x,0,bb.get_center().z)*by))
+  if blocks:solid(n,bb.get_center(),bb.size)
+ return n
+
+func box(p,size,color,glow=false,parent=self):
+ var n=MeshInstance3D.new()
+ n.mesh=BoxMesh.new()
+ n.mesh.size=size
+ n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var m=StandardMaterial3D.new()
+ m.albedo_color=Color(color)
+ m.roughness=1
+ if glow:m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ n.material_override=m
+ parent.add_child(n)
  n.position=p
  return n
 
-func glow(p,size,color,energy=1.4):
- var n=b(p,size,color)
- n.material_override.emission_enabled=true
- n.material_override.emission=Color(color)
- n.material_override.emission_energy_multiplier=energy
+func surface(parent,p,turn,size,style,a,b_color="000000"):
+ var n=MeshInstance3D.new()
+ n.mesh=QuadMesh.new()
+ n.mesh.size=size
  n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var m=ShaderMaterial.new()
+ m.shader=ROOM
+ m.set_shader_parameter("style",style)
+ m.set_shader_parameter("size",size)
+ m.set_shader_parameter("a",Color(a))
+ m.set_shader_parameter("b",Color(b_color))
+ n.material_override=m
+ parent.add_child(n)
+ n.position=p
+ n.rotation=turn
  return n
 
-func lamp(p,color="ffe2b8",energy=1.6,reach=8.0):
+func rug(x,z,w,d,a,b_color,style=12,yaw=0.0):
+ var n=surface(self,Vector3(x,.014,z),Vector3(-PI/2,yaw,0),Vector2(w,d),style,a,b_color)
+ n.material_override.render_priority=-1
+ return n
+
+func poster(wall,k,x,y=1.95,by=.0042,frame="0d0f1a"):
+ var cells=2 if k==12 else 1
+ var size=Vector2(220*cells,300)*by
+ box(Vector3(x,y,.02),Vector3(size.x+.08,size.y+.08,.04),frame,false,wall)
+ var n=MeshInstance3D.new()
+ n.mesh=QuadMesh.new()
+ n.mesh.size=size
+ var m=StandardMaterial3D.new()
+ m.albedo_texture=POSTERS
+ m.roughness=1
+ m.uv1_scale=Vector3(cells/7.0,.5,1)
+ m.uv1_offset=Vector3((k%7)/7.0,floorf(k/7)*.5,0)
+ n.material_override=m
+ wall.add_child(n)
+ n.position=Vector3(x,y,.045)
+
+func picture(wall,texture,x,y,w):
+ var size=Vector2(w,w*texture.get_height()/float(texture.get_width()))
+ box(Vector3(x,y,.02),Vector3(size.x+.07,size.y+.07,.04),"fbf4e2",false,wall)
+ var n=MeshInstance3D.new()
+ n.mesh=QuadMesh.new()
+ n.mesh.size=size
+ n.material_override=StandardMaterial3D.new()
+ n.material_override.albedo_texture=texture
+ n.material_override.roughness=1
+ wall.add_child(n)
+ n.position=Vector3(x,y,.045)
+
+func lamp(p,energy=1.0,reach=8.0,id="Pendant",tint="24524c"):
+ if id!="":put(id,p.x,p.z,0.0,tint,p.y,self,false)
  var l=OmniLight3D.new()
  add_child(l)
- l.position=p
- l.light_color=Color(color)
- l.light_energy=energy*.8
- l.shadow_enabled=false
+ l.position=p-Vector3.UP*.95
+ l.light_color=Color(mood[10])
  l.omni_range=reach
- cyl(p+Vector3(0,.22,0),.22,.18,"2a2f45",.05)
- glow(p+Vector3(0,.1,0),Vector3(.3,.05,.3),color,2.0)
-
-func text(p,yaw,words,color="ffffff",px=.006,size=48):
- var l=Label3D.new()
- add_child(l)
- l.position=p
- l.rotation.y=yaw
- l.text=words
- l.modulate=Color(color)
- l.pixel_size=px
- l.font_size=size
- l.outline_size=10
- l.outline_modulate=Color("101632")
+ l.omni_attenuation=.8
+ l.shadow_enabled=false
+ lamps.append([l,energy])
  return l
 
-func poster(p,yaw,words,paper,ink="101632"):
- var w=Vector3(.04,1.1,.8) if absf(sin(yaw))>.5 else Vector3(.8,1.1,.04)
- b(p,w,paper)
- var l=text(p+Vector3(sin(yaw),0,cos(yaw))*.03,yaw,words,ink,.0042,40)
- l.outline_size=0
- l.width=150
- l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+# A wall frame: +X runs along the wall, +Z points into the room, origin at the foot of its middle.
+func wall_frame(p,yaw):
+ var n=Node3D.new()
+ add_child(n)
+ n.position=p
+ n.rotation.y=yaw
+ walls.append([n,p,Basis(Vector3.UP,yaw).z])
+ return n
 
 func spot(id,p,r,words):
  spots.append({"id":id,"p":ORIGIN+p,"r":r,"text":words})
 
-func person(seed_id,name_id,p,state,focus,look=-1):
+func person(seed_id,name_id,p,state,focus,look=-1,model=""):
  var n=NPC.new()
  add_child(n)
- n.setup(seed_id,name_id,look)
+ n.setup(seed_id,name_id,look,model)
  n.position=p
  n.state=state
  n.timer=1e9
@@ -132,444 +241,425 @@ func person(seed_id,name_id,p,state,focus,look=-1):
  people.append(n)
  return n
 
-func room(half,id):
- var floor_color={"market":"d9d4c4","coffee":"8a5a3c","apartment":"b8875a","corner":"cfc8b2"}[id]
- var wall={"market":"cfe0e6","coffee":"2f4a46","apartment":"d9c2a0","corner":"e8d29a"}[id]
- b(Vector3(0,-.25,0),Vector3(half.x*2+1,.5,half.y*2+1),floor_color,true)
- # Floor seams / planks.
- for i in range(int(-half.x),int(half.x)+1):
-  b(Vector3(i,.003,0),Vector3(.02,.006,half.y*2),Color(floor_color).darkened(.12).to_html())
+var north;var south;var east;var west
+func room(half):
+ var trim=mood[6]
+ # Ink all around the room, like the gutter of a page.
+ var gutter=box(Vector3.ZERO,Vector3(90,60,90),"0d0f1a",true)
+ gutter.material_override.cull_mode=BaseMaterial3D.CULL_FRONT
+ gutter.material_override.disable_fog=true
+ solid(self,Vector3(0,-.25,0),Vector3(half.x*2+4,.5,half.y*2+4))
+ var floor_quad=surface(self,Vector3.ZERO,Vector3(-PI/2,0,0),half*2,mood[0],mood[1],mood[2])
+ surface(self,Vector3(0,HIGH,0),Vector3(PI/2,0,0),half*2,10,mood[7])
+ north=wall_frame(Vector3(0,0,-half.y),0)
+ south=wall_frame(Vector3(0,0,half.y),PI)
+ east=wall_frame(Vector3(half.x,0,0),-PI/2)
+ west=wall_frame(Vector3(-half.x,0,0),PI/2)
+ for w in [[north,half.x*2],[south,half.x*2],[east,half.y*2],[west,half.y*2]]:
+  surface(w[0],Vector3(0,HIGH/2,0),Vector3.ZERO,Vector2(w[1],HIGH),mood[3],mood[4],mood[5])
+  box(Vector3(0,.07,.03),Vector3(w[1],.14,.06),trim,false,w[0])
+  box(Vector3(0,HIGH-.09,.05),Vector3(w[1],.18,.1),trim,false,w[0])
+  solid(w[0],Vector3(0,HIGH/2,-.25),Vector3(w[1]+1,HIGH,.5))
+ # Door in the middle, a window each side, and the street beyond them.
+ put("Door",0,.03,PI,trim,0,south,false)
+ glass.append(surface(south,Vector3(0,1.25,.02),Vector3.ZERO,Vector2(1.7,2.4),9,"ffffff"))
+ box(Vector3(0,.012,1.0),Vector3(1.7,.02,1.0),"3a3440",false,south)
+ var across=(half.x+1.1)/2
+ var wide=minf(2.6,half.x-2.0)
  for s in [-1,1]:
-  b(Vector3(s*(half.x+.15),1.75,0),Vector3(.3,3.5,half.y*2+.6),wall,true)
-  b(Vector3(s*(half.x-.02),.08,0),Vector3(.04,.16,half.y*2),"3a3226")
- b(Vector3(0,1.75,-half.y-.15),Vector3(half.x*2+.6,3.5,.3),wall,true)
- b(Vector3(0,.08,-half.y+.02),Vector3(half.x*2,.16,.04),"3a3226")
- # Front wall with the door and street windows.
- for s in [-1,1]:
-  b(Vector3(s*(half.x+1.1)/2,1.75,half.y+.15),Vector3(half.x-1.1,3.5,.3),wall,true)
-  glow(Vector3(s*(half.x+1.1)/2,1.7,half.y),Vector3(half.x-2.2,1.5,.05),"9fd8ff",.55)
- b(Vector3(0,3.1,half.y+.15),Vector3(2.2,.8,.3),wall,true)
- glow(Vector3(0,1.2,half.y+.05),Vector3(1.6,2.3,.05),"cfeaff",.35)
- text(Vector3(0,2.65,half.y-.02),PI,"EXIT","63ff9b",.006,40)
+  put("Window",s*across,.02,0,trim,1.62,south,false).scale=Vector3(wide/2.6,1,1)
+  var g=surface(south,Vector3(s*across,1.62,.025),Vector3.ZERO,Vector2(wide,1.7),9,"ffffff")
+  g.material_override.set_shader_parameter("seed",s*1.7+half.x)
+  glass.append(g)
+ floor_quad.material_override.set_shader_parameter("win",Vector2(across,wide))
+ glass.append(floor_quad)
  spot("exit",Vector3(0,0,half.y-.6),1.3,"Leave")
- # Ceiling: faces down so the camera above it can see in; collides only with the hero (layer 2).
- var top=MeshInstance3D.new()
- top.mesh=QuadMesh.new()
- top.mesh.size=Vector2(half.x*2,half.y*2)
- top.rotation.x=PI/2
- top.position.y=3.5
- top.material_override=StandardMaterial3D.new()
- top.material_override.albedo_color=Color(wall).lightened(.2)
- add_child(top)
- # The quad is one-sided, so a shadow-only slab keeps the sun out of the room.
- var roof=b(Vector3(0,3.75,0),Vector3(half.x*2+1,.3,half.y*2+1),"000000")
- roof.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
- var lid=StaticBody3D.new()
- lid.collision_layer=2
- lid.collision_mask=0
- add_child(lid)
- var shape=CollisionShape3D.new()
- shape.shape=BoxShape3D.new()
- shape.shape.size=Vector3(half.x*2,.4,half.y*2)
- shape.position.y=3.7
- lid.add_child(shape)
+ solid(self,Vector3(0,HIGH+.2,0),Vector3(half.x*2,.4,half.y*2))
 
-func shelf(x,z,length,yaw=0.0):
- var r=RandomNumberGenerator.new()
- r.seed=int(x*31+z*7)
- var along=Vector3(cos(yaw),0,-sin(yaw))
- b(Vector3(x,.9,z),Vector3(length,1.8,.7) if yaw==0 else Vector3(.7,1.8,length),"5e6a80",true)
- for level in 3:
-  var y=.35+level*.55
-  b(Vector3(x,y-.12,z),Vector3(length+.04,.04,.78) if yaw==0 else Vector3(.78,.04,length+.04),"c7ced8")
-  var t=-length/2+.15
-  while t<length/2-.15:
-   var w=r.randf_range(.14,.3)
-   var h=r.randf_range(.18,.38)
-   var c=["e0523f","f2b33d","3fa36b","3f6fd0","f2f0e6","a04fc0","ef7b45"][r.randi()%7]
-   for side in [-1,1]:
-    var off=Vector3(0,0,side*.22) if yaw==0 else Vector3(side*.22,0,0)
-    b(Vector3(x,y-.1+h/2,z)+along*(t+w/2)+off,Vector3(w*.9,h,.22) if yaw==0 else Vector3(.22,h,w*.9),c)
-   t+=w
+# An inside wall: two drawn faces and trimmed ends. Drops out when it stands between you and the camera.
+func partition(x1,z1,x2,z2):
+ var a=Vector3(x1,0,z1)
+ var b=Vector3(x2,0,z2)
+ var way=(b-a).normalized()
+ var length=a.distance_to(b)
+ var n=Node3D.new()
+ add_child(n)
+ n.position=(a+b)/2
+ n.rotation.y=atan2(-way.z,way.x)
+ for s in [-1,1]:
+  surface(n,Vector3(0,HIGH/2,s*.09),Vector3(0,0 if s>0 else PI,0),Vector2(length,HIGH),mood[3],mood[4],mood[5])
+  box(Vector3(s*length/2,1.75,0),Vector3(.08,3.5,.26),mood[6],false,n)
+ box(Vector3(0,.07,0),Vector3(length,.14,.24),mood[6],false,n)
+ solid(n,Vector3(0,HIGH/2,0),Vector3(length,HIGH,.2))
+ tall.append([n,n.transform.affine_inverse(),AABB(Vector3(-length/2,0,-.1),Vector3(length,HIGH,.2)).grow(.1),null])
+ return n
+
+func shadows():
+ var m=MultiMeshInstance3D.new()
+ m.multimesh=MultiMesh.new()
+ m.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+ m.multimesh.mesh=PlaneMesh.new()
+ m.multimesh.mesh.size=Vector2.ONE
+ m.multimesh.instance_count=shade.size()
+ for k in shade.size():m.multimesh.set_instance_transform(k,shade[k].translated(Vector3(0,.022+k*.00004,0)))
+ m.material_override=ShaderMaterial.new()
+ m.material_override.shader=BLOB
+ m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(m)
+
+func light():
+ var h=block.hour
+ var day=smoothstep(5.6,7.6,h)*(1.0-smoothstep(17.6,19.8,h))
+ for g in glass:g.material_override.set_shader_parameter("day",day)
+ for l in lamps:l[0].light_energy=l[1]*lerpf(2.1,1.05,day)
+ block.env.ambient_light_color=Color(mood[9]).lerp(Color(mood[8]),day)
+ block.env.ambient_light_energy=lerpf(.5,.66,day)
+ block.env.fog_density=0.0
+ block.sun.rotation=Vector3(-.95,.5,0)
+ block.sun.light_color=Color(mood[10]).lerp(Color("fff6e4"),day)
+ block.sun.light_energy=lerpf(.42,.78,day)
+
+# ---------- the places ----------
+func police():
+ put("SergeantDesk",0,-.6)
+ put("CaseBoard",-4.6,.04,0,"ffffff",0,north,false)
+ for k in 2:put("Files",-7.0+k*0+k*4.6,-6.05)
+ put("CopDesk",-5.6,-3.6)
+ put("CopDesk",-5.6,-1.2)
+ for z in [-4.4,-2.0]:put("DeskChair",-5.6,z,0,"2c3f63")
+ # Holding cell in the back corner.
+ put("CellBars",5.4,-2.6,0,"ffffff",0,self,true,1.0)
+ put("CellBars",3.85,-4.25,PI/2,"ffffff",0,self,true,1.0)
+ put("CellBars",7.0,-2.6)
+ put("Bench",6.0,-5.9)
+ for s in [-1,1]:put("FlagStand",s*2.35,-1.1,0,"d8434a" if s<0 else "3c6fd0")
+ for z in [1.6,4.0]:put("Bench",-7.5,z,PI/2)
+ for z in [1.6]:put("WaitChairs",7.3,z,-PI/2,"3c6fd0")
+ put("Vending",7.35,4.4,-PI/2,"3c6fd0")
+ put("PlantBig",-7.2,5.8,0,"f4b63a")
+ put("PlantBig",2.6,5.9,0,"f4b63a")
+ put("Bin",-2.3,5.9)
+ rug(0,2.6,3.0,4.2,"2c3f63","f4b63a")
+ for x in [-4,0,4]:for z in [-3,2.4]:put("Tube",x,z,PI/2,"ffffff",HIGH,self,false)
+ poster(west,10,-2.8)
+ poster(west,7,-.4)
+ poster(east,10,-1.6)
+ poster(east,4,-4.2)
+ box(Vector3(0,2.55,.05),Vector3(4.2,1.3,.08),"26365a",false,north)
+ for k in 5: # five stars over the desk
+  var star=box(Vector3(-1.5+k*.75,2.55,.11),Vector3(.3,.3,.05),"f4b63a",true,north)
+  star.rotation.z=PI/4
+ cashier=person(361,"Sgt. Park",Vector3(0,0,-1.6),"wait",Vector3(0,0,4),3)
+ person(362,"Officer",Vector3(-5.6,0,-4.35),"sit",Vector3(-5.6,0,0),3)
+ person(363,"Officer",Vector3(-3.2,0,-4.9),"wait",Vector3(-4.6,0,-7),3)
+ person(364,"Suspect",Vector3(6.1,0,-5.5),"sit",Vector3(6.0,0,0),-1,"res://assets/street_npcs/RobberTrack.glb")
+ person(365,"Neighbor",Vector3(7.25,0,1.6),"sit",Vector3(0,0,1.6))
+ for p in [Vector3(-4,3.3,-2.4),Vector3(4,3.3,-2.4),Vector3(0,3.3,3)]:lamp(p,1.0,9,"")
+ spot("sergeant",Vector3(0,0,.9),1.7,"Talk to Sgt. Park")
+ spot("board",Vector3(-4.6,0,-5.2),1.5,"Read the case board")
+ spot("cell",Vector3(6.0,0,-1.8),1.3,"Look in the cell")
 
 func market():
- var h=PLACES.market[3]
- for z in [-2.5,1.0]:
-  shelf(-3,z,6)
- shelf(3.5,-2.5,5)
- # Fridges along the back wall.
- for i in 6:
-  var x=-7.5+i*2.6
-  b(Vector3(x,1.15,-h.y+.45),Vector3(2.4,2.3,.8),"cfd6de",true)
-  glow(Vector3(x,1.2,-h.y+.86),Vector3(2.1,1.9,.04),"bfe8ff",.5)
-  for row in 4:
-   for k in 6:
-    b(Vector3(x-.85+k*.34,.5+row*.45,-h.y+.75),Vector3(.12,.3,.12),["e0523f","3fa36b","f2b33d","3f6fd0"][(k+row+i)%4])
- text(Vector3(0,2.85,-h.y+.06),0,"COLD DRINKS","3f6fd0",.008)
- # Produce stand with fruit.
- b(Vector3(5.5,.45,2.4),Vector3(3,.9,1.6),"8a5a3c",true)
- for i in 18:
-  var ball=MeshInstance3D.new()
-  ball.mesh=SphereMesh.new()
-  ball.mesh.radius=.13
-  ball.mesh.height=.26
-  ball.material_override=StandardMaterial3D.new()
-  ball.material_override.albedo_color=Color(["e0523f","f2b33d","8fc93a"][i/6])
-  add_child(ball)
-  ball.position=Vector3(4.3+(i%6)*.45,1.0,1.95+(i/6)*.42)
- text(Vector3(5.5,1.45,3.25),PI,"FRESH • LOCAL","2f7a3a",.005)
- # Checkout by the door.
- b(Vector3(-5.5,.55,4.2),Vector3(3.2,1.1,1.1),"3a5a8c",true)
- b(Vector3(-5.5,1.12,4.2),Vector3(3.3,.06,1.2),"d9dde2")
- b(Vector3(-6.3,1.35,4.2),Vector3(.5,.4,.4),"22273a")
- glow(Vector3(-6.3,1.45,4.41),Vector3(.36,.2,.02),"63ff9b",1.2)
- b(Vector3(-4.6,1.25,4.2),Vector3(.8,.2,.6),"f2b33d")
- cashier=person(301,"Rosa",Vector3(-5.5,0,3.2),"wait",Vector3(-5.5,0,6))
- person(302,"Shopper",Vector3(-.8,0,-.7),"wait",Vector3(-3,0,-.7))
- person(303,"Shopper",Vector3(3.5,0,-1.3),"phone",Vector3(3.5,0,-2.5))
- poster(Vector3(h.x-.01,1.9,-2),-PI/2,"NOVA COLA\n2 FOR $3","f2b33d")
- poster(Vector3(-h.x+.01,1.9,-2),PI/2,"PARKSIDE\nFRESH DEALS","8fc93a")
- text(Vector3(0,3.1,h.y-.2),PI,"PARKSIDE MARKET","ffffff",.009)
- for p in [Vector3(-4,3.3,-2),Vector3(3,3.3,-2),Vector3(-4,3.3,3),Vector3(3,3.3,3)]:lamp(p,"fff1dc",1.1,9)
- spot("shop",Vector3(-5.5,0,5.6),1.6,"Shop   /   Check out with Rosa")
+ for k in 8:put("Cooler",-5.4+k*1.34,-6.05)
+ for z in [-3.6,-.9]:
+  for k in 4:
+   put(["GondolaSnacks","GondolaHouse"][int(z>-2)],-6.5+k*1.25,z)
+   put(["GondolaPantry","GondolaSnacks"][int(z>-2)],2.0+k*1.25,z)
+ put("Produce",4.0,2.2)
+ put("Produce",6.7,2.2)
+ put("Checkout",-5.4,3.4,0,"2f8f5f")
+ put("Freezer",8.4,-3.2,-PI/2)
+ for k in 3:put("Cart",7.9-k*.42,5.6,PI/2)
+ put("Baskets",2.0,5.7)
+ put("ComicSpinner",-2.7,5.0)
+ put("PlantBig",-8.3,5.7,0,"e8a13a")
+ put("Vending",-8.45,-.9,PI/2,"3c6fd0")
+ put("Bin",-7.6,5.9)
+ for x in [-4.5,0,4.5]:for z in [-3.8,-.4,3.0]:put("Tube",x,z,PI/2,"ffffff",HIGH,self,false)
+ put("AirCon",-6.5,.2,0,"ffffff",3.05,west,false)
+ poster(east,5,-2.2)
+ poster(west,7,3.4)
+ poster(west,3,2.2,1.85,.0032)
+ box(Vector3(0,2.86,.05),Vector3(11,.34,.06),mood[6],false,north) # green band with fruit-colored tiles
+ for k in 22:box(Vector3(-5.25+k*.5,2.86,.09),Vector3(.2,.2,.03),["e8434a","ffd23c","ee7b3c","f4f1e6"][k%4],false,north)
+ cashier=person(301,"Rosa",Vector3(-5.4,0,2.5),"wait",Vector3(-5.4,0,6))
+ person(302,"Shopper",Vector3(-1.4,0,-2.3),"wait",Vector3(-3,0,-3.6))
+ person(303,"Shopper",Vector3(3.4,0,.3),"phone",Vector3(3.5,0,-1))
+ person(304,"Shopper",Vector3(6.6,0,3.7),"wait",Vector3(6.7,0,2.2))
+ for p in [Vector3(-4,3.3,-1.5),Vector3(4,3.3,-1.5),Vector3(0,3.3,3.6)]:lamp(p,1.0,9,"")
+ spot("shop",Vector3(-5.4,0,4.8),1.7,"Shop   /   Check out with Rosa")
+ spot("sample",Vector3(4.0,0,3.6),1.2,"Try a free sample")
 
 func coffee():
- var h=PLACES.coffee[3]
- b(Vector3(0,.55,-3.4),Vector3(7,1.1,1.1),"b06a3c",true)
- b(Vector3(0,1.12,-3.4),Vector3(7.1,.06,1.2),"efe6d6")
- b(Vector3(-2.2,1.5,-3.6),Vector3(1.2,.7,.6),"aeb8c2")
- cyl(Vector3(-2.5,1.95,-3.6),.08,.25,"2a2f45")
- glow(Vector3(1.4,1.42,-3.1),Vector3(1.8,.5,.5),"ffe9c4",.5)
- for i in 5:cyl(Vector3(.7+i*.33,1.3,-3.1),.1,.1,["d98c4a","f2d38a","a0522d"][i%3])
- b(Vector3(0,2.3,-h.y+.08),Vector3(4.6,1.5,.06),"1a1f22")
- text(Vector3(0,2.6,-h.y+.13),0,"HARBOR COFFEE","f2d38a",.007)
- text(Vector3(0,2.05,-h.y+.13),0,"DRIP 2   LATTE 4   HARBOR FOG 5   CROISSANT 3","efe6d6",.004)
- for t in [Vector3(-4.5,0,1),Vector3(-1.5,0,1.6),Vector3(2,0,1),Vector3(4.8,0,2.6)]:
-  cyl(t+Vector3(0,.74,0),.55,.06,"efe6d6")
-  cyl(t+Vector3(0,.37,0),.06,.74,"2a2f45")
-  for s in [-1,1]:
-   b(t+Vector3(s*.9,.45,0),Vector3(.45,.06,.45),"6b4430",true)
-   b(t+Vector3(s*1.12,.8,0),Vector3(.06,.7,.45),"6b4430")
- person(311,"Theo",Vector3(0,0,-4.2),"wait",Vector3(0,0,0))
- person(312,"Regular",Vector3(-5.4,0,1),"sit",Vector3(-4.5,0,1))
- person(313,"Regular",Vector3(2.9,0,1),"sit",Vector3(2,0,1))
- person(314,"Regular",Vector3(3.9,0,2.6),"phone",Vector3(4.8,0,2.6))
- for p in [Vector3(-h.x+.5,0,-h.y+.5),Vector3(h.x-.5,0,-h.y+.5)]:
-  cyl(p+Vector3(0,.3,0),.3,.6,"c46a3c",.36)
-  var leaf=MeshInstance3D.new()
-  leaf.mesh=SphereMesh.new()
-  leaf.mesh.radius=.5
-  leaf.mesh.height=1.1
-  leaf.material_override=StandardMaterial3D.new()
-  leaf.material_override.albedo_color=Color("3f8f4f")
-  add_child(leaf)
-  leaf.position=p+Vector3(0,1.1,0)
- poster(Vector3(-h.x+.01,1.8,0),PI/2,"OPEN MIC\nTHURSDAYS","efe6d6")
- poster(Vector3(h.x-.01,1.8,-1),-PI/2,"LOST CAT\nBEANS","f2d38a")
- for p in [Vector3(-3,3.1,1),Vector3(0,3.1,-2),Vector3(3,3.1,1.5)]:lamp(p,"ffcf8a",1.3,7.5)
- spot("order",Vector3(0,0,-2.2),1.6,"Order   /   Talk to Theo")
- spot("sit",Vector3(-1.5,0,2.5),1.2,"Sit and listen")
+ rug(0,-1.6,5,1.5,"7a2f3a","e9c48a")
+ put("CafeBar",0,-3.1)
+ put("Espresso",-1.55,-3.2,0,"ffffff",1.165)
+ for s in [-1,1]:put("BackBar",s*2.9,.16,0,"ffffff",1.55,north,false)
+ poster(north,12,0,2.2,.0040,"5a3626")
+ for t in [[-4.7,.2,0],[-2.0,1.5,1],[1.7,.6,2],[4.6,1.7,3]]:
+  put("CafeTable",t[0],t[1])
+  for s in [-1,1]:put("CafeChair",t[0]+s*.82,t[1],-s*PI/2,["d8434a","2ba7a5","f4b63a","8a5bc8"][t[2]])
+ for s in [-1,1]: # window bar
+  box(Vector3(s*4.3,1.05,4.98),Vector3(4.6,.07,.5),"b9794a")
+  for k in 4:put("Stool",s*4.3-1.65+k*1.1,4.45,0,"d8434a" if s>0 else "24524c")
+ put("Armchair",-6.4,-3.9,PI/4,"b8513a")
+ put("Armchair",-6.5,-1.9,PI/2+.2,"2f6d64")
+ put("PlantSmall",-6.9,-2.9,0,"f4b63a",.0)
+ put("Bookcase",-7.25,2.6,PI/2)
+ put("FloorLamp",-7.0,-4.9)
+ rug(5.9,-3.9,2.6,2.2,"2b2348","d8434a") # the open mic corner
+ put("Stool",5.7,-3.8,0,"2a2f45")
+ put("Guitar",6.8,-4.6,-.5,"e0a23a")
+ box(Vector3(5.35,.62,-3.2),Vector3(.03,1.24,.03),"0d0f1a")
+ box(Vector3(5.35,1.28,-3.24),Vector3(.07,.07,.16),"aeb9c8")
+ put("PlantBig",7.0,-.9,0,"d8434a")
+ put("PlantBig",3.4,-4.9,0,"2ba7a5")
+ put("Bin",2.75,-2.2)
+ poster(west,2,.4)
+ poster(west,3,-1.0,1.8,.0032)
+ poster(east,1,-3.4)
+ poster(east,6,-2.2,1.95,.0036)
+ for k in 9:box(Vector3(4.6+k*.3-1.2,3.05-.16*sin(PI*fmod(k*.25,1.0)),-5.2),Vector3(.09,.12,.09),["ffd76a","ff8a6a","9fe0ff"][k%3],true)
+ person(311,"Theo",Vector3(.2,0,-4.1),"wait",Vector3(0,0,0))
+ person(312,"Regular",Vector3(-5.45,0,.2),"sit",Vector3(-4.5,0,.2))
+ person(313,"Regular",Vector3(2.45,0,.6),"sit",Vector3(1.5,0,.6))
+ person(314,"Regular",Vector3(3.2,0,2.9),"phone",Vector3(4.8,0,2.0))
+ for p in [Vector3(-3.4,3.45,.9),Vector3(3.2,3.45,1.0),Vector3(-1.4,3.45,-2.6),Vector3(1.4,3.45,-2.6)]:lamp(p,1.0,7)
+ spot("order",Vector3(0,0,-2.0),1.7,"Order   /   Talk to Theo")
+ spot("sit",Vector3(-2.0,0,2.3),1.2,"Sit and listen")
 
 func apartment():
- var h=PLACES.apartment[3]
- # Interior walls: bedrooms at the back, doorway gaps.
- for seg in [[-6.5,5],[-1.2,1.6],[1.2,1.6],[6.5,5]]:
-  b(Vector3(seg[0],1.75,-1.5),Vector3(seg[1],3.5,.2),"e7dcc8",true)
- b(Vector3(0,1.75,-4.4),Vector3(.2,3.5,5.8),"e7dcc8",true)
- text(Vector3(-3,2.9,-1.38),PI,"MY ROOM","3a3226",.004)
- text(Vector3(3,2.9,-1.38),PI,"JORDAN • KNOCK","3a3226",.004)
+ # Bedrooms across the back.
+ partition(-9,-1.5,-4,-1.5)
+ var tv_wall=partition(-2,-1.5,2.9,-1.5)
+ partition(4.4,-1.5,9,-1.5)
+ partition(.05,-7,.05,-1.6)
  # Living room.
- b(Vector3(1.5,.04,2.4),Vector3(4,.02,2.6),"c94f4f")
- b(Vector3(1.5,.4,4.6),Vector3(3.6,.5,1),"3f6f8c",true)
- b(Vector3(1.5,.85,5.05),Vector3(3.6,.7,.3),"3f6f8c")
- for s in [-1,1]:b(Vector3(1.5+s*1.75,.6,4.6),Vector3(.3,.6,1),"345c74")
- b(Vector3(1.5,.3,2.6),Vector3(1.6,.4,.8),"8a5a3c",true)
- b(Vector3(1.5,.53,2.6),Vector3(.5,.06,.3),"22273a")
- b(Vector3(1.5,.4,-.6),Vector3(3,.8,.6),"2a2f45",true)
- b(Vector3(1.5,1.55,-.75),Vector3(2.8,1.5,.08),"111318")
- var screen=glow(Vector3(1.5,1.55,-.7),Vector3(2.6,1.35,.02),"4fa3ff",.8)
- screen.set_meta("tv",true)
- b(Vector3(.6,.85,-.6),Vector3(.5,.1,.35),"e9eef2")
- glow(Vector3(.6,.91,-.43),Vector3(.3,.02,.01),"63ff9b",1.5)
- poster(Vector3(h.x-.01,1.9,3),-PI/2,"ROCKET DERBY 3\nNOW ON DISC","ef7b45")
- poster(Vector3(h.x-.01,1.9,.8),-PI/2,"THE STATIC KINGS\nLIVE AT THE DOCKS","5b6cc9","ffffff")
- for i in 4:b(Vector3(h.x-.3,.45+i*.5,5.5),Vector3(.5,.06,1.5),"8a5a3c")
- for i in 9:b(Vector3(h.x-.3,.62+(i%3)*.5,5.0+(i/3)*.4),Vector3(.3,.3,.08),["c94f4f","3f8f6f","f2b33d"][i%3])
- # Kitchen.
- b(Vector3(-7.3,.5,3),Vector3(1.2,1,6),"e9eef2",true)
- b(Vector3(-7.3,1.02,3),Vector3(1.25,.06,6),"5a5048")
- b(Vector3(-7.4,1.05,5.5),Vector3(1.2,1.9,.9),"d9dde2",true)
- cyl(Vector3(-7.2,1.08,1.2),.16,.04,"22273a")
- cyl(Vector3(-7.2,1.08,1.7),.16,.04,"22273a")
- b(Vector3(-7.25,1.05,3.2),Vector3(.7,.04,.5),"9aa4b0")
- b(Vector3(-4.2,.38,3),Vector3(1.4,.06,1),"8a5a3c",true)
- for s in [-1,1]:b(Vector3(-4.2+s*1.0,.25,3),Vector3(.4,.5,.4),"6b4430")
- text(Vector3(-7.95,2.4,5.5),PI/2,"JORDAN'S\nLEFTOVERS\nDO NOT TOUCH","c94f4f",.004)
- # My room: bed, desk, closet.
- b(Vector3(-7,.3,-5),Vector3(2.4,.5,3.4),"2c2f3a",true)
- b(Vector3(-7,.58,-5.3),Vector3(2.3,.08,2.6),"5b6cc9")
- b(Vector3(-7,.65,-6.4),Vector3(1.2,.15,.5),"e9eef2")
- b(Vector3(-3,.75,-6.6),Vector3(2,.06,.8),"8a5a3c",true)
- glow(Vector3(-3,1.0,-6.6),Vector3(.6,.38,.03),"bfe8ff",.8)
- b(Vector3(-1.2,1.2,-4),Vector3(.6,2.4,2),"6b4430",true)
- glow(Vector3(-1.52,1.2,-4),Vector3(.02,.6,.14),"55edff",.6)
- poster(Vector3(-h.x+.01,1.9,-3.2),PI/2,"COMET CLUB\nWORLD TOUR","1c1c22","f2d38a")
- poster(Vector3(-4.5,1.9,-h.y+.01),0,"WESTBROOK\nHAWKS","c94f4f","ffffff")
- # Jordan's room.
- b(Vector3(7,.3,-5),Vector3(2.4,.5,3.4),"2c2f3a",true)
- b(Vector3(7,.58,-5.3),Vector3(2.3,.08,2.6),"e8742f")
- b(Vector3(3,.75,-6.6),Vector3(2,.06,.8),"2a2f45",true)
- glow(Vector3(3,1.0,-6.6),Vector3(.6,.38,.03),"ffcf8a",.8)
- b(Vector3(4.6,.5,-3),Vector3(.6,1,.5),"22273a",true)
- var body=cyl(Vector3(5.2,.55,-2.3),.32,.12,"c46a3c")
- body.rotation.x=PI/2
- b(Vector3(5.2,1.15,-2.3),Vector3(.08,.9,.06),"3a3226")
- for i in 6:b(Vector3(8.5,.3+i*.32,-2.4),Vector3(.5,.08,1.2),"e9eef2")
- poster(Vector3(h.x-.01,1.9,-5),-PI/2,"J-ROD BEAT TAPE\nVOL. 2","1c1c22","ef7b45")
- poster(Vector3(5,1.9,-h.y+.01),0,"VOLT RUNNERS\nNEW SEASON","3f8f6f","ffffff")
- for p in [Vector3(1.5,3.1,2.5),Vector3(-5.5,3.1,3),Vector3(-4.5,3.1,-4.5),Vector3(4.5,3.1,-4.5)]:lamp(p,"ffd9a8",1.2,7)
- spot("closet",Vector3(-2.2,0,-4),1.3,"Change   /   Private closet")
- spot("bed",Vector3(-5.5,0,-4.6),1.4,"Sleep   /   Save the day")
- spot("tv",Vector3(1.5,0,1.4),1.3,"Watch   /   Westbrook News")
- spot("fridge",Vector3(-6.4,0,5.3),1.2,"Grab a snack")
+ rug(1.4,2.5,4.4,3.4,"b8434a","f4d9a0")
+ put("Sofa",1.9,4.75,PI,"3f7f9a")
+ put("CoffeeTable",1.7,2.7)
+ put("TVStand",1.45,-1.1)
+ var tv=surface(self,Vector3(1.45,1.08,-1.045),Vector3.ZERO,Vector2(1.78,.96),11,"ffffff")
+ tv.material_override.set_shader_parameter("seed",3.0)
+ put("FloorLamp",3.75,5.0,PI)
+ put("PlantBig",4.6,6.2,0,"ee7b3c")
+ put("Beanbag",3.9,1.0,0,"8a5bc8")
+ put("Records",3.75,-1.0,0)
+ put("Turntable",3.75,-1.0,0,"ffffff",.5)
+ put("Shoes",-1.9,6.4,PI)
+ for k in 3:box(Vector3(2.3+k*.42,1.45,.14),Vector3(.32,.72,.12),["3f6f8c","c94f4f","2c2f3a"][k],false,south)
+ box(Vector3(2.7,1.86,.05),Vector3(1.4,.1,.06),"8a5434",false,south)
+ poster(tv_wall,0,-1.75,2.15,.0036)
+ poster(tv_wall,6,-.75,2.15,.0036)
+ poster(tv_wall,4,1.75,2.15,.0036)
+ # Kitchen along the west wall.
+ put("Kitchen",-8.62,2.35,PI/2,"5f9a8c")
+ put("Fridge",-8.5,5.2,PI/2,"e9e2d0")
+ put("Bin",-8.6,6.3)
+ put("Island",-5.4,2.5,PI/2,"5f9a8c")
+ put("CafeTable",-3.4,5.3)
+ for s in [-1,1]:put("CafeChair",-3.4+s*.82,5.3,-s*PI/2,"f4b63a")
+ put("Bike",-1.0,-1.15,PI/2,"ee7b3c")
+ put("Bookcase",-4.75,-1.2)
+ put("PlantBig",-5.9,-1.0,0,"f4b63a")
+ put("PunchBag",7.9,-.1,-PI/2-.4,"d8434a")
+ rug(7.4,-.1,2.0,2.2,"3a3f58","d8434a",3)
+ put("Armchair",4.9,3.5,-PI/2-.5,"e0a23a")
+ put("Records",8.6,4.6,-PI/2)
+ put("PlantBig",8.3,6.2,0,"2ba7a5")
+ for k in 19: # string lights over the couch
+  var t=k/18.0
+  box(Vector3(-1.9+t*6.3,3.1-.34*sin(PI*fmod(t*3,1.0)),1.2),Vector3(.09,.12,.09),["ffd76a","ffb0a0","a8e4ff"][k%3],true)
+ rug(-7.0,2.4,1.2,3.0,"e8d9b8","5f9a8c")
+ box(Vector3(-6,2.2,.03),Vector3(.7,.5,.04),"8a5434",false,south)
+ # Your room.
+ rug(-5.0,-4.0,2.6,2.2,"3c6fd0","ffd23c")
+ put("Bed",-7,-5.35,0,"5b6cc9")
+ put("Desk",-2.6,-6.5)
+ put("DeskChair",-2.6,-5.7,PI,"3c6fd0")
+ put("Wardrobe",-.42,-3.9,-PI/2)
+ put("Laundry",-4.6,-2.2)
+ put("Bookcase",-8.78,-3.0,PI/2)
+ put("PlantSmall",-1.55,-6.6,0,"d8434a")
+ poster(north,6,-4.7)
+ poster(north,4,-6.1+8.2,2.0,.0036)
+ # Jordan's room: the beat lab.
+ rug(4.6,-4.2,2.6,2.4,"2b2348","ee7b3c")
+ put("Bed",7.4,-5.35,0,"ee7b3c")
+ put("Studio",2.9,-6.55)
+ put("DeskChair",2.9,-5.6,PI,"ee7b3c")
+ put("Guitar",5.2,-6.4,0,"d8434a")
+ put("Records",.6,-3.4,PI/2)
+ put("Records",.6,-2.6,PI/2)
+ put("Laundry",8.4,-3.3)
+ put("Beanbag",6.3,-2.4,0,"2ba7a5")
+ poster(north,11,2.9,2.25,.0036)
+ poster(north,1,4.6)
+ poster(east,5,-4.4,2.0,.0036)
+ trophies()
+ for p in [Vector3(1.5,3.45,2.6),Vector3(-5.2,3.45,3.0),Vector3(-4.5,3.45,-4.3),Vector3(4.6,3.45,-4.2)]:lamp(p,.95,7.5,"Pendant","f4ead6")
+ spot("closet",Vector3(-1.75,0,-3.9),1.3,"Change   /   Private closet")
+ spot("bed",Vector3(-5.4,0,-5.0),1.4,"Sleep   /   Save the day")
+ spot("tv",Vector3(1.5,0,1.2),1.3,"Watch   /   Westbrook News")
+ spot("fridge",Vector3(-7.2,0,5.2),1.3,"Grab a snack")
+ spot("trophies",Vector3(7.5,0,2.3),1.5,"Look at the shelf")
+
+# What you have done, kept on a shelf at home: villains, medals, crew flags, plush and framed issues.
+func trophies():
+ put("TrophyShelf",-2.3,.2,0,"ffffff",0,east,false)
+ var data=game.city.data
+ var issue=int(data.story.get("issue",0))
+ var won=[]
+ for t in [[3,"Gauntlet"],[4,"Moon"],[5,"PaperBag"],[6,"Belt"],[8,"TopHat"]]:if issue>=t[0]:won.append([t[1],"ffffff"])
+ for k in won.size():put(won[k][0],-3.5+k*.6,.2,0,won[k][1],1.525,east,false,1.25)
+ var medals=0
+ for id in data.get("races",{}):
+  if medals<5:put("Cup",-3.5+medals*.6,.2,0,"ffffff",2.075,east,false,1.25)
+  medals+=1
+ var row=0
+ for c in preload("res://camp.gd").CAMPS:
+  if c.crew in data.get("hideouts",[]):
+   put("Flag",-3.6+row*.42,.2,0,c.color,.925,east,false,.95)
+   row+=1
+ for k in mini(3,int(data.get("plush",0))):put("Plush",-1.55+k*.34,.2,0,"ffffff",.925,east,false)
+ for k in mini(issue,8):
+  var file="res://assets/ui/covers/%d_%d.jpg"%[k+1,game.hero.origin]
+  if ResourceLoader.exists(file):picture(east,load(file),.35+(k%4)*.72,2.35-int(k/4)*1.0,.56)
 
 func corner():
- var h=PLACES.corner[3]
- shelf(-1.5,-1,4)
- shelf(2.5,-1,3)
- b(Vector3(-3.5,.55,2.6),Vector3(2.4,1.1,1),"c94f4f",true)
- b(Vector3(-3.5,1.12,2.6),Vector3(2.5,.06,1.1),"d9dde2")
+ for k in 6:put("Cooler",-4.1+k*1.34,-4.05)
+ for k in 3:
+  put("GondolaSnacks",1.0+k*1.25,-1.6)
+  put("GondolaPantry",1.0+k*1.25,.55)
+ put("Checkout",-3.7,1.9,0,"d8434a")
+ put("Freezer",5.4,.6,-PI/2)
+ put("Cat",5.4,.5,-PI/2,"ee8a3a",.99,self,false)
+ put("ComicSpinner",3.4,3.5)
+ put("Vending",-5.5,-1.4,PI/2,"3fa06a")
+ put("Baskets",1.7,3.8)
+ put("PlantBig",5.4,3.8,0,"d8434a")
+ put("Bin",-5.5,3.8)
+ rug(0,2.6,2.2,1.4,"8a2f36","f4d98f")
+ for x in [-2.6,2.6]:for z in [-2.4,1.2]:put("Tube",x,z,0,"ffffff",HIGH,self,false)
+ poster(east,5,1.6,2.05,.0038)
+ poster(west,4,-.6,2.05,.0038)
+ poster(west,3,-2.4,1.9,.003)
+ for k in 12:box(Vector3(-4.1+k*.72,2.9,.06),Vector3(.36,.22,.05),["d8434a","fbf4e2"][k%2],false,north)
+ cashier=person(321,"Mr. Okafor",Vector3(-3.7,0,1.0),"wait",Vector3(-3.7,0,4))
+ person(322,"Neighbor",Vector3(2.4,0,-.5),"wait",Vector3(1.9,0,-3))
+ for p in [Vector3(-2.4,3.3,.4),Vector3(2.6,3.3,.2)]:lamp(p,1.0,8,"")
+ spot("shop",Vector3(-3.7,0,3.2),1.5,"Shop   /   Mr. Okafor's counter")
+ spot("cat",Vector3(4.3,0,.5),1.2,"Pet the cat")
+
+func screen_on(n,k): # an attract mode running on a cabinet
+ var s=surface(n,Vector3(0,1.37,.1),Vector3(-.235,0,0),Vector2(.57,.43),11,"ffffff")
+ s.material_override.set_shader_parameter("seed",float(k))
+
+func arcade():
+ var tints=["d8434a","3c6fd0","f4b63a","2ba7a5","8a5bc8","ee7b3c","3fa06a","ef7fa8"]
+ var k=0
+ for i in 7:
+  screen_on(put("Cabinet",-3.3+i*1.02,-5.45,0,tints[k%8]),k);k+=1
+ for i in 5:
+  screen_on(put("Cabinet",-7.45,-4.0+i*1.02,PI/2,tints[(k+2)%8]),k);k+=1
  for i in 3:
-  b(Vector3(-5+i*2,1.1,-h.y+.45),Vector3(1.8,2.2,.8),"cfd6de",true)
-  glow(Vector3(-5+i*2,1.15,-h.y+.86),Vector3(1.6,1.8,.04),"bfe8ff",.5)
- text(Vector3(0,3,h.y-.2),PI,"SUNRISE CORNER STORE","ffce22",.008)
- cashier=person(321,"Mr. Okafor",Vector3(-3.5,0,1.7),"wait",Vector3(-3.5,0,4))
- for p in [Vector3(-2,3.1,0),Vector3(2.5,3.1,0)]:lamp(p,"fff1dc",1.1,8)
- spot("shop",Vector3(-3.5,0,3.8),1.5,"Shop   /   Mr. Okafor's counter")
+  screen_on(put("Racer",7.4,-3.9+i*1.35,-PI/2,tints[(k+1)%8]),k)
+  put("Stool",6.45,-3.9+i*1.35,0,tints[k%8]);k+=1
+ for i in 3:
+  for s in [0,1]:screen_on(put("Cabinet",-1.9+i*1.02,-1.5+s*.86,s*PI+PI,tints[(k+4)%8]),k);k+=1
+ put("AirHockey",4.0,-.9,0,"8a5bc8")
+ put("Claw",3.1,3.4,-.35,"ef4fa0")
+ put("Claw",4.5,3.1,-.35,"2ba7a5")
+ put("PrizeBar",-5.2,3.3)
+ put("Tokens",-7.6,2.4,PI/2,"f4b63a")
+ put("Vending",7.5,1.9,-PI/2,"d8434a")
+ for w in [north,east,west]:
+  box(Vector3(0,2.72,.07),Vector3(11.0,.05,.05),"ff4fae",true,w)
+  box(Vector3(0,2.6,.07),Vector3(11.0,.03,.04),"4fd8ff",true,w)
+ for i in 7: # neon shapes over the back row
+  var x=-3.3+i*1.02
+  box(Vector3(x,3.05,.07),Vector3(.34,.34,.05),["ffd23c","4fd8ff","ff4fae"][i%3],true,north).rotation.z=PI/4*(i%2)
+  box(Vector3(x,3.05,.1),Vector3(.24,.24,.05),"1a1436",false,north).rotation.z=PI/4*(i%2)
+ poster(west,0,4.6)
+ poster(east,6,3.6)
+ poster(east,1,4.9,1.95,.0038)
+ cashier=person(331,"Dot",Vector3(-5.2,0,2.5),"wait",Vector3(-5.2,0,6),1)
+ person(332,"Player",Vector3(-1.26,0,-4.4),"wait",Vector3(-1.26,0,-7))
+ person(333,"Player",Vector3(-6.35,0,-1.96),"wait",Vector3(-9,0,-1.96),1)
+ person(334,"Kid",Vector3(4.0,0,.75),"wait",Vector3(4.0,0,-1),-1,"res://assets/street_npcs/PedKid.glb")
+ person(335,"Player",Vector3(4.0,0,-2.5),"wait",Vector3(4.0,0,0),1)
+ for p in [[Vector3(-4,3.3,-2.5),"b06aff"],[Vector3(4,3.3,-2.5),"4fb4ff"],[Vector3(0,3.3,3.2),"ff7fc0"]]:lamp(p[0],1.25,9,"").light_color=Color(p[1])
+ spot("derby",Vector3(.78,0,-4.3),1.2,"Play Rocket Derby")
+ spot("claw",Vector3(3.5,0,4.6),1.3,"Try the claw   /   $2")
 
-# Second pass of small things, batched into two MultiMeshes per primitive (lit and glowing).
-var kit
-var lit
-func d(x,y,z,w,h,dd,color,kind="box",yaw=0.0):kit.detail(x,y,z,w,h,dd,color,kind,yaw)
-func g(x,y,z,w,h,dd,color,kind="box",yaw=0.0):lit.detail(x,y,z,w,h,dd,color,kind,yaw)
+func pharmacy():
+ put("PharmaBar",0,-2.4)
+ put("PillWall",0,-4.8)
+ for s in [-1,1]:put("GondolaMeds",s*2.8,-4.65,0)
+ for s in [-1,1]:for k in 2:put(["GondolaMeds","GondolaHouse"][k],s*(2.4+k*1.25),.5)
+ put("WaitChairs",5.95,-1.9,-PI/2,"2ba7a5")
+ put("WaitChairs",5.95,2.2,-PI/2,"2ba7a5")
+ put("PlantBig",5.9,-3.9,0,"f4b63a")
+ put("PlantBig",-5.9,3.9,0,"2ba7a5")
+ put("Vending",-6.0,-3.2,PI/2,"f3f7f4")
+ put("Tokens",-6.1,.4,PI/2,"ffffff") # the pulse machine
+ put("Bin",1.7,4.4)
+ rug(0,3.2,2.0,1.6,"9fd8d2","ffffff")
+ for x in [-3,0,3]:put("Tube",x,.8,PI/2,"ffffff",HIGH,self,false)
+ poster(west,8,-.9)
+ poster(east,8,.2,1.95,.0036)
+ poster(east,2,-3.6,1.95,.0032)
+ cashier=person(341,"Nia",Vector3(.2,0,-3.4),"wait",Vector3(0,0,0),2)
+ person(342,"Neighbor",Vector3(5.85,0,2.2),"sit",Vector3(3,0,2.2))
+ person(343,"Neighbor",Vector3(-2.6,0,1.7),"phone",Vector3(-2.6,0,0))
+ for p in [Vector3(-3,3.3,-.6),Vector3(3,3.3,-.6)]:lamp(p,1.0,9,"")
+ spot("shop",Vector3(0,0,-1.3),1.6,"Talk to Nia   /   Pharmacy counter")
+ spot("pulse",Vector3(-5.1,0,.4),1.2,"Check your pulse")
 
-func dress(id,half):
- kit=preload("res://westbrook.gd").new()
- lit=preload("res://westbrook.gd").new()
- var r=RandomNumberGenerator.new()
- r.seed=id.hash()
- var hx=half.x
- var hy=half.y
- var trim="f4efe4" if id!="coffee" else "1f302d"
- # Crown molding, window frames, door frame, switches, smoke detector, vents.
- for s in [-1,1]:
-  d(s*(hx-.05),3.42,0,.1,.16,hy*2,trim)
-  var wx=s*(hx+1.1)/2
-  var ww=hx-2.2
-  for y in [.93,2.47]:d(wx,y,hy-.06,ww+.12,.08,.1,trim)
-  for k in [-1,0,1]:d(wx+k*ww*.5,1.7,hy-.06,.08,1.6,.1,trim)
-  d(wx,.86,hy-.2,ww+.2,.06,.3,trim)
- d(0,3.42,-hy+.05,hx*2,.16,.1,trim)
- for k in [-1,1]:d(k*.85,1.2,hy-.06,.1,2.4,.12,trim)
- d(0,2.42,hy-.06,1.8,.1,.12,trim)
- d(1.2,1.25,hy-.17,.08,.12,.02,"e8e2d0")
- d(0,3.47,0,.25,.05,.25,"f4f6f8","cyl")
- for k in 2:d(-hx*.5+k*hx,3.48,-hy*.5,.6,.02,.3,"c9ced6")
- call("dress_"+id,hx,hy,r)
- kit.batch(self)
- var before=get_child_count()
- lit.batch(self)
- for i in range(before,get_child_count()):
-  var m=get_child(i).multimesh.mesh.material
-  m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- kit.free()
- lit.free()
-
-func price_strips(x,z,length,yaw=0.0):
- for level in 3:
-  var y=.27+level*.55
-  for side in [-1,1]:
-   if yaw==0:d(x,y,z+side*.4,length,.05,.012,"f2e04a")
-   else:d(x+side*.4,y,z,.012,.05,length,"f2e04a")
-
-func hanging_sign(p,words,color,yaw=0.0):
- for e in [-1,1]:d(p.x+cos(yaw)*e*.8,p.y+.45,p.z-sin(yaw)*e*.8,.02,.7,.02,"6c7486")
- d(p.x,p.y,p.z,1.9 if yaw==0 else .06,.42,.06 if yaw==0 else 1.9,color)
- for e in [-1,1]:
-  var l=text(p+Vector3(sin(yaw),0,cos(yaw))*e*.04,yaw+(0.0 if e>0 else PI),words,"ffffff",.0042,40)
-  l.outline_size=4
-
-func dress_market(hx,hy,r):
- price_strips(-3,-2.5,6)
- price_strips(-3,1,6)
- price_strips(3.5,-2.5,5)
- hanging_sign(Vector3(-3,2.75,-.75),"AISLE 1  •  SNACKS & SODA","c94f4f")
- hanging_sign(Vector3(3.5,2.75,-.75),"AISLE 2  •  PANTRY","3f6fd0")
- hanging_sign(Vector3(-3,2.75,2.6),"AISLE 3  •  HOUSEHOLD","3fa36b")
- for lx in [-5,0,5]:
-  for lz in [-4,-.75,2.6]:
-   d(lx,3.46,lz,2.4,.06,.32,"c9ced6")
-   g(lx,3.42,lz,2.2,.02,.2,"f4fbff")
- # Endcap pyramid of soda cases, basket stack, wet floor sign, door mat.
- for row in 3:
-  for k in 3-row:d(.45,.16+row*.3,-2.5-.35+k*.36+row*.18,.4,.28,.34,["c94f4f","3f6fd0","f2b33d"][row])
- for k in 5:d(-1.9,.12+k*.07,5.5,.55,.14,.4,"d84b4b")
- d(-1.9,.6,5.5,.04,.25,.42,"c9ced6")
- for e in [-1,1]:d(1.4,.32,3.2+e*.12,.42,.64,.03,"f2d230","box",e*.25)
- text(Vector3(1.4,.36,3.34),0,"CAUTION\nWET FLOOR","1a1a1a",.0028,40).outline_size=0
- d(0,.01,5.7,1.6,.01,.9,"4a3a2e")
- # Chest freezer, checkout extras, mirror, camera, clock, staff TV.
- b(Vector3(3.2,.45,4.9),Vector3(2.2,.9,1),"e9eef2",true)
- g(3.2,.91,4.9,2,.02,.8,"bfe8ff")
- for k in 8:d(2.4+k*.23,.93,4.75+(k%2)*.3,.18,.04,.22,["e84a6f","f2b33d","8fd8ff"][k%3])
- text(Vector3(3.2,.6,4.38),PI,"ICE CREAM","3f6fd0",.004)
- for k in 12:d(-6.9+(k%4)*.14,.75+(k/4)*.2,4.76,.12,.16,.06,["e84a6f","63ff9b","f2b33d","8357be"][k%4])
- d(-6.9,.72,4.78,.62,.66,.04,"6c7486")
- d(-4.3,1.2,4.2,.25,.12,.25,"c9ced6","cyl")
- g(-6.3,1.2,4.42,.2,.12,.02,"63ff9b")
- d(-5.5,2.55,hy-1.6,.9,.55,.08,"15171d")
- g(-5.5,2.55,hy-1.65,.8,.45,.01,"4f7fd5")
- d(hx-.25,3.0,-hy+.25,.4,.4,.2,"c9ced6","sphere")
- d(-hx+.2,3.2,hy-.4,.18,.18,.18,"15171d","sphere")
- g(hx-.02,2.8,2.8,.02,.42,.42,"f4f6f8")
- text(Vector3(hx-.04,2.8,2.8),-PI/2,"3:00","15171d",.004).outline_size=0
- poster(Vector3(-hx+.01,1.9,2.4),PI/2,"WE ♥\nWESTBROOK","ffffff","c94f4f")
-
-func dress_coffee(hx,hy,r):
- # Espresso machine, grinder, cups, tablet register, tip jar, pastries.
- for k in 2:
-  d(-2.55+k*.7,1.32,-3.26,.14,.12,.14,"c9ced6","cyl")
-  d(-2.55+k*.7,1.24,-3.12,.06,.04,.3,"15171d")
- d(-1.62,1.5,-3.3,.03,.4,.03,"c9ced6")
- for k in 5:d(-2.6+k*.24,1.9,-3.6,.12,.12,.12,"f4f1ea","cyl")
- d(-3.3,1.45,-3.6,.36,.6,.36,"2a2f45")
- d(-3.3,1.92,-3.6,.32,.34,.32,"6b4430","cone")
- for k in 3:
-  for j in 4:d(2.7+k*.22,1.2+j*.1,-3.6,.16,.1,.16,"f4f1ea","cyl")
- g(-.6,1.26,-3.05,.32,.22,.02,"8fd8ff")
- d(.3,1.25,-2.95,.18,.24,.18,"cfeaff","cyl")
- text(Vector3(.3,1.25,-2.84),0,"TIPS","3a2a20",.0025).outline_size=0
- for k in 10:d(.75+(k%5)*.3,1.33+(k/5)*.16,-2.84,.18,.08,.1,"d9a05b","sphere")
- # Back bar shelves: beans, mugs, a plant. Brick on the back wall.
- for y in range(1,14):d(0,y*.25,-hy+.02,hx*2,.025,.01,"25403c")
- for sx in [-1,1]:
-  for y in [1.6,2.2]:
-   d(sx*4.6,y,-hy+.2,2.4,.05,.35,"6b4430")
-   for k in 5:
-    if (k+int(y*10))%3==0:d(sx*4.6-.9+k*.45,y+.12,-hy+.2,.14,.2,.14,["c94f4f","f2d38a","3f8f6f"][k%3],"cyl")
-    else:d(sx*4.6-.9+k*.45,y+.16,-hy+.2,.24,.3,.14,"c9a46a")
- d(4.2,2.55,-hy+.2,.3,.3,.3,"3f8f4f","sphere")
- for p in [Vector3(-3,3.1,1),Vector3(0,3.1,-2),Vector3(3,3.1,1.5)]:d(p.x,3.36,p.z,.02,.3,.02,"15171d")
- # Window bar with stools, table clutter, a bookshelf, the wifi joke.
- for sx in [-1,1]:
-  d(sx*4.3,1.05,hy-.45,5,.06,.45,"8a5a3c")
-  for k in 5:
-   var x=sx*4.3-2+k
-   d(x,.72,hy-.85,.36,.06,.36,"2a2f45","cyl")
-   d(x,.36,hy-.85,.05,.72,.05,"15171d","cyl")
- for t in [Vector3(-4.5,0,1),Vector3(-1.5,0,1.6),Vector3(2,0,1),Vector3(4.8,0,2.6)]:
-  d(t.x+.15,.82,t.z,.1,.1,.1,"f4f1ea","cyl")
-  d(t.x-.2,.78,t.z+.1,.22,.02,.22,"f4f1ea","cyl")
- d(-1.6,.8,1.55,.36,.02,.26,"c9ced6")
- g(-1.6,.92,1.45,.34,.22,.01,"8fd8ff")
- d(hx-.3,1.1,3.6,.5,2.2,1.4,"6b4430")
- for y in [.5,1.1,1.7]:
-  for k in 8:d(hx-.3,y+.14,3.0+k*.16,.3,.26+r.randf()*.08,.1,["c94f4f","3f6fd0","f2d38a","3f8f6f","efe6d6"][r.randi()%5])
- poster(Vector3(-hx+.01,1.8,-2.6),PI/2,"WIFI: harborfog\npw: decaf_is_a_lie","efe6d6")
- d(0,.01,-1.6,5,.01,1.6,"6b3a34")
-
-func dress_apartment(hx,hy,r):
- # Entry: mat, shoes, hooks with jackets.
- d(-1.6,.01,6.3,1.2,.01,.7,"4a3a2e")
- for k in 4:d(-2+k*.26,.06,6.2+(k%2)*.2,.12,.1,.28,["1c1c22","f4f1ea","c94f4f","3f6fd0"][k])
- for k in 3:
-  d(-3.2+k*.45,1.85,hy-.08,.06,.06,.12,"6c7486")
-  d(-3.2+k*.45,1.45,hy-.15,.36,.75,.12,["3f6f8c","c94f4f","2c2f3a"][k])
- # Blinds on the street windows.
- for sx in [-1,1]:
-  for k in 12:d(sx*(hx+1.1)/2,2.42-k*.12,hy-.1,hx-2.2,.025,.03,"f4efe4")
- # Living room: lamp, plant, pillows, blanket, controllers, pizza, cans, frames, clock.
- d(-.4,.8,4.9,.06,1.6,.06,"2a2f45","cyl")
- d(-.4,1.65,4.9,.4,.3,.4,"f2d38a","cone")
- g(-.4,1.55,4.9,.22,.05,.22,"ffe2b8","cyl")
- d(3.9,.3,5.3,.4,.6,.4,"c46a3c","cyl")
- d(3.9,.95,5.3,.7,.8,.7,"3f8f4f","sphere")
- for k in 3:d(.4+k*1.1,.82,4.82,.45,.32,.14,["f2b33d","c94f4f","f4f1ea"][k],"box",.2*(k-1))
- d(2.6,.7,4.5,1,.06,.9,"8357be","box",.15)
- for k in 2:d(1.1+k*.25,.53,2.45,.16,.05,.1,"1c1c22")
- d(2.05,.52,2.7,.5,.04,.5,"c9a46a")
- for k in 3:d(.9+k*.12,.6,2.85,.07,.13,.07,["c94f4f","63ff9b","c9ced6"][k],"cyl")
- for k in 3:
-  d(-5.8-k*.9,1.95,-1.38,.6,.45,.03,"3a3226")
-  d(-5.8-k*.9,1.95,-1.36,.5,.35,.02,["8fd8ff","f2d38a","c94f4f"][k])
- g(2.8,2.7,-1.38,.36,.36,.02,"f4f6f8")
- # Kitchen: upper cabinets, hood, microwave, kettle, toaster, dish rack, faucet, fruit, fridge notes.
- for k in 4:d(-8.6,2.4,.9+k*.95,.6,.8,.9,"e9eef2")
- for k in 4:d(-8.29,2.4,.9+k*.95+.3,.02,.1,.03,"6c7486")
- d(-7.5,2.25,1.45,.8,.3,1,"c9ced6")
- d(-7.5,1.25,4.3,.55,.35,.45,"2a2f45")
- g(-7.22,1.25,4.25,.02,.22,.28,"0e2a4a")
- d(-7.3,1.15,2.3,.18,.2,.18,"c94f4f","cyl")
- d(-7.4,1.12,4.9,.3,.15,.2,"c9ced6")
- d(-7.6,1.25,3.2,.04,.4,.04,"c9ced6")
- d(-7.0,1.12,3.75,.45,.12,.35,"6c7486")
- for k in 4:d(-7.0,1.25,3.62+k*.09,.02,.18,.16,"f4f1ea")
- d(-4.2,.45,3,.5,.08,.5,"f4f1ea","cyl")
- for k in 4:d(-4.3+(k%2)*.18,.53,2.9+(k/2)*.18,.14,.14,.14,["e0523f","f2b33d","8fc93a","f08a3c"][k],"sphere")
- for k in 6:d(-6.79,1.0+(k/3)*.35,5.2+(k%3)*.22,.01,.16,.16,["f2d38a","8fd8ff","e84a6f","63ff9b"][k%4])
- d(-8.0,.3,5.0,.4,.6,.4,"2a2f45","cyl")
- # My room: nightstand + lamp, chair, laundry, backpack, rug.
- d(-5.4,.3,-6.4,.5,.6,.45,"6b4430")
- g(-5.4,.75,-6.4,.22,.3,.22,"ffe2b8","cone")
- d(-3,.45,-5.9,.5,.07,.5,"2a2f45")
- d(-3,.75,-5.65,.5,.55,.06,"2a2f45")
- d(-3,.22,-5.9,.06,.44,.06,"6c7486","cyl")
- for k in 5:d(-4.2+r.randf()*.4,.06+k*.05,-3.2+r.randf()*.3,.5,.06,.4,["3f6fd0","1c1c22","f4f1ea","c94f4f"][k%4],"box",r.randf()*PI)
- d(-2.3,.25,-6.5,.35,.5,.2,"3f6fd0")
- d(-5.5,.01,-4.2,2.4,.01,1.6,"5b6cc9")
- # Jordan's room: speakers, keyboard on a stand, album sleeves, sneakers on the shelves, beanbag.
- for sx in [-1,1]:d(3+sx*1.2,1.0,-6.7,.3,.45,.3,"1c1c22")
- for sx in [-1,1]:d(3+sx*1.2,1.0,-6.54,.16,.16,.02,"6c7486","sphere")
- for sx in [-1,1]:d(5.6+sx*.4,.4,-5.7,.05,.8,.05,"6c7486","box",sx*.4)
- d(5.6,.82,-5.7,1.3,.08,.35,"1c1c22")
- for k in 10:d(5.0+k*.13,.87,-5.62,.1,.02,.2,"f4f1ea")
- for k in 6:d(hx-.02,2.6-(k/3)*.55,-6.2+(k%3)*.55,.02,.45,.45,["ef7b45","1c1c22","5b6cc9","f2b33d","c94f4f","3f8f6f"][k])
- for i in 6:
-  for k in 3:d(8.5,.36+i*.32,-2.8+k*.38,.3,.12,.32,["f4f1ea","c94f4f","1c1c22","f2b33d"][(i+k)%4])
- d(6.6,.3,-2.6,.9,.6,.9,"c46a3c","sphere")
-
-func dress_corner(hx,hy,r):
- price_strips(-1.5,-1,4)
- price_strips(2.5,-1,3)
- # Chip clips on the side walls, a magazine rack, ice freezer, coffee station, hot dog roller.
- for sx in [-1,1]:
-  d(sx*(hx-.06),1.4,-.5,.03,2.2,.06,"c9ced6")
-  for k in 8:d(sx*(hx-.12),.6+k*.25,-.5,.08,.2,.3,["f2b33d","c94f4f","3f6fd0","3fa36b"][(k+int(sx>0))%4])
- d(4.6,.7,2.6,.8,1.4,.5,"6c7486")
- for y in [.5,.9,1.3]:
-  for k in 4:d(4.3+k*.2,y,2.42,.16,.32,.02,["c94f4f","3f6fd0","f2d38a","8357be","3fa36b"][(k+int(y*10))%5])
- b(Vector3(4.6,.55,-.4),Vector3(1.4,1.1,.8),"e9eef2",true)
- text(Vector3(4.6,.7,.01),0,"ICE","3f6fd0",.008)
- d(hx-.3,.95,-2.6,.6,.06,1.2,"8a5a3c")
- for k in 2:
-  d(hx-.3,1.12,-3.0+k*.3,.16,.22,.16,"2a2f45","cyl")
-  g(hx-.3,1.0,-3.0+k*.3,.16,.04,.16,"ff6a3a","cyl")
- for k in 4:d(hx-.3,1.08,-2.3+k*.1,.08,.1,.08,"f4f1ea","cyl")
- d(-2.6,1.25,2.6,.6,.15,.4,"c9ced6")
- for k in 5:d(-2.6,1.34,2.45+k*.07,.5,.04,.04,"c96a3a","cyl")
- g(-2.6,1.2,2.6,.56,.02,.36,"ff9a3c")
- # Candy display, register, signs, and the store cat asleep on the counter.
- for k in 12:d(-4.4+(k%6)*.15,.5+(k/6)*.25,3.12,.13,.18,.04,["e84a6f","f2b33d","63ff9b","8357be"][k%4])
- d(-3.9,1.3,2.6,.45,.35,.4,"2a2f45")
- g(-3.9,1.42,2.81,.3,.12,.01,"63ff9b")
- d(-4.6,1.24,2.6,.42,.2,.28,"e8742f","sphere")
- d(-4.38,1.32,2.62,.18,.16,.17,"e8742f","sphere")
- for e in [-1,1]:d(-4.34,1.42,2.62+e*.05,.03,.06,.03,"e8742f","cone")
- d(-4.86,1.17,2.5,.2,.04,.06,"e8742f","box",.6)
- text(Vector3(-3.5,2.4,-hy+.02),0,"NO CREDIT UNDER $5  •  THE CAT IS NOT FOR SALE","c94f4f",.0035)
- d(-hx+.2,3.1,hy-.3,.4,.4,.2,"c9ced6","sphere")
+func books():
+ for k in 8:
+  put("TallBooks",-5.95+k*1.7,-5.25)
+ put("Ladder",1.7,-4.95)
+ for z in [-3.2,-1.5]:
+  put("TallBooks",-6.75,z,PI/2)
+  put("TallBooks",6.75,z,-PI/2)
+ put("BookTable",-2.1,-1.6)
+ put("BookTable",2.1,-1.6)
+ put("BookTable",-1.9,1.2)
+ rug(4.9,1.8,3.4,3.0,"7a2f3a","e9c48a")
+ put("Armchair",5.9,.8,-PI/2-.3,"b8513a")
+ put("Armchair",5.8,3.0,-PI/2+.35,"3c6fd0")
+ put("FloorLamp",6.5,1.9,PI)
+ put("CafeTable",4.5,1.9,0,"ffffff",0,self,true,.75)
+ put("Cat",4.35,3.3,.6,"3b3f63",.02,self,false,1.05)
+ put("Checkout",-4.7,3.2,0,"5a3626")
+ put("ComicSpinner",-2.3,3.6)
+ put("ComicSpinner",2.6,4.3)
+ put("PlantBig",-6.4,4.8,0,"f4b63a")
+ put("PlantSmall",6.4,-.2,0,"d8434a")
+ poster(west,9,-1.6)
+ poster(west,7,-3.0,1.95,.0036)
+ poster(east,6,2.6,2.1,.0036)
+ for s in [-1,1]:for k in 14:box(Vector3(-6.4+k*.98,3.1-.12*sin(PI*fmod(k*.25,1.0)),s*2.2),Vector3(.08,.1,.08),"ffd98a",true)
+ cashier=person(351,"Ines",Vector3(-4.7,0,2.3),"wait",Vector3(-4.7,0,6))
+ person(352,"Reader",Vector3(5.75,0,.8),"sit",Vector3(4.0,0,1.4))
+ person(353,"Reader",Vector3(2.1,0,-.2),"wait",Vector3(2.1,0,-2))
+ for p in [Vector3(-3,3.45,.6),Vector3(3.2,3.45,.6),Vector3(0,3.45,-3.2)]:lamp(p,1.05,8,"Pendant","b8513a")
+ spot("comics",Vector3(-2.1,0,4.4),1.1,"Read your own comic")
+ spot("shop",Vector3(-4.7,0,4.5),1.5,"Shop   /   Ines")
+ spot("cat",Vector3(3.6,0,3.3),1.0,"Pet the cat")
 
 func tick(dt):
+ clock+=dt
+ light()
+ var eye=get_viewport().get_camera_3d()
+ if eye:
+  var at=eye.global_position-ORIGIN
+  for w in walls:w[0].visible=(at-w[1]).dot(w[2])>.06
+  var playing=eye==game.hero.camera
+  for n in people:n.visible=not playing or n.position.distance_to(Vector3(at.x,n.position.y+minf(1.5,absf(at.y-n.position.y)),at.z))>.95
+  var head=game.hero.position-ORIGIN+Vector3.UP*1.3
+  for t in tall:t[0].visible=(t[3]==null or t[3][0].visible) and (not playing or not t[2].intersects_segment(t[1]*at,t[1]*head))
  for n in people:
   n.set_tier(0)
   n.tick(dt)

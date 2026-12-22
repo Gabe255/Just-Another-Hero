@@ -533,9 +533,9 @@ func step(dt):
  # Small optical push on a finishing blow. Keep stick control and spring-arm collision live.
  finish_punch=maxf(0,finish_punch-dt) if cfg.get("effects",true) else 0.
  var push=5.5*sin(PI*finish_punch/.32)
- camera.fov=lerpf(camera.fov,68+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
+ camera.fov=lerpf(camera.fov,(68 if bounds==Vector3.ZERO else 58)+10*pace+12*rush-push,1-exp(-dt*(18 if finish_punch>0 else 6)))
  # Indoors the camera sits closer. After a wall squeezes it in, ease back out instead of popping.
- arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace+haul if bounds==Vector3.ZERO else 3.1,1-exp(-dt*7))
+ arm.spring_length=lerpf(minf(arm.spring_length,arm.get_hit_length()+.12),4.35+.7*pace+haul if bounds==Vector3.ZERO else 3.5,1-exp(-dt*7))
 
 # Pull the torso toward the target in three dimensions. Movement still goes through
 # move_and_slide, with a short braking phase to prevent overshooting during windup.

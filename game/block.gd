@@ -69,8 +69,10 @@ const DAY=[
  [20.5,-20,"9aa0ec",.34,"141b46","6d56a0","6a72b2",.66,1.0],
  [24.0,-35,"8fa2ea",.34,"0a1030","27306a","6474b4",.68,1.0]]
 
+var hour=13.0 # what the sky shows; scenes set it without moving the clock
 func daylight(clock_minutes:float):
  var h=fposmod(clock_minutes/60.0,24.0)
+ hour=h
  borough.lighting(h)
  districts.set_time(clock_minutes)
  var i=0
