@@ -78,3 +78,31 @@ Not picked yet: daily silly-rule challenge
 ### Smooth and comic batch, all approved, not started
 Smoother: picture sharpness that adjusts itself; load effects before play; tiny freeze on every hit, scaled; lean, skid and stumble; smoother camera that leads and never snaps
 Comic: characters move in drawn steps (on/off setting); side panels during play; final hit turns into a two-color drawing; ink gets rougher when nearly beaten; each area its own print style; pen-line shadows at night; narrator boxes that react
+
+### Notes from Gabriel's play session (Spider-Man and Sifu side by side with ours), 22 Dec 2026
+Study timing, weight and flow only. Our moves, names and art stay original. He will send reference videos.
+
+**Main point: every move should look like he is really doing it** (combat, jumping, climbing, everything).
+
+| # | His note | Ours today | Do |
+|---|---|---|---|
+| 1 | Hands really touch the wall, climbing is smooth | Climb is a swinging-arm loop, hands miss the wall | Plant each hand and foot on the surface |
+| 2 | Charged jump, slingshot launch | None | Hold jump to charge; sprint then launch into flight |
+| 3 | Throw a trash can, it dents what it hits | Cars, thugs and a street sign only | Throw bins and small props, dents and all |
+| 4 | Air combos, a finisher for every position | Launcher and air hits; no real air string | Air string; finishers for front, behind, air, wall, ground, crowd |
+| 5 | Dodge in mid-air and in the middle of an attack | Air dodge yes, dodging out of a swing needs checking | Dodge cancels any attack |
+| 6 | Parry on perfect timing; guard button looks whack and never gets used | Parry and counter exist, nobody would know | Clear warning, own parry animations, big payoff, new button look |
+| 7 | Slow down time while running | Only cinematic slow motion | A button and meter, powered hero only |
+| 8 | Pull weapons out of their hands | None | Disarm, then use or throw it |
+| 9 | Two heroes need completely different powers | Same nine upgrades with different names | Separate move sets, gadgets and upgrades |
+| 10 | Skill tree with new moves, gear from supply boxes | Upgrades are stats, no boxes | Moves you unlock; boxes around the city |
+| 11 | Move shortcuts, own gadget moves | Gadget wheel approved, not built | Build it with shortcuts |
+| 12 | Cars go somewhere, driver gets out for coffee | Cars loop forever | Park, get out, go in a shop, come back, drive off |
+| 13 | Cops and firefighters work without you | They come to calls only | Their own stops, chases and fires |
+| 14 | School should be detailed, it's a main place | One lab | Classrooms, hallways, quad, students, schedule |
+| 15 | Cutscenes look whack, no funny business; better dialogue boxes | Jokes in most scenes | Reshoot the main ones seriously, better acting and cameras |
+| 16 | Buttons look like a toddler's mobile game | Round touch buttons | Redraw as comic UI |
+| 17 | Crime and main story markers should look different | Same diamond shape, red or gold | A different shape for each |
+| 18 | Run along walls after a car, dodge the bullets, jump on, stop it | Van chase from behind | Shots to dodge, land on the roof, rip the door, stop it by hand |
+| 19 | Sifu's levels let you touch everything | Street props break, rooms don't much | With the room fights already approved |
+| 20 | More tricks while flying | Three | More |
