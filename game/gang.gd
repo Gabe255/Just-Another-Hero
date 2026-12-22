@@ -87,6 +87,9 @@ func dress(n,kind):
   b.box(plate,Vector3(0,.1,-.03),Vector3(.74,.1,.03),"ff8a3d")
   b.box(plate,Vector3(0,.42,-.03),Vector3(.5,.2,.03),"9fc6e2")
   for x in [-.4,.4]:b.box(plate,Vector3(x,0,-.02),Vector3(.06,1.28,.07),"14182a")
+ if kind=="wall": # glowing soles and a bright pack, or he vanishes against the bricks
+  for q in [[Vector3(.12,.05,-.05),Vector3(.17,.1,.36)],[Vector3(-.12,.05,-.05),Vector3(.17,.1,.36)],[Vector3(0,1.2,.2),Vector3(.36,.42,.16)]]:
+   b.box(n,q[0],q[1],"ff8a3d").material_override=events.city.game.smash.paint("ff8a3d",true)
  if kind=="jet":
   var pack=Node3D.new()
   n.add_child(pack)

@@ -14,6 +14,12 @@ func check(ok,name):
   print("FAIL ",name)
 func wait(k):
  for i in k:await physics_frame
+# Finishers slow time down in real seconds, so wait for the thing itself.
+func until(test,limit=4000):
+ for i in limit:
+  if test.call():return true
+  await physics_frame
+ return false
 func put(p):
  h.position=p
  h.velocity=Vector3.ZERO
@@ -164,6 +170,82 @@ func run():
  h.flying=true
  await wait(40)
  check(g.life.stands!=null and g.life.teams.size()==8,"match night fills the stadium")
+ h.flying=false
+ # Powers, suits, damage, training, photo mode, team-ups.
+ var gear=g.gear
+ h.civilian=false
+ g.profile.data.xp=3000
+ var had=gear.points()
+ gear.mine("powers").append_array(["swift","battery","tough","wind","chain","heal"])
+ check(gear.points()==had-6,"each power costs a point")
+ put(Vector3(4,.1,0))
+ await wait(3)
+ check(h.swift>1.0 and h.hardness<1.0,"powers change the hero")
+ g.super_meter=0
+ g.charge(10)
+ check(is_equal_approx(g.super_meter,14),"faster super charge")
+ h.invulnerable=0
+ h.hp=5
+ h.hit(60)
+ check(h.hp==35,"second wind catches one knockout")
+ await wait(3)
+ h.invulnerable=0
+ h.hit(8)
+ await wait(2)
+ check(gear.wear()>0,"hits leave marks on the suit")
+ for i in 9:c.data.wear[str(h.origin)]=i/8.0
+ gear.scuff()
+ check(gear.tears.size()==6 and gear.patch_up() and gear.tears.is_empty(),"damage shows and a night's sleep repairs it")
+ h.hp=40
+ check(await until(func():return h.hp>60,900),"quick recovery")
+ c.data.money=500
+ gear.looks(gear.LOOKS)
+ g.dialog_cb.call(1,"")
+ check(int(gear.mine("look"))==1 and c.data.money==300 and h.fx.CYAN.r>.8,"buying a suit color recolors the powers")
+ g.dialog_cb.call(5,"")
+ check(int(gear.mine("look"))==1 and c.data.money==300,"cannot buy what you cannot afford")
+ g.dialog_cb.call(0,"")
+ check(h.fx.CYAN.r<.2,"the original suit brings the blue back")
+ g.menu("")
+ g.photo.open()
+ await wait(3)
+ check(g.page=="photo" and g.photo.cam.current,"photo mode takes the camera")
+ for i in 3:g.photo.act(i)
+ g.photo.close()
+ check(g.page=="" and h.camera.current,"and gives it back")
+ c.data.day=3
+ put(Vector3(-82,.1,0))
+ await wait(40)
+ check(g.life.prompt().begins_with("Train"),"training waits on the pitch")
+ g.life.use()
+ for w in 3:
+  await until(func():return ev.job.wave==w+1 and not ev.gang.standing().is_empty())
+  for t in ev.gang.standing():ev.gang.hurt(t,30,Vector3.RIGHT,true)
+  await wait(4)
+ await until(func():return ev.job.wave==4)
+ gear.spare=false
+ h.spare=false
+ h.invulnerable=0
+ h.hit(900)
+ await wait(3)
+ check(ev.active=="" and int(c.data.training)==3,"training keeps the best score")
+ c.data.hero_relationships={"Overkill":{}}
+ ev.open("ambush")
+ await wait(3)
+ put(ev.gang.center+Vector3(0,.1,3))
+ g.super_meter=100
+ g.try_super()
+ check(gear.friend!=null,"a friend joins the super")
+ check(await until(func():return gear.friend==null),"and flies home after")
+ ev.clear()
+ c.data.gone=["Overkill"]
+ gear.friend_rest=0
+ gear.team_up()
+ check(gear.friend==null,"someone who left does not come")
+ c.data.gone=[]
+ g.name_menu(func():g.menu(""))
+ g.dialog_cb.call(1,g.options[1])
+ check(g.called()==c.data.name and g.page=="","picking a name sticks")
  # It all survives a save.
  var kept=JSON.parse_string(JSON.stringify(c.data))
  check(kept.hideouts.size()==5 and int(kept.zones.WESTBROOK)>=3,"hideouts and murals are saved")
@@ -172,7 +254,7 @@ func run():
  g.start(1)
  g.tutorial.hide()
  if g.page!="":g.menu("")
- await wait(40)
+ await until(func():return g.life.camps.size()==5 and g.life.set_up<=0)
  check(c.data.hideouts.is_empty() and g.life.camps.size()==5 and g.life.walls.is_empty() and g.life.stands==null,"a new game starts with every crew back")
  print("City failures ",failed)
  quit(1 if failed else 0)

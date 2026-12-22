@@ -168,6 +168,7 @@ func glass(at,normal):
 
 # A star-shaped crack where somebody hit the wall.
 func crack(at,normal):
+ if normal.length()<.5:return # the hit started inside the wall
  var mark=Node3D.new()
  add_child(mark)
  mark.position=at+normal*.02

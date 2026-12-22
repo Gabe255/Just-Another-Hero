@@ -81,6 +81,7 @@ func dress():
  fx.BLUE=Color(.06,.37,1,.88)
  fx.CYAN=Color(.14,.91,1,.93)
  fx.FADE=Color(.01,.23,1,0)
+ for k in ["deep","bright"]:hero.shield.material_override.set_shader_parameter(k,null)
  if game.city.data.is_empty():return
  var wardrobe=CLOTHES if hero.civilian else LOOKS
  var look=wardrobe[int(game.city.data.clothes if hero.civilian else mine("look"))]
@@ -97,6 +98,10 @@ func dress():
    fx.BLUE=Color(glow.darkened(.3),.88)
    fx.CYAN=Color(glow.lightened(.12),.93)
    fx.FADE=Color(glow.darkened(.5),0)
+   var pane={"deep":glow.darkened(.25),"bright":glow.lightened(.35)}
+   for k in pane:
+    var c=pane[k].srgb_to_linear()
+    hero.shield.material_override.set_shader_parameter(k,Vector3(c.r,c.g,c.b))
   for mi in hero.visual.model.find_children("*","MeshInstance3D",true,false):
    for i in mi.mesh.get_surface_count():
     var id=str(mi.mesh.surface_get_material(i).resource_name)

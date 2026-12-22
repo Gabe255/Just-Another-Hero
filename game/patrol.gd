@@ -664,6 +664,9 @@ func type_name(after):
  page="typing"
  reading.hide()
  for r in rows:r.text=""
+ for i in icons:i.hide()
+ title.text="YOUR NAME"
+ footer.text="Enter   Confirm        Esc   Back"
  sel_bar.hide()
  if typing.get_parent()==null:
   panel.add_child(typing)
@@ -672,6 +675,14 @@ func type_name(after):
   typing.max_length=22
   typing.placeholder_text="First and last name"
   typing.add_theme_font_size_override("font_size",24)
+  var box=StyleBoxFlat.new()
+  box.bg_color=Color("fbf7ea")
+  box.set_corner_radius_all(10)
+  box.set_content_margin_all(12)
+  for k in ["normal","focus"]:typing.add_theme_stylebox_override(k,box)
+  typing.add_theme_color_override("font_color",Color("10131f"))
+  typing.add_theme_color_override("caret_color",Color("10131f"))
+  typing.add_theme_color_override("font_placeholder_color",Color("10131f88"))
  typing.text=""
  typing.show()
  typing.grab_focus()
