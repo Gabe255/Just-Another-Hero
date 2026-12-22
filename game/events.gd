@@ -134,6 +134,7 @@ func finish(result,line,resolver="player"):
   rep.rep+=1
   city.game.reward({"robbery":"ROBBER STOPPED!","rescue":"RESCUE COMPLETE!","accident":"CRASH HANDLED!","lost_property":"RETURNED!","villain":"VILLAIN DEFEATED!","ambush":"GANG DOWN!","deal":"NOT A SOUND!" if gang and gang.ghost else "DEAL'S OFF!"}.get(active,"CRIME STOPPED!"),time,reported,city.hero.hp<start_hp-30)
   if assistant_name!="":city.hero_network.record_teamup(assistant_name)
+  if active in ["villain","ambush","deal"]:city.game.moments.print_page(villain_name.to_upper()+" GOES DOWN" if active=="villain" else {"ambush":"SIX ON ONE" if gang.thugs.size()>5 else "BAD ODDS","deal":"NOT A SOUND" if gang.ghost else "THE HARBOR DEAL"}[active],city.block.districts.zone(city.hero.position)+", "+city.time_text())
  city.data.last=active+":"+result
  city.data.done[active]=int(city.data.done.get(active,0))+1
  city.data.event_history.push_front({"kind":active,"result":result,"day":city.data.day,"reported":reported,"assistant":assistant_name,"resolver":resolver,"invited_teamup":result=="success" and resolver=="player" and city.hero_network.accepted_teamup(assistant_name)})
@@ -652,6 +653,7 @@ func damage_villain(amount):
  if villain_hp<=0:
   if villain_name in DAY_VILLAINS:city.data.day_villain=int(city.data.get("day_villain",0))+1
   city.data.villains_beaten=int(city.data.get("villains_beaten",0))+1
+  city.game.moments.finisher(villain.position)
   finish("success",v.win)
   return
  villain_say(v.lines[villain_hp%v.lines.size()])

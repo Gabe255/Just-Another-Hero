@@ -387,11 +387,16 @@ func find_prompt():
    prompt=p
    action="event"
   return
+ if game.smash.loose_sign():
+  prompt="Rip out the sign"
+  action="sign"
+  return
  var p=events.use_prompt(hero)
  if p!="":
   prompt=p
   action="event"
   return
+ if game.smash.brawling():return # no small talk mid-fight
  if inside.place!="":
   for s in inside.spots:
    if hero.position.distance_to(s.p)<s.r:
@@ -430,6 +435,9 @@ func find_prompt():
 
 func use():
  if action=="":return false
+ if action=="sign":
+  game.smash.take()
+  return true
  if action=="event":
   events.use(hero)
   return true

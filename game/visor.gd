@@ -204,7 +204,7 @@ func _draw():
   # Super meter: gold is earned, and a full bar flashes with the button that spends it.
   if not civil:
    slant(57,60,223,8,INK,3)
-   if power>0:slant(60,61,2.18*power,5,GOLD if power<100 or fmod(clock,.5)<.36 else Color.WHITE,3)
+   if power>2:slant(60,61,2.18*power,5,GOLD if power<100 or fmod(clock,.5)<.36 else Color.WHITE,3)
    if power>=100 and super_key!="": # touch players get the button itself
     var low=view.y-74+2*sin(clock*6)
     slant(24,low,176,38,INK,12)

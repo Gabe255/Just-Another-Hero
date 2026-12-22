@@ -13,8 +13,11 @@ func decode(file):
  d.get_or_add("streetwear",false)
  if not d.get("effects",true) is bool:return null
  d.get_or_add("effects",true)
- if not d.get("difficulty",1) in [0,1,2]:return null
  # Added after release: older saves get defaults instead of being rejected.
+ # Every new key needs a default here, or the file on disk fails its own check and saving stops.
+ for extra in [["difficulty",1],["comics",0]]:
+  if not typeof(d.get_or_add(extra[0],extra[1])) in [TYPE_INT,TYPE_FLOAT]:return null
+ if int(d.difficulty) not in [0,1,2]:return null
  d.get_or_add("xp",0)
  d.get_or_add("patrol_rewarded",false)
  # Living-city state (wallet, bag, clock, suspicion, Jordan): older saves start fresh, wrong types are rejected.

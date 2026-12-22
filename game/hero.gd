@@ -404,7 +404,7 @@ func step(dt):
   if fall < -24 and not civilian: # big drop: three-point superhero landing with a ground slam
    landing=.38
    shake=1.2
-   cue.emit("thud")
+   cue.emit("slam")
    fx.impact(position,3.2)
   elif assists.get("auto landing roll",true) and horizontal.length()>3:
    roll=0.34

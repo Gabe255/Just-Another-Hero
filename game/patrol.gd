@@ -59,6 +59,8 @@ var touch_buttons={}
 var cutscene=preload("res://cutscene.gd").new()
 var tutorial=preload("res://tutorial.gd").new()
 var speed_lines=preload("res://speed_lines.gd").new()
+var smash=preload("res://smash.gd").new()
+var moments=preload("res://moments.gd").new()
 var sfx=preload("res://sfx.gd").new()
 var chapter=preload("res://chapter_one.gd").new()
 var door=preload("res://door.gd").new()
@@ -108,6 +110,8 @@ func _ready():
  add_child(city)
  city.setup(self)
  city.load_state(profile.data.get("city",{}))
+ add_child(smash)
+ smash.setup(self)
  hero.attack.connect(city.events.hit)
  hero.attack.connect(on_attack)
  hero.tricked.connect(on_trick)
@@ -181,7 +185,9 @@ func _ready():
  add_child(earpiece)
  add_child(tutorial)
  add_child(sfx)
- hero.cue.connect(func(sound):sfx.play(sound))
+ hero.cue.connect(func(sound):
+  sfx.play(sound)
+  if sound=="slam":smash.burst(hero.position,3.2,Vector3.ZERO))
  tutorial.setup(self)
  cutscene.finished.connect(func():chapter.begin(cutscene.origin) if cutscene.act=="morning" else chapter.after_origin(cutscene.origin))
  add_child(chapter)
@@ -196,6 +202,8 @@ func _ready():
  dim.set_anchors_preset(Control.PRESET_FULL_RECT)
  dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
  dim.hide()
+ hud.add_child(moments)
+ moments.setup(self)
  hud.add_child(panel)
  panel.add_child(legend)
  panel.position=Vector2(48,40)
@@ -315,6 +323,8 @@ func on_attack(kind):
  list=list.filter(func(e):return e[0].distance_to(h.position)<26)
  list.sort_custom(func(a,b):return a[0].distance_to(h.position)<b[0].distance_to(h.position))
  h.fx.impact(h.position,7.5)
+ smash.burst(h.position,9.0,Vector3.ZERO)
+ if list:moments.moment(list[0][0],9.0,"face")
  h.shake=1.8
  sfx.play("boom",.8,3)
  sfx.play("blast",.6,2)
@@ -336,7 +346,7 @@ func landed(_at,_move):
  if combo_time<=0:combo_moves.clear()
  if _move not in combo_moves:combo_moves.append(_move)
  hero.combat.confirm(_move)
- var heavy=_move in hero.combat.HEAVY or _move in ["Blast","Parry","Throw","Slam","Super"]
+ var heavy=_move in hero.combat.HEAVY or _move in ["Blast","Parry","Throw","Slam","Super","Sweep"]
  var effects=hero.controls.cfg.get("effects",true)
  if effects:visor.contact(hero.camera,_at)
  combo=combo+1 if combo_time>0 else 1
@@ -344,7 +354,8 @@ func landed(_at,_move):
  controls.vibrate()
  if effects:hero.shake=1.0 if heavy else .55
  sfx.play("heavy" if heavy else "hit")
- if _move!="Super":charge({"Parry":10.0,"Counter":9.0,"Throw":8.0,"Slam":9.0}.get(_move,6.0 if heavy else 3.5)*(1.0+.05*mini(combo,10)))
+ if heavy or combo%4==3:moments.moment(_at,{"Throw":6.0,"Slam":6.0,"Sweep":6.0,"Counter":5.0,"Parry":5.0,"Launcher":4.0}.get(_move,2.0+minf(combo,10)*.2),["side","back","side","face"][combo%4])
+ if _move!="Super":charge({"Parry":10.0,"Counter":9.0,"Throw":8.0,"Slam":9.0,"Sweep":7.0}.get(_move,6.0 if heavy else 3.5)*(1.0+.05*mini(combo,10)))
  if _move=="Parry":sfx.play("combo",1.42,-3)
  elif combo>=2:sfx.play("combo",1.0+minf(combo,12)*.06,-6)
  if effects:
@@ -572,6 +583,8 @@ func start(origin,resume=false):
  hero.change_outfit(profile.data.get("streetwear",false) if resume else street_start)
  hero.reset()
  super_meter=0
+ smash.reset()
+ moments.clear()
  hero.camera.make_current()
  refresh_touch()
  incident=preload("res://incident.gd").new()
@@ -579,8 +592,11 @@ func start(origin,resume=false):
  incident.setup(block,hero,profile.data.incident if resume else {})
  incident.notice.connect(notify)
  incident.landed.connect(landed)
- incident.destroyed.connect(func(_at):
+ incident.destroyed.connect(func(at):
   sfx.play("boom")
+  if incident.info.hp.max()<=0:
+   moments.finisher(at)
+   moments.print_page("STOLEN FROM A COURIER","Westbrook, "+city.time_text())
   if hero.controls.cfg.get("effects",true):
    hero.shake=1.12
    if hero.combat.move in hero.combat.HEAVY:hero.finish_punch=.32)
@@ -621,6 +637,9 @@ func menu(next):
   return
  resume_wait=2
  page=next
+ if moments.viewing:
+  moments.viewing=null
+  moments.queue_redraw()
  waiting=""
  index=0
  options=[]
@@ -660,7 +679,7 @@ func menu(next):
    title.text="CITYWATCH"
    options=[] if incident.info.closed else ["Medics dispatched" if incident.info.reported else "Report theft + request medics"]
    if city.events.active!="":options.append("Report filed" if city.events.reported else "Report: "+city.events.alert_short())
-   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"Westbrook News","HeroLink","Story journal","Back to patrol"]
+   options+=["Messages   /   Jordan","Bag   /   $%d"%city.data.money,"My comics","Westbrook News","HeroLink","Story journal","Back to patrol"]
   "city":
    options=dialog_opts
   "messages":
@@ -791,6 +810,7 @@ func choose():
    elif a.begins_with("Messages"):menu("messages")
    elif a.begins_with("Bag"):city.bag_menu()
    elif a=="Westbrook News":city.incident_archive()
+   elif a=="My comics":moments.open()
    elif a=="HeroLink":city.hero_link()
    elif a=="Story journal":story.journal()
    else:menu("")
@@ -1032,6 +1052,7 @@ func _physics_process(dt):
  city.tick(dt,incident.info.closed)
  story.tick(dt)
  tick_combo(dt)
+ smash.tick(dt)
  earpiece.tick(dt)
  var story_used=story.prompt()!="" and Input.is_action_just_pressed("use") and story.inspect()
  var city_used=story_used or (city.prompt!="" and Input.is_action_just_pressed("use") and use_city())
@@ -1118,6 +1139,7 @@ func fit():
 
 # A thrown car takes out drones, robbers and villains it reaches. Bystanders are never hurt.
 func car_hit(at):
+ smash.burst(at,2.6,block.thrown_v if block.thrown else Vector3.ZERO)
  if incident and not incident.info.closed:
   for i in incident.drones.size():
    if incident.info.hp[i]>0 and incident.drones[i].position.distance_to(at)<2.6:incident.damage(i,4)

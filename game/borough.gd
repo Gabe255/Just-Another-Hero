@@ -9,6 +9,8 @@ const STORES=["Vinyl","Gear","Books","Grocer","Bakery","Books","Gear",
  "Books","Arcade","Gear","Grocer","Gear","Diner","Gear"]
 const FACES=["ff7441","33bbba","9c69d5","f39c25","13ae92","7160b8","288bcf",
  "f48341","e94183","2bb285","309c59","f69b36","e6433d","39a2ba"]
+const SMASH=preload("res://smash.gd")
+var loose=[] # every breakable: {id, pose, mesh, j, down}
 var library={}
 var groups={}
 var finishes={}
@@ -30,6 +32,7 @@ func _init():
  for node in pack.find_children("*","MeshInstance3D",true,false):
   library[str(node.name)]=node.mesh
  pack.free()
+ library.merge(SMASH.kit())
 
 func enamel(code="ffffff"):
  if not finishes.has(code):
@@ -59,8 +62,11 @@ func flush():
   m.transform_format=MultiMesh.TRANSFORM_3D
   m.mesh=library[group.id]
   m.instance_count=group.poses.size()
-  for j in m.instance_count:m.set_instance_transform(j,group.poses[j])
+  for j in m.instance_count:
+   m.set_instance_transform(j,group.poses[j])
+   if group.id in SMASH.LOOSE:loose.append({"id":group.id,"pose":group.poses[j],"mesh":m,"j":j,"down":0.0})
   var batch=MultiMeshInstance3D.new()
+  batch.physics_interpolation_mode=PHYSICS_INTERPOLATION_MODE_OFF # breakables are hidden by moving their instance
   batch.name=group.id
   batch.multimesh=m
   batch.material_override=enamel("2c7196" if group.id=="Wagon" else "ffffff")
@@ -200,6 +206,9 @@ func dress(d):
      for k in 5:d.detail(s*(18.36+k*.31),h+.374,z+2.32+j*.57,.022,.023,.53,"9ebec8")
   for z in [-19,10,29]:place("Bench",Vector3(s*9.55,0,z),s*PI/2,Vector3.ONE,48)
   for z in [-21.8,7.2,22.2]:place("Bin",Vector3(s*9.2,0,z),0,Vector3.ONE,42)
+  for z in [-17.5,12.5,31]:place("Hydrant",Vector3(s*9.0,0,z),0,Vector3.ONE,48)
+  for z in [-27.4,-9.2,2.6,17.2,26]:place("Sign",Vector3(s*8.75,0,z),PI if s>0 else 0.0,Vector3.ONE,70)
+  for k in 2:place("Newsbox",Vector3(s*9.35,0,-6.6+k*.66+(5.3 if s<0 else 0)),-s*PI/2,Vector3.ONE,48)
   for z in [-25,-15,5,15,25]:
    if (s<0 and z==25) or (s>0 and z==-15):continue
    place("Linden",Vector3(s*9.17,.38,z),z,Vector3.ONE*(.84+fposmod(z*.037,.23)))
@@ -233,4 +242,6 @@ func dress(d):
   for j in [-20,-10,11,20]:
    place("Bin",Vector3(s*26.22,0,j),0,Vector3.ONE,45)
    d.detail(s*26.26,.22,j+.92,.78,.44,.88,"89543c")
+ place("Postbox",Vector3(-9.3,0,-1.6),PI/2,Vector3.ONE,55)
+ for k in 6:place("Cone",Vector3(10.35,0,6.4+k*1.4),0,Vector3.ONE,48)
  flush()

@@ -236,6 +236,7 @@ func strike(t):
 
 # Player attack. Returns true when it connected with someone.
 func hit(kind):
+ if kind!="blast" and events.city.game.smash.weapon:return events.city.game.smash.sweep(self)
  var move=hero.combat.move
  var heavy=move in hero.combat.HEAVY
  var front=-hero.visual.global_basis.z
@@ -312,6 +313,7 @@ func hurt(t,amount,away,launch,lift=4.6):
   t.mode="fly"
   play(t,"Hit",1.0,.03)
   t.n.rotation.y=atan2(away.x,away.z)
+  if standing().is_empty():events.city.game.moments.finisher(chest(t))
   return
  t.v=away*3.4
  if t.kind=="bruiser":return
@@ -329,7 +331,7 @@ func fly(t,dt):
   if Vector2(t.v.x,t.v.z).length()>6:
    t.hp-=2 if t.get("thrown",false) else 1
    var wall=hero.ray(chest(t),chest(t)+side.normalized()*2)
-   if wall:crack(wall.position,wall.normal)
+   if wall:events.city.game.smash.against(wall,Vector2(t.v.x,t.v.z).length())
    events.city.game.charge(5)
   t.v=Vector3(-t.v.x*.25,t.v.y,-t.v.z*.25)
   side=Vector3.ZERO
@@ -337,6 +339,7 @@ func fly(t,dt):
  t.n.rotation.x=lerpf(t.n.rotation.x,PI/2,1-exp(-dt*t.spin))
  # Bowling: a flying thug takes his friends with him.
  if Vector2(t.v.x,t.v.z).length()>4:
+  events.city.game.smash.burst(t.n.position,.95,t.v)
   for o in standing():
    if o!=t and o.mode!="fly" and chest(o).distance_to(chest(t))<1.15:
     hero.fx.impact(chest(o),.7)
@@ -669,18 +672,5 @@ func slam():
  area(at,3.0,1)
  hero.fx.impact(at,2.4)
  hero.landing=.3
- crack(Vector3(at.x,.02,at.z),Vector3.UP)
-
-# A star-shaped crack where somebody hit the wall. Fades with the scene.
-func crack(at,normal):
- var mark=Node3D.new()
- add_child(mark)
- mark.global_position=at+normal*.02
- var up=Vector3.RIGHT if absf(normal.y)>.9 else Vector3.UP
- mark.look_at(at+normal*2,up)
- for i in 7:
-  var a=i*TAU/7+randf()*.5
-  var size=randf_range(.35,.85)
-  var line=events.city.block.box(mark,Vector3(cos(a),sin(a),0)*size*.5,Vector3(size,.05,.02),"12141f")
-  line.rotation.z=a
- get_tree().create_timer(14).timeout.connect(mark.queue_free)
+ events.city.game.smash.crack(Vector3(at.x,.02,at.z),Vector3.UP)
+ events.city.game.smash.burst(at,2.2,Vector3.ZERO)

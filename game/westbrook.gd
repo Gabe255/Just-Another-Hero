@@ -278,13 +278,6 @@ func furnish(block):
   for i in range(7):heights.append(9+(i*7+3*s+12)%17)
  for s in [-1,1]:
   var face=-s*PI/2
-  for z in [-17.5,12.5]:
-   detail(s*9.0,.32,z,.3,.64,.3,"d8323a","cyl")
-   detail(s*9.0,.68,z,.22,.12,.22,"d8323a","cone")
-   detail(s*9.0,.42,z,.46,.1,.12,"d8323a","cyl")
-  for k in 2:
-   detail(s*9.35,.55,-6.6+k*.62+(5.3 if s<0 else 0),.5,1.1,.5,["2a64c8","f0b429"][k])
-   detail(s*9.35,.8,-6.6+k*.62+(5.3 if s<0 else 0),.52,.22,.04 if s<0 else .52,CREAM)
   # Parking bay lines and a manhole per lane.
   for z in [8,12,16,20]:detail(s*6.75,.024,z,1.6,.02,.1,CREAM)
   detail(s*3.6,.022,-21+s*4,.9,.02,.9,"2b3244","cyl")
@@ -406,10 +399,7 @@ func clutter():
    var zl=r.randf_range(-33,33)
    if r.randf()<.6:detail(x,.02,zl,.16,.01,.22,["f4f1ea","f2c230","d0d4dc","ffebbd"][r.randi()%4],"box",r.randf_range(0,PI))
    else:detail(x,.065,zl,.07,.13,.07,["d84b4b","c9ced6","3a7bd5"][r.randi()%3],"cyl")
- # Mailbox and street-name signs at the crossing.
- detail(-9.3,.55,-1.6,.5,.9,.46,"2b5fb8")
- detail(-9.3,1.02,-1.6,.5,.12,.46,"1f4a94","cyl")
- detail(-9.06,.8,-1.6,.02,.08,.3,INK)
+ # Street-name signs at the crossing. Hydrants, boxes and cones live in borough.gd, where they can break.
  for sx in [-1,1]:
   detail(sx*9.0,1.7,-.4,.08,3.4,.08,"6c7486")
   detail(sx*9.0,3.25,-.4,.04,.26,1.5,"1f7a4a")
@@ -442,7 +432,6 @@ func clutter():
   detail(11.4,y,10,1.2,.07,7.8,"b08a52")
   detail(10.9,y+1,10,.05,.05,7.8,"c9ced6")
  detail(10.86,5.5,10,.02,6,7.4,"3f8f6f")
- for k in 6:detail(10.35,.3,6.4+k*1.4,.34,.6,.34,"f36a2c","cone")
  for e in [-1,1]:
   detail(10.2,.55,10+e*4.3,.12,.55,1.6,"f2f2f2")
   detail(10.2,.55,10+e*4.3,.13,.16,1.62,"f36a2c")

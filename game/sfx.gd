@@ -25,6 +25,11 @@ func _ready():
  sounds.combo=make(.09,func(t,n,f):return sin(TAU*lerpf(660,990,t/.09)*t)*exp(-t*25)*.35)
  sounds.boom=make(.8,func(t,n,f):return n.call(lerpf(.5,.05,minf(t*3,1)))*exp(-t*4.5)*1.1+sin(f.call(70.0,30.0,t,.2))*exp(-t*6)*.6)
  sounds.charge=make(.62,func(t,n,f):return (sin(f.call(140.0,880.0,t,.5))*.35+n.call(lerpf(.05,.5,t/.62))*.35)*(t/.62))
+ sounds.clatter=make(.34,func(t,n,f):return (signf(sin(TAU*410*t))*.13+sin(TAU*1130*t)*.2+n.call(.8)*.35)*exp(-fmod(t,.11)*34)*exp(-t*5))
+ sounds.glass=make(.5,func(t,n,f):return (sin(TAU*(3100+900*sin(t*90))*t)*.2+n.call(1.0)*.4)*exp(-fmod(t,.07)*30)*exp(-t*6))
+ sounds.spray=make(1.4,func(t,n,f):return n.call(.75)*.3*minf(1,t*20)*exp(-t*2.2))
+ sounds.slam=sounds.boom
+ sounds.page=make(.16,func(t,n,f):return n.call(lerpf(.9,.2,t/.16))*exp(-t*20)*.6+sin(f.call(160.0,60.0,t,.05))*exp(-t*26)*.6)
  sounds.success=make(.55,func(t,n,f):return sin(TAU*[523.0,659.0,784.0,1047.0][mini(int(t/.12),3)]*t)*exp(-fmod(t,.12)*10)*.3)
  sounds.ah=vowel([730.0,1090.0])
  sounds.eh=vowel([530.0,1840.0])

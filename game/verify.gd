@@ -832,6 +832,71 @@ func city_checks():
  var first_trick=g.super_meter
  g.on_trick(2)
  check(first_trick>0 and g.super_meter-first_trick<first_trick,"tricks charge the meter with diminishing returns")
+ # The street breaks and heals; the sign is a weapon; the fight becomes a page.
+ var sm=g.smash
+ sm.reset()
+ check(sm.spots.size()>60,"the street has %d breakable things"%sm.spots.size())
+ var plug=sm.spots.filter(func(s):return s.id=="Hydrant")[0]
+ h.position=Vector3(0,0,-60)
+ check(sm.burst(plug.pose.origin,.5,Vector3.FORWARD*6)==1 and plug.down>0 and sm.jets.size()==1,"a hydrant bursts and sprays")
+ check(sm.burst(plug.pose.origin,.5,Vector3.FORWARD)==0,"nothing breaks twice")
+ sm.tick(sm.REGROW+1)
+ check(plug.down<=0,"the street heals while you are away")
+ c.events.clear()
+ c.events.next_kind=4
+ c.events.spawn()
+ gang=c.events.gang
+ var post=sm.spots.filter(func(s):return s.id=="Sign")[0]
+ h.position=post.pose.origin+Vector3(0,.05,.8)
+ h.civilian=false
+ h.velocity=Vector3.DOWN
+ h.move_and_slide()
+ check(sm.loose_sign()==post,"a street sign can be ripped out mid-fight")
+ sm.take()
+ check(sm.weapon!=null and post.down>0,"the sign is in hand and out of the ground")
+ for t in gang.thugs:
+  t.hp=9
+  t.mode="swing"
+  t.t=99.0
+  t.n.position=h.position-h.visual.global_basis.z*3.0
+ gang.hit("strike")
+ check(gang.thugs.all(func(t):return t.hp==6),"one swing clears everyone in front")
+ for i in 9:
+  for t in gang.thugs:
+   t.hp=9
+   t.mode="swing"
+   t.n.position=h.position-h.visual.global_basis.z*3.0
+  gang.hit("strike")
+ check(sm.weapon==null,"the sign bends and breaks")
+ g.moments.clear()
+ g.moments.rest=0
+ check(g.moments.moment(h.position+Vector3(0,1,-2),4.0),"a big hit is worth a picture")
+ check(not g.moments.moment(h.position+Vector3(0,1,-2),4.0),"but not two at once")
+ for i in 9:
+  g.moments.rest=0
+  g.moments.moment(h.position+Vector3(0,1,-2),5.0+i)
+ check(g.moments.slots.map(func(s):return s.weight).min()>=9,"only the best five are kept")
+ for style in ["side","face","back","high"]:
+  var view=g.moments.angle(h.position+Vector3(0,1,-2),style)
+  check(view[0].y>0 and view[0].distance_to(view[1])>1,"the %s camera has room"%style)
+ g.moments.finisher(h.position+Vector3(0,1,-2),true)
+ check(g.moments.show_age>=0 and Engine.time_scale<.5,"the last hit slows the world")
+ g.moments.end_finisher()
+ check(Engine.time_scale==1.0,"and lets it go")
+ g.moments.clear()
+ sm.reset()
+ h.position=Vector3(0,.05,0)
+ # New settings must survive a save on top of an older file.
+ var book=load("res://profile.gd").new()
+ book.path="user://keep-%d.json"%Time.get_ticks_usec()
+ book.data.city={}
+ check(book.write(),"a fresh save writes")
+ book.data.difficulty=2
+ book.data.comics=4
+ check(book.write() and book.write(),"new settings save over an older file")
+ var again=load("res://profile.gd").new()
+ again.path=book.path
+ check(again.read() and int(again.data.difficulty)==2 and int(again.data.comics)==4,"and load back")
  # Difficulty changes what a hit costs.
  h.invulnerable=0
  h.guard=false
