@@ -266,6 +266,19 @@ func run():
  g.name_menu(func():g.menu(""))
  g.dialog_cb.call(1,g.options[1])
  check(g.called()==c.data.name and g.page=="","picking a name sticks")
+ # Birds scatter from someone charging in, and dogs can be petted.
+ var pets=g.critters
+ var flock=pets.flocks[0]
+ put(Vector3(-20,.1,-50))
+ check(await until(func():return flock.ready),"a flock settles when you come near")
+ put(flock.at+Vector3(0,.1,1.5))
+ check(await until(func():return flock.state=="up"),"pigeons take off when you walk into them")
+ var pup=pets.dogs[0]
+ put(pup.owner.position+pup.owner.basis*Vector3(.72,.1,-1.3))
+ check(await until(func():return pets.near()!=null),"a dog is close enough to pet")
+ pets.pet(pets.near())
+ check(int(c.data.pets)==1 and pets.petting>0 and pup.owner.state=="talk","petting counts and the owner stops")
+ check(await until(func():return pets.petting<=0) and absf(h.visual.position.y)<.01,"and you stand back up")
  # It all survives a save.
  var kept=JSON.parse_string(JSON.stringify(c.data))
  check(kept.hideouts.size()==5 and int(kept.zones.WESTBROOK)>=3,"hideouts and murals are saved")

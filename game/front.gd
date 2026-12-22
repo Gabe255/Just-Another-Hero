@@ -61,8 +61,8 @@ func dots(from,to,rows,color):
 
 func _draw():
  var ease_in=1-pow(1-clampf(t*2.6,0,1),3)
- if game.page=="select":title(ease_in)
- else:pause(ease_in)
+ if last=="select":title(ease_in)
+ elif last!="":pause(ease_in) # a draw queued just before the menu closed must not fall through
 
 func title(a):
  var h=size.y

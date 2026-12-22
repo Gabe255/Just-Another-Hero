@@ -29,6 +29,10 @@ func _ready():
  sounds.glass=make(.5,func(t,n,f):return (sin(TAU*(3100+900*sin(t*90))*t)*.2+n.call(1.0)*.4)*exp(-fmod(t,.07)*30)*exp(-t*6))
  sounds.spray=make(1.4,func(t,n,f):return n.call(.75)*.3*minf(1,t*20)*exp(-t*2.2))
  sounds.slam=sounds.boom
+ sounds.flutter=make(.9,func(t,n,f):return n.call(.55)*pow(absf(sin(TAU*11*t+sin(t*40)*.4)),3)*exp(-t*2.6)*.7)
+ sounds.woof=make(.34,func(t,n,f):
+  var a=f.call(430.0,190.0,fmod(t,.18),.07) # two short barks
+  return (sin(a)+.5*sin(a*2)+n.call(.4)*.5)*exp(-fmod(t,.18)*22)*.5)
  var wail=[0.0]
  sounds.siren=make(2.4,func(t,n,f):
   wail[0]+=TAU*lerpf(610,1180,.5-.5*cos(TAU*t/2.4))/RATE
