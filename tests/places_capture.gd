@@ -34,6 +34,7 @@ func capture():
  game.block.daylight(880)
  if "campus" in args:
   await shot("quad",Vector3(-90,3.4,87),Vector3(-104,3.4,82),60)
+  await shot("court",Vector3(-101,6,61),Vector3(-111,1.6,54),61)
  if "street" in args:
   await shot("street",Vector3(3,2.2,19),Vector3(-11,4,7))
   await shot("roofs",Vector3(-5,37,32),Vector3(-16,13,1))
@@ -57,6 +58,10 @@ func capture():
    cam.position=p+Vector3(.6,2.08,inside.PLACES[id][3].y-.6)
    inside.tick(.01)
    await shot(id+str(hour),cam.position,p+Vector3(0,1.45,-1.8),78)
+   if id=="campus":
+    cam.position=p+Vector3(1,1.86,2.95)
+    inside.tick(.01)
+    await shot("lecture"+str(hour),cam.position,p+Vector3(0,1.56,-4.2),69)
   inside.close()
   await process_frame
  quit()

@@ -1374,6 +1374,7 @@ func set_time(minutes):
   joint[0].basis=joint[1]*Basis(Vector3.BACK,-TAU*t/(60.0 if joint[2]==1 else 720.0))
 
 func university():
+ preload("res://campus.gd").new().build(self)
  pave(-82.5,0,71,72,"c9c3b5",-.022)
  pave(-82.5,82.5,71,75,"c9c3b5",-.022)
  pave(-82,82,40,40,"5f9a4c",-.017)

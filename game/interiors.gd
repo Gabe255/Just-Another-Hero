@@ -12,6 +12,7 @@ const ORIGIN=Vector3(0,0,400)
 const HIGH=3.5
 # id: [title, street door, outward x sign, room half size (x,z)]
 const PLACES={
+ "campus":preload("res://campus.gd").DOOR,
  "market":["PARKSIDE MARKET",Vector3(12.5,0,0),1,Vector2(9,6.5)],
  "coffee":["HARBOR COFFEE",Vector3(-12.5,0,10),-1,Vector2(7.5,5.5)],
  "apartment":["WESTBROOK APARTMENTS  •  4B",Vector3(-12.5,0,20),-1,Vector2(9,7)],
@@ -23,6 +24,7 @@ const PLACES={
 }
 # [floor style, floor, seams | wall style, wall, lower wall | trim, ceiling | day light, night light, lamp color]
 const LOOK={
+ "campus":preload("res://campus.gd").LOOK,
  "market":[2,"d9d2bd","9a9682",7,"a9d6c8","f4f1e6","2f8f5f","e6efe6","ece9ff","8d93c8","fff0d6"],
  "coffee":[0,"a9693f","4a2a1c",5,"e7cfa4","24524c","24524c","d9c7a2","ffe6c8","8a78b0","ffc986"],
  "apartment":[0,"c08a55","6b4226",5,"efd9b4","5f86a6","f4ead6","f1e6d0","fff0dc","7f86c4","ffd49a"],
@@ -321,6 +323,8 @@ func light():
  block.sun.light_energy=lerpf(.42,.78,day)
 
 # ---------- the places ----------
+func campus():preload("res://campus.gd").new().classroom(self)
+
 func police():
  put("SergeantDesk",0,-.6)
  put("CaseBoard",-4.6,.04,0,"ffffff",0,north,false)

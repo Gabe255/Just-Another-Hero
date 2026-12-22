@@ -603,6 +603,7 @@ func use():
    game.dialog("PULSE CHECK",[["The needle goes all the way around. Twice.","The screen prints a tiny lightning bolt and shuts off."][hero.origin^1] if data.pulse%2 else "\"SEE A DOCTOR,\" it says. Then: \"OR AN ELECTRICIAN.\"","Nia: That machine's been broken since you walked in. Weird, right?"],["Yeah. Weird."],func(_i,_a):game.menu(""))
   "comics":game.campaign.journal()
   "sergeant":sergeant_menu()
+  "lecture":preload("res://campus.gd").listen(game)
   "board":game.story.journal() if game.story.stage()>0 else game.dialog("CASE BOARD",["Red string everywhere. Half of it leads to a photo of a goose.","Sir Duck-a-lot has an alibi."],["Step back"],func(_i,_a):game.menu(""))
   "cell":
    game.dialog("THE CELL",[["\"I'm innocent. The bag was full when I found it.\"","\"You hit really hard, for somebody nobody's heard of.\"","\"Tell the Dockyard Kings I said nothing. Or tell them hi.\""][data.day%3]],["Walk away"],func(_i,_a):game.menu(""))
