@@ -66,3 +66,11 @@ Fights that use the room is his favorite. Basketball 1-on-1 is not important.
 - One chapter where you swap between today and the night of the accident
 - Jordan, villains and the news react to how you lost
 - University lab classes: quick mini-games that earn gadgets
+
+### Second batch, approved, not started ("8 is a must", "17 is tuff"; playing as Jordan was turned down)
+Fighting: air combos after a launch; charged strike that bowls one guy into the rest; knock thrown things back; two villains at once who argue; a building-sized boss you climb; clash moment you mash to win; last man standing runs, begs or gives up
+Powers and gear: MUST HAVE gadget quick wheel (sticky bomb, decoy, magnet); suit rips and gets dirty, Jordan patches it; mix and match suit parts; own idle move and landing per suit; pick your entrance
+Moving: fast travel on top of the train; skim the water with a wake; fly up through the clouds; race other heroes you pass
+City: kids dress like you, more as you climb The List; autographs with a silly doodle; phone app posts about what you just did; newspaper front page with a real picture of your fight; vendor with knockoff toys of you; Halloween, winter and summer city; lost-pet flyers
+Story and friends: hang out with Jordan (movie night, food run, arcade); hide your suit before your professor sees; one short mission as Daybreak; villains you spared come back to help; Rubberband becomes your sidekick and you train him
+Not picked yet: daily silly-rule challenge
