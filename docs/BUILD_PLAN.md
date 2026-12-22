@@ -58,3 +58,11 @@ Fights that use the room is his favorite. Basketball 1-on-1 is not important.
 - Training room: Jordan's simulator, waves, medals
 - The city moves to the beat
 - People bring up what you did for them
+- Punch a boss through the comic panel border into the next panel, somewhere else
+- Goofy finishes: trash can, street light hook, photo booth
+- Grab whatever's near: mop, pizza box, frying pan, skateboard
+- Crash cam when you stop a getaway car (needs car physics first)
+- The thug who beat you gets promoted: new outfit, own crew, brags
+- One chapter where you swap between today and the night of the accident
+- Jordan, villains and the news react to how you lost
+- University lab classes: quick mini-games that earn gadgets
